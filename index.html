@@ -154,6 +154,15 @@
       flex: 1; min-width: 0; padding: 1.75rem 2.25rem 4rem 2.25rem; max-width: 1220px; margin: 0 auto;
     }
 
+    .top-banner-wrap {
+      width: 100%; margin-bottom: 1.35rem; border-radius: 18px; overflow: hidden;
+      background: #060918; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--border); display: flex; justify-content: center; align-items: center;
+    }
+    .top-banner-img {
+      width: 100%; max-height: 230px; object-fit: cover; object-position: center; display: block;
+    }
+
     .page-header {
       display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
       padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); margin-bottom: 1.6rem; flex-wrap: wrap;
@@ -402,6 +411,9 @@
   </aside>
 
   <main class="main">
+    <div class="top-banner-wrap">
+      <img class="top-banner-img" src="images/vectrex_app_store_header.webp" alt="Vectrex App Store" />
+    </div>
     <div class="page-header">
       <div>
         <div class="page-kicker" id="pageKicker">VECTREX APP STORE</div>
