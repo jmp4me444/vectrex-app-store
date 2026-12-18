@@ -481,6 +481,7 @@
             <label for="subCat">Category</label>
             <select id="subCat">
               <option value="UVMC2">UVMC2 (.um2)</option>
+              <option value="Vectrex Studio Games">Vectrex Studio Games</option>
               <option value="Native Games">Native Games (.bin / .vec)</option>
               <option value="Hacks & Patches">Hacks &amp; Patches</option>
               <option value="Demos & Music">Demos &amp; Music</option>
@@ -529,6 +530,7 @@
     const NAV_ITEMS = [
       { id: "Discover", label: "Discover", icon: "★" },
       { id: "UVMC2", label: "UVMC2 (.um2)", icon: "⚡" },
+      { id: "Vectrex Studio Games", label: "Vectrex Studio Games", icon: "🖥️" },
       { id: "Native Games", label: "Native Games", icon: "🕹️" },
       { id: "Hacks & Patches", label: "Hacks & Patches", icon: "🎛️" },
       { id: "Demos & Music", label: "Demos & Music", icon: "🎵" },
@@ -572,10 +574,16 @@
       return `<div class="squircle ${sizeCls}" style="background:linear-gradient(145deg, ${c1}, ${c2});">${iconSvg(item.category, svgSize)}</div>`;
     }
 
+    function matchesNav(item, navId) {
+      if (navId === "Discover") return true;
+      if (navId === "Vectrex Studio Games") return item.source === "Vectrex Studio";
+      return item.category === navId;
+    }
+
     function renderSidebar() {
       const el = document.getElementById("navList");
       el.innerHTML = NAV_ITEMS.map(n => {
-        const cnt = n.id === "Discover" ? CATALOG.length : CATALOG.filter(i => i.category === n.id).length;
+        const cnt = CATALOG.filter(i => matchesNav(i, n.id)).length;
         return `
           <button class="nav-item ${activeNav === n.id ? 'active' : ''}" onclick="selectCategory('${n.id}')">
             <span class="nav-left"><span>${n.icon}</span><span>${n.label}</span></span>
@@ -676,7 +684,7 @@
         : (activeNav === "Discover" ? `VECTREX APP STORE • ${CATALOG.length} TITLES (1982–2026)` : "CATEGORY");
 
       let list = CATALOG.filter(item => {
-        if (activeNav !== "Discover" && item.category !== activeNav) return false;
+        if (!matchesNav(item, activeNav)) return false;
         if (authorFilter && item.author !== authorFilter) return false;
         if (!q) return true;
         return (
