@@ -28,31 +28,49 @@ def main():
     ext = extract_field(body, "Format") or "BIN"
     url = extract_field(body, "Link")
     desc = extract_field(body, "Description") or "Community-submitted Vectrex release."
+    screenshot = extract_field(body, "Screenshot")
+    if not screenshot:
+        # Also support pasted GitHub/Markdown images ![alt](https://...)
+        m_img = re.search(r"!\[[^\]]*\]\((https?://[^)\s]+)\)", body)
+        if m_img:
+            screenshot = m_img.group(1).strip()
 
     if not title or not url or not (url.startswith("http://") or url.startswith("https://")):
         print(f"ERROR: Missing valid Title or http(s) Link. title={title!r} url={url!r}", file=sys.stderr)
         sys.exit(1)
 
+    # Convert Google Drive /view links to iOS-safe direct download URLs automatically
+    m_gd = re.search(r"drive\.google\.com/file/d/([A-Za-z0-9_-]+)", url)
+    if m_gd:
+        url = f"https://drive.usercontent.google.com/download?id={m_gd.group(1)}&export=download&confirm=t"
+
     valid_cats = {
         "UVMC2", "Native Games", "Hacks & Patches", "Demos & Music",
         "VecFever (.v4e)", "Tools & BIOS", "PiTrex & Packs"
     }
-    if category not in valid_cats:
+    if category == "Vectrex Studio Games":
+        category = "UVMC2"
+    elif category not in valid_cats:
         category = "UVMC2" if ext.upper() == "UM2" else "Native Games"
 
     now = datetime.datetime.utcnow()
     date_str = now.strftime("%b %d, %Y").replace(" 0", " ")
     sort_date = now.strftime("%Y-%m-%d")
 
-    source = "GitHub" if "github.com" in url.lower() else (
-        "itch.io" if "itch.io" in url.lower() else (
-            "Google Drive" if "drive.google.com" in url.lower() else (
-                "Facebook" if "facebook.com" in url.lower() else "Community Link"
+    source = "Vectrex Studio" if "vectrexstudio.com" in url.lower() else (
+        "GitHub" if "github.com" in url.lower() else (
+            "itch.io" if "itch.io" in url.lower() else (
+                "Google Drive" if "google.com" in url.lower() else (
+                    "Facebook" if "facebook.com" in url.lower() else "Community Link"
+                )
             )
         )
     )
 
+    app_id = re.sub(r"[^a-z0-9]+", "-", (title + "-" + author).lower()).strip("-")[:96] or f"sub-{int(now.timestamp())}"
+
     new_item = {
+        "id": app_id,
         "title": title[:56] + ("..." if len(title) > 56 else ""),
         "filename": f"{title} ({ext})",
         "ext": ext.upper()[:10],
@@ -65,6 +83,8 @@ def main():
         "featured": True,
         "desc": desc,
     }
+    if screenshot and (screenshot.startswith("http://") or screenshot.startswith("https://")):
+        new_item["img"] = screenshot
 
     with open(INDEX_PATH, "r", encoding="utf-8") as f:
         html = f.read()

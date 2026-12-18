@@ -691,6 +691,14 @@
           <textarea id="subDesc" rows="3" placeholder="What is the game about? Controls, hardware notes, or special features..."></textarea>
         </div>
 
+        <div class="form-field">
+          <label for="subShotFile">Game Screenshot (Optional — PNG / JPG / WebP)</label>
+          <input id="subShotFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="previewSubShot(event)" />
+          <div id="subShotPreviewWrap" style="display:none; margin-top:0.5rem; background:#05090e; border:1px solid var(--border); border-radius:10px; padding:0.4rem; text-align:center;">
+            <img id="subShotPreview" alt="Screenshot preview" style="max-height:140px; max-width:100%; border-radius:6px; object-fit:contain;" />
+          </div>
+        </div>
+
         <div class="sheet-btn-row" style="margin-top:0.4rem;">
           <button type="submit" class="btn-install" style="border:none; cursor:pointer;">Submit on GitHub ↗</button>
           <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="copySubmission()">Copy for Facebook</button>
@@ -1150,34 +1158,103 @@
     }
 
     function closeSheet() { document.getElementById("modalBg").classList.remove("open"); }
-    function openSubmitModal() { document.getElementById("submitToast").textContent = ""; document.getElementById("submitBg").classList.add("open"); }
+    function openSubmitModal() {
+      document.getElementById("submitToast").textContent = "";
+      document.getElementById("submitBg").classList.add("open");
+    }
     function closeSubmitModal() { document.getElementById("submitBg").classList.remove("open"); }
 
-    function buildSubmissionText() {
+    let uploadedShotUrl = "";
+    let pendingShotFile = null;
+
+    function previewSubShot(e) {
+      const file = e.target.files && e.target.files[0];
+      pendingShotFile = file || null;
+      uploadedShotUrl = "";
+      const wrap = document.getElementById("subShotPreviewWrap");
+      const img = document.getElementById("subShotPreview");
+      if (!file) {
+        wrap.style.display = "none";
+        return;
+      }
+      img.src = URL.createObjectURL(file);
+      wrap.style.display = "block";
+    }
+
+    async function uploadPendingScreenshot() {
+      if (!pendingShotFile) return "";
+      if (uploadedShotUrl) return uploadedShotUrl;
+      const toast = document.getElementById("submitToast");
+      toast.textContent = "Uploading screenshot...";
+      // Resize cleanly on-device via canvas (max width 480px) to keep uploads tiny & fast
+      const bitmap = await createImageBitmap(pendingShotFile);
+      const maxW = 480;
+      const scale = bitmap.width > maxW ? (maxW / bitmap.width) : 1;
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+      let blob = await new Promise(r => canvas.toBlob(r, "image/webp", 0.85));
+      let ext = "webp", mime = "image/webp";
+      if (!blob) {
+        blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.85));
+        ext = "jpg"; mime = "image/jpeg";
+      }
+      const slug = (document.getElementById("subTitle").value || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32);
+      const fname = `${Date.now()}-${slug}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/submission-screenshots/${fname}`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Content-Type": mime,
+          "x-upsert": "true"
+        },
+        body: blob
+      });
+      if (!res.ok) throw new Error("Upload HTTP " + res.status);
+      uploadedShotUrl = `${SUPABASE_URL}/storage/v1/object/public/submission-screenshots/${fname}`;
+      return uploadedShotUrl;
+    }
+
+    function buildSubmissionText(shotUrl) {
       const title = document.getElementById("subTitle").value.trim();
       const author = document.getElementById("subAuthor").value.trim();
       const cat = document.getElementById("subCat").value;
       const ext = document.getElementById("subExt").value;
       const url = document.getElementById("subUrl").value.trim();
       const desc = document.getElementById("subDesc").value.trim() || "Community Vectrex release.";
-      return {
-        title,
-        body: `### Vectrex App Store Submission\n\n- **Title:** ${title}\n- **Developer:** ${author}\n- **Category:** ${cat}\n- **Format:** ${ext}\n- **Link:** ${url}\n- **Description:** ${desc}`
-      };
+      let body = `### Vectrex App Store Submission\n\n- **Title:** ${title}\n- **Developer:** ${author}\n- **Category:** ${cat}\n- **Format:** ${ext}\n- **Link:** ${url}\n- **Description:** ${desc}`;
+      if (shotUrl) {
+        body += `\n- **Screenshot:** ${shotUrl}\n\n![Game Screenshot](${shotUrl})`;
+      }
+      return { title, body };
     }
 
-    function submitViaGitHub(e) {
+    async function submitViaGitHub(e) {
       e.preventDefault();
-      const s = buildSubmissionText();
+      const toast = document.getElementById("submitToast");
+      let shotUrl = "";
+      try {
+        shotUrl = await uploadPendingScreenshot();
+      } catch (err) {
+        toast.textContent = "Screenshot upload failed — you can still attach it on GitHub.";
+      }
+      const s = buildSubmissionText(shotUrl);
       const issueUrl = `https://github.com/jmp4me444/vectrex-app-store/issues/new?title=${encodeURIComponent("[Game Submission] " + s.title)}&body=${encodeURIComponent(s.body)}`;
       window.open(issueUrl, "_blank", "noopener");
-      document.getElementById("submitToast").textContent = "Opened pre-filled submission on GitHub!";
+      toast.textContent = shotUrl
+        ? "Screenshot uploaded & opened pre-filled submission on GitHub!"
+        : "Opened pre-filled submission on GitHub!";
     }
 
-    function copySubmission() {
+    async function copySubmission() {
       const form = document.getElementById("submitForm");
       if (!form.reportValidity()) return;
-      const plain = `Vectrex App Store Submission:\nTitle: ${document.getElementById("subTitle").value.trim()}\nDeveloper: ${document.getElementById("subAuthor").value.trim()}\nCategory: ${document.getElementById("subCat").value} (${document.getElementById("subExt").value})\nLink: ${document.getElementById("subUrl").value.trim()}\nDescription: ${document.getElementById("subDesc").value.trim()}`;
+      let shotUrl = "";
+      try { shotUrl = await uploadPendingScreenshot(); } catch (err) {}
+      let plain = `Vectrex App Store Submission:\nTitle: ${document.getElementById("subTitle").value.trim()}\nDeveloper: ${document.getElementById("subAuthor").value.trim()}\nCategory: ${document.getElementById("subCat").value} (${document.getElementById("subExt").value})\nLink: ${document.getElementById("subUrl").value.trim()}\nDescription: ${document.getElementById("subDesc").value.trim()}`;
+      if (shotUrl) plain += `\nScreenshot: ${shotUrl}`;
       navigator.clipboard.writeText(plain).then(() => {
         document.getElementById("submitToast").textContent = "Copied! Paste it into Vectrex fans unite! on Facebook.";
       }).catch(() => {
