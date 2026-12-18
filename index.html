@@ -586,7 +586,7 @@
     <div class="empty" id="emptyState" style="display:none;">No matching Vectrex apps found. Try another search term.</div>
 
     <footer class="store-footer">
-      <strong>Vectrex App Store</strong> — Free, non-commercial community directory curated by Jonathan Michael Pincus.<br />
+      &copy; <span id="copyYear">2026</span> <strong>Vectrex App Store</strong> — Free, non-commercial community directory curated by Jonathan Michael Pincus.<br />
       <em>Vectrex</em> is a registered trademark of Smith Engineering. This site is an independent fan project and is not affiliated with or endorsed by Smith Engineering, GCE, or Milton Bradley.
       All games, ROMs, screenshots, and trademarks remain the property of their respective authors and copyright holders.
       Most links point directly to the creators' own pages or public community archives. If you are a developer or rights holder and would like a listing updated, credited differently, or removed, please use <strong>Suggest Edit</strong> on the listing or open a request on
@@ -982,7 +982,9 @@
     function selectCategory(cat) {
       activeNav = cat;
       authorFilter = "";
-      renderSidebar();
+      const yrEl = document.getElementById("copyYear");
+    if (yrEl) yrEl.textContent = new Date().getFullYear();
+    renderSidebar();
       renderStore();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -991,7 +993,9 @@
       authorFilter = author;
       activeNav = "Discover";
       closeSheet();
-      renderSidebar();
+      const yrEl = document.getElementById("copyYear");
+    if (yrEl) yrEl.textContent = new Date().getFullYear();
+    renderSidebar();
       renderStore();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1382,6 +1386,8 @@
       }).catch(() => {});
     }
 
+    const yrEl = document.getElementById("copyYear");
+    if (yrEl) yrEl.textContent = new Date().getFullYear();
     renderSidebar();
     renderDiscoverExtras();
     renderStore();
