@@ -257,6 +257,12 @@
     }
     .tag-chip { background: var(--surface-alt); color: var(--muted); font-weight: 600; padding: 0.18rem 0.52rem; border-radius: 6px; font-size: 0.71rem; }
     .tag-chip.um2 { background: var(--accent-soft); color: var(--accent); }
+    .transfer-link {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-size: 0.72rem; font-weight: 700; color: var(--accent);
+      text-decoration: none; letter-spacing: 0.25px; padding-top: 0.2rem;
+    }
+    .transfer-link:hover { text-decoration: underline; }
 
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(8px);
@@ -736,6 +742,7 @@
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
               <span>${esc(item.date_str)}</span>
             </div>
+            <a class="transfer-link" href="https://www.facebook.com/groups/vectrex/posts/3220539541489734/" target="_blank" rel="noopener" onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UMCV2 CART ↗</a>
           </div>`;
       }).join("");
     }
@@ -766,6 +773,7 @@
       if (item.post_url) {
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
+      btns += `<a class="btn-secondary" href="https://www.facebook.com/groups/vectrex/posts/3220539541489734/" target="_blank" rel="noopener">🔌 TRANSFER DIRECTLY TO UMCV2 CART ↗</a>`;
       document.getElementById("sBtns").innerHTML = btns;
 
       document.getElementById("sMeta").innerHTML = `
@@ -803,6 +811,7 @@
       } else {
         installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
       }
+      installHtml += `<br><br><strong>Windows USB Transfer:</strong> Easily send downloaded files straight to your cart over a USB cable — <a class="transfer-link" style="display:inline; padding:0;" href="https://www.facebook.com/groups/vectrex/posts/3220539541489734/" target="_blank" rel="noopener">TRANSFER DIRECTLY TO UMCV2 CART ↗</a>`;
       document.getElementById("sInstall").innerHTML = installHtml;
 
       const others = CATALOG.filter(x => x.author === item.author && x !== item).slice(0, 4);
