@@ -684,6 +684,14 @@
       return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
+    function linkAttrs(url) {
+      const u = String(url || "").toLowerCase();
+      const isDirectFile = u.includes("drive.usercontent.google.com/download") ||
+                           u.includes("/downloads/") ||
+                           /\.(zip|um2|bin|vec|v4e|ips|bps)(\?|$)/.test(u);
+      return isDirectFile ? `download` : `target="_blank" rel="noopener"`;
+    }
+
     function hashIdx(str) {
       let h = 0;
       for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
@@ -749,7 +757,7 @@
                   <div style="font-size:0.74rem; opacity:0.82;">${esc(item.ext)} • ${esc(item.date_str)}</div>
                 </div>
               </div>
-              <a class="hero-get" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+              <a class="hero-get" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation()">GET</a>
             </div>
           </div>`;
       }).join("");
@@ -765,7 +773,7 @@
               <div class="row-title">${esc(item.title)}</div>
               <div class="row-sub">${esc(item.author)} • ${esc(item.ext)}</div>
             </div>
-            <a class="get-pill" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+            <a class="get-pill" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation()">GET</a>
           </div>`;
       }).join("");
     }
@@ -861,14 +869,14 @@
                 <div class="row-title">${esc(item.title)}</div>
                 <div class="row-sub">${esc(item.author)}</div>
               </div>
-              <a class="get-pill" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+              <a class="get-pill" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation()">GET</a>
             </div>
             <div class="tile-desc">${esc(item.desc)}</div>
             <div class="tile-tags">
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
               <span>${esc(item.date_str)}</span>
             </div>
-            <a class="transfer-link" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" target="_blank" rel="noopener" onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UVMC2 CART ↗</a>
+            <a class="transfer-link" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" download onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UVMC2 CART ↗</a>
           </div>`;
       }).join("");
     }
@@ -883,12 +891,12 @@
       devBtn.textContent = item.author;
       devBtn.onclick = () => filterByAuthor(item.author);
 
-      let btns = `<a class="btn-install" href="${esc(item.url)}" target="_blank" rel="noopener">GET</a>`;
+      let btns = `<a class="btn-install" href="${esc(item.url)}" ${linkAttrs(item.url)}>GET</a>`;
       if (item.play_url) {
         btns += `<a class="btn-secondary" href="${esc(item.play_url)}" target="_blank" rel="noopener">🕹️ Play in Browser ↗</a>`;
       }
       if (item.dl_url) {
-        btns += `<a class="btn-secondary" href="${esc(item.dl_url)}" target="_blank" rel="noopener">Direct Download ↗</a>`;
+        btns += `<a class="btn-secondary" href="${esc(item.dl_url)}" ${linkAttrs(item.dl_url)}>Direct Download ↗</a>`;
       }
       if (item.homepage) {
         btns += `<a class="btn-secondary" href="${esc(item.homepage)}" target="_blank" rel="noopener">Homepage ↗</a>`;
@@ -899,7 +907,7 @@
       if (item.post_url) {
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
-      btns += `<a class="btn-secondary" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" target="_blank" rel="noopener">🔌 TRANSFER DIRECTLY TO UVMC2 CART ↗</a>`;
+      btns += `<a class="btn-secondary" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" download>🔌 TRANSFER DIRECTLY TO UVMC2 CART ↗</a>`;
       document.getElementById("sBtns").innerHTML = btns;
 
       document.getElementById("sMeta").innerHTML = `
@@ -947,7 +955,7 @@
       } else {
         installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
       }
-      installHtml += `<br><br><strong>Windows USB Transfer:</strong> Easily send downloaded files straight to your cart over a USB cable — <a class="transfer-link" style="display:inline; padding:0;" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" target="_blank" rel="noopener">TRANSFER DIRECTLY TO UVMC2 CART ↗</a>`;
+      installHtml += `<br><br><strong>Windows USB Transfer:</strong> Easily send downloaded files straight to your cart over a USB cable — <a class="transfer-link" style="display:inline; padding:0;" href="https://drive.usercontent.google.com/download?id=1KphdQx7gj6y8IHtldX9R8Idm05CrYdMO&export=download&confirm=t" download>TRANSFER DIRECTLY TO UVMC2 CART ↗</a>`;
       document.getElementById("sInstall").innerHTML = installHtml;
 
       const others = CATALOG.filter(x => x.author === item.author && x !== item).slice(0, 4);
