@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vectrex App Store</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f0f1f6;
+      --sidebar-bg: #fbfbfd;
+      --border: #e5e5ea;
+      --border-soft: #efeff4;
+      --accent: #007aff;
+      --accent-hover: #0062cc;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --muted-2: #86868b;
+      --pill-bg: #eef2ff;
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.22);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --surface-alt: #2c2c2e;
+      --sidebar-bg: #111113;
+      --border: #2c2c2e;
+      --border-soft: #242426;
+      --accent: #0a84ff;
+      --accent-hover: #409cff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --text: #f5f5f7;
+      --muted: #98989d;
+      --muted-2: #8e8e93;
+      --pill-bg: #2c2c2e;
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.7);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Left Sidebar (macOS App Store style) */
+    .sidebar {
+      width: 252px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      padding: 1.25rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .store-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.2rem 0.4rem;
+    }
+    .store-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #1b9af5, #0055d4);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32);
+      flex-shrink: 0;
+    }
+    .store-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1.15;
+    }
+    .store-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted-2);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 0.56rem 0.75rem 0.56rem 2.15rem;
+      font-size: 0.88rem;
+      color: var(--text);
+      font-family: var(--font);
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .search-input:focus {
+      background: var(--surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .nav-section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted-2);
+      padding: 0 0.65rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.54rem 0.7rem;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease;
+    }
+    .nav-item:hover { background: var(--surface-alt); }
+    .nav-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .nav-count {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .nav-item.active .nav-count { color: var(--accent); }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .side-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.52rem 0.75rem;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .side-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Main Content Area */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 1.75rem 2.25rem 4rem 2.25rem;
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.6rem;
+      flex-wrap: wrap;
+    }
+    .page-kicker {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 0.15rem;
+    }
+    .page-title {
+      font-size: clamp(1.65rem, 3vw, 2.15rem);
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      line-height: 1.1;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+    }
+    .sort-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.48rem 0.8rem;
+      border-radius: 9px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      font-family: var(--font);
+      cursor: pointer;
+    }
+
+    /* Editorial Hero Cards (App Store "Today" style) */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2.2rem;
+    }
+    .hero-card {
+      border-radius: 18px;
+      padding: 1.55rem 1.65rem;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+      min-height: 235px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .hero-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.16);
+    }
+    .hero-card.h1 { background: linear-gradient(135deg, #0f2027 0%, #1d4e89 52%, #00b4d8 100%); }
+    .hero-card.h2 { background: linear-gradient(135deg, #2b1055 0%, #6c2bd9 55%, #ff5e7e 100%); }
+    .hero-kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 0.35rem;
+    }
+    .hero-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+      margin-bottom: 0.45rem;
+    }
+    .hero-desc {
+      font-size: 0.88rem;
+      opacity: 0.9;
+      line-height: 1.45;
+      max-width: 92%;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hero-footer {
+      margin-top: 1.15rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .hero-app-mini {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 0;
+    }
+    .hero-get {
+      background: rgba(255, 255, 255, 0.94);
+      color: #007aff;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 0.42rem 1.15rem;
+      border-radius: 999px;
+      text-decoration: none;
+      letter-spacing: 0.3px;
+      transition: transform 0.15s ease;
+    }
+    .hero-get:hover { transform: scale(1.04); }
+
+    /* Section Header */
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0 0 0.95rem 0;
+    }
+    .sec-title {
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.35px;
+    }
+    .sec-link {
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 500;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font);
+    }
+    .sec-link:hover { text-decoration: underline; }
+
+    /* Top Charts (Classic App Store 3-column numbered rows) */
+    .chart-section {
+      margin-bottom: 2.3rem;
+    }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0.75rem 1.15rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .chart-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.7rem 0.2rem;
+      border-bottom: 1px solid var(--border-soft);
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .chart-row:hover { opacity: 0.82; }
+    .chart-rank {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--muted);
+      width: 18px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* Squircle App Icons */
+    .squircle {
+      width: 54px;
+      height: 54px;
+      border-radius: 13px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+    .squircle.sm { width: 44px; height: 44px; border-radius: 11px; }
+    .squircle.lg { width: 82px; height: 82px; border-radius: 20px; }
+
+    .row-meta { min-width: 0; flex: 1; }
+    .row-title {
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    /* Classic Apple / Play GET pill button */
+    .get-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 0.36rem 0.92rem;
+      border-radius: 999px;
+      text-decoration: none;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .get-pill:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Main Store App Cards Grid */
+    .store-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      gap: 0.95rem;
+    }
+    .app-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .app-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--accent);
+    }
+    .tile-head {
+      display: flex;
+      align-items: center;
+      gap: 0.82rem;
+    }
+    .tile-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tile-tags {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted-2);
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--border-soft);
+    }
+    .tag-chip {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 600;
+      padding: 0.18rem 0.52rem;
+      border-radius: 6px;
+      font-size: 0.71rem;
+    }
+    .tag-chip.um2 {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* App Store Product Sheet Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(8px);
+      display: none;
+      place-items: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-bg.open { display: grid; }
+    .sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      max-width: 600px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 1.65rem 1.85rem;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+    }
+    .sheet-close {
+      position: absolute;
+      top: 1.15rem;
+      right: 1.15rem;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .sheet-close:hover { color: var(--text); }
+
+    .sheet-hero {
+      display: flex;
+      gap: 1.15rem;
+      align-items: center;
+      margin-bottom: 1.3rem;
+      padding-right: 2rem;
+    }
+    .sheet-title {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      line-height: 1.2;
+    }
+    .sheet-dev {
+      color: var(--accent);
+      font-size: 0.92rem;
+      font-weight: 600;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      margin: 0.2rem 0 0.65rem 0;
+      font-family: var(--font);
+    }
+    .sheet-dev:hover { text-decoration: underline; }
+
+    .sheet-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .btn-install {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 0.48rem 1.45rem;
+      border-radius: 999px;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .btn-install:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 0.48rem 1rem;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+
+    /* App Store Hairline Metadata Strip */
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 0;
+      margin-bottom: 1.2rem;
+      text-align: center;
+    }
+    .meta-cell {
+      border-right: 1px solid var(--border);
+      padding: 0 0.4rem;
+    }
+    .meta-cell:last-child { border-right: none; }
+    .meta-k {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted-2);
+    }
+    .meta-v {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 0.22rem;
+    }
+
+    .sheet-block {
+      margin-bottom: 1.15rem;
+    }
+    .sheet-block h4 {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+    .sheet-block p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .install-box {
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      font-size: 0.84rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .install-box code {
+      background: var(--surface);
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+    }
+
+    .more-by-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+    .more-mini {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.5rem 0.6rem;
+      border-radius: 11px;
+      background: var(--surface-alt);
+      cursor: pointer;
+    }
+    .more-mini:hover { opacity: 0.85; }
+
+    .empty {
+      text-align: center;
+      padding: 3.5rem 1rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    @media (max-width: 960px) {
+      body { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-list { flex-direction: row; flex-wrap: wrap; }
+      .main { padding: 1.25rem 1rem 3rem 1rem; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="store-brand">
+      <div class="store-logo">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+          <polyline points="2 8.5 12 15 22 8.5"></polyline>
+          <line x1="12" y1="15" x2="12" y2="22"></line>
+        </svg>
+      </div>
+      <div>
+        <div class="store-name">Vectrex Store</div>
+        <div class="store-sub">Community App Catalog</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="searchInput" class="search-input" placeholder="Games, authors, .um2..." />
+    </div>
+
+    <div>
+      <div class="nav-section-label">Storefront</div>
+      <div class="nav-list" id="navList"></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <a class="side-btn" href="https://www.facebook.com/groups/104852679725118/" target="_blank" rel="noopener">
+        Vectrex Fans Unite! ↗
+      </a>
+      <button class="side-btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark Appearance</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-kicker" id="pageKicker">VECTREX APP STORE</div>
+        <h1 class="page-title" id="pageTitle">Discover</h1>
+      </div>
+      <div class="header-controls">
+        <button class="filter-chip" id="authorChip" style="display:none;" onclick="clearAuthorFilter()"></button>
+        <select id="sortSelect" class="sort-select">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="az">Name (A–Z)</option>
+          <option value="author">Developer (A–Z)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Discover-only sections (Hero + Top Charts) -->
+    <div id="discoverSections">
+      <div class="hero-grid" id="heroGrid"></div>
+
+      <div class="chart-section">
+        <div class="sec-head">
+          <h2 class="sec-title">Top Free Vectrex Apps</h2>
+          <button class="sec-link" onclick="selectCategory('UVMC2')">See UVMC2 Ports →</button>
+        </div>
+        <div class="chart-grid" id="chartGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <h2 class="sec-title" id="browseTitle">All Apps &amp; Games</h2>
+      <span style="font-size:0.86rem; color:var(--muted);" id="browseCount"></span>
+    </div>
+
+    <div class="store-grid" id="storeGrid"></div>
+    <div class="empty" id="emptyState" style="display:none;">No matching Vectrex apps found. Try another search term.</div>
+  </main>
+
+  <div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeSheet()">
+    <div class="sheet">
+      <button class="sheet-close" onclick="closeSheet()">✕</button>
+      <div class="sheet-hero">
+        <div id="sIcon"></div>
+        <div style="min-width:0; flex:1;">
+          <div class="sheet-title" id="sTitle"></div>
+          <button class="sheet-dev" id="sDev"></button>
+          <div class="sheet-btn-row" id="sBtns"></div>
+        </div>
+      </div>
+
+      <div class="meta-strip" id="sMeta"></div>
+
+      <div class="sheet-block">
+        <h4>About This App</h4>
+        <p id="sDesc"></p>
+      </div>
+
+      <div class="sheet-block">
+        <h4>How to Install</h4>
+        <div class="install-box" id="sInstall"></div>
+      </div>
+
+      <div class="sheet-block" id="sMoreWrap" style="display:none;">
+        <h4 id="sMoreTitle">More by Developer</h4>
+        <div class="more-by-list" id="sMoreList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATALOG = [{"title": "VECTOR DRIVE", "filename": "VecDrive_UVMC2_Package.zip", "ext": "UM2", "category": "UVMC2", "author": "Community Custom Build", "date_str": "Dec 16, 2026", "sort_date": "2026-12-16", "url": "https://drive.google.com/file/d/1O9kZ1_DTmPV2X9i6fxunOo3h2hBP4eJ0/view?usp=sharing", "source": "Google Drive", "featured": true, "hero_tag": "FEATURED UVMC2 RELEASE", "desc": "Native 50 Hz 3D vector arcade driving game for UVMC2 with built-in Universal PlayStation USB controller support (PS4/PS5/PS3/PS Classic), analog steering & triggers, rumble + lightbar feedback, hills, Day-to-Night cycle, checkpoints & SD high-score saving."}, {"title": "Vec Drive Gator UVMC2 Vec Run 20261205", "filename": "VecDrive_Gator_UVMC2_VecRun__20261205.zip", "ext": "ZIP", "category": "UVMC2", "author": "John Stringer", "date_str": "Dec 5, 2026", "sort_date": "2026-12-05", "url": "https://www.facebook.com/groups/104852679725118/permalink/3209619335915088/", "source": "Facebook Files", "featured": false, "desc": "UVMC2 cartridge game/port — copy the .um2 file to SD:/PORTS/UM2/ on your UVMC2 microSD card."}, {"title": "talker09.c Speech Synth", "filename": "talker09.c", "ext": "SRC", "category": "Tools & BIOS", "author": "Graham Toal", "date_str": "Dec 2026", "sort_date": "2026-12-01", "url": "https://gtoal.com/vectrex/speech/talker09.c", "source": "Web", "featured": false, "desc": "Native 6809 C speech synthesizer library (~4 KB) for Vectrex homebrew developers."}, {"title": "arc2", "filename": "arc2.bin", "ext": "BIN", "category": "Native Games", "author": "Robert Sitton", "date_str": "Nov 30, 2026", "sort_date": "2026-11-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/3202811319929223/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "FREE FLIGHT", "filename": "FREE FLIGHT (UVMC2)", "ext": "UM2", "category": "UVMC2", "author": "Shigeru Yamamoto", "date_str": "Nov 29, 2026", "sort_date": "2026-11-29", "url": "https://drive.google.com/file/d/1h20GNojfPGSsWJiRwaeVM9rqMax5UTYQ/view?usp=drivesdk", "post_url": "https://www.facebook.com/groups/vectrex/posts/3201329173410771/", "source": "Google Drive", "featured": true, "hero_tag": "EDITOR'S CHOICE • UVMC2", "desc": "3D free-flight vector aviation simulator designed specifically for Vectrex + UVMC2."}, {"title": "Super Milo Galaxy World", "filename": "milo.bin", "ext": "BIN", "category": "Native Games", "author": "Robert Sitton", "date_str": "Nov 28, 2026", "sort_date": "2026-11-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/3200441880166167/", "source": "Facebook Files", "featured": true, "desc": "Super Milo Galaxy World — brand-new homebrew platformer demo for stock Vectrex!"}, {"title": "veccy road v011", "filename": "veccy_road_v011.um2", "ext": "UM2", "category": "UVMC2", "author": "Brett Walach", "date_str": "Nov 26, 2026", "sort_date": "2026-11-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/3197628993780789/", "source": "Facebook Files", "featured": true, "desc": "UVMC2 cartridge game/port — copy the .um2 file to SD:/PORTS/UM2/ on your UVMC2 microSD card."}, {"title": "vecslice", "filename": "vecslice.bin", "ext": "BIN", "category": "Native Games", "author": "Robert Sitton", "date_str": "Nov 22, 2026", "sort_date": "2026-11-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/3192965937580428/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Last Human v1.3.7", "filename": "Last_Human (6809 & UVMC2)", "ext": "GITHUB", "category": "UVMC2", "author": "Hugo Bokhorst", "date_str": "Nov 2026", "sort_date": "2026-11-20", "url": "https://github.com/hugonl31/Last_Human", "post_url": "https://www.facebook.com/groups/vectrex/posts/3164432670433755", "source": "GitHub", "featured": true, "desc": "Fast-paced vector arena shooter available in both native 6809 and UVMC2 editions."}, {"title": "Vectrex_EMU (+ RetroArch)", "filename": "Vectrex_EMU (GitHub)", "ext": "GITHUB", "category": "Tools & BIOS", "author": "Hugo Bokhorst", "date_str": "Nov 2026", "sort_date": "2026-11-18", "url": "https://github.com/hugonl31/Vectrex_EMU", "source": "GitHub", "featured": false, "desc": "Vectrex emulator and RetroArch core supporting 6809, UVMC2, PiTrex, 3D Imager, and Lightpen."}, {"title": "Kuroishi", "filename": "Kuroishi (.um2)", "ext": "UM2", "category": "UVMC2", "author": "Dani Ferrer", "date_str": "Nov 2026", "sort_date": "2026-11-15", "url": "https://drive.google.com/file/d/10qrIYe-enF7vo9VhLb6bQc9SITdvfb30/view?usp=sharing", "source": "Google Drive", "featured": true, "desc": "UVMC2 game — unzip onto the SD root and run the .um2 file. Also playable in browser at vectrexstudio.com."}, {"title": "GTV — Grand Theft Vectrex", "filename": "GTV (UVMC2)", "ext": "UM2", "category": "UVMC2", "author": "Jason Kopp", "date_str": "Nov 2026", "sort_date": "2026-11-10", "url": "https://drive.google.com/file/d/10IjIeRnREu3bqxlCeJ7Cl6Y2jNseS1J4/view?usp=sharing", "source": "Google Drive", "featured": true, "desc": "3D open-world sandbox prototype for UVMC2 featuring drivable cars, aircraft, tanks, and an interactive city map (press all 4 buttons)."}, {"title": "E-SRG for Vectrex", "filename": "vectrex-e-srg (GitHub Release)", "ext": "GITHUB", "category": "Native Games", "author": "John Emmer", "date_str": "Nov 2026", "sort_date": "2026-11-05", "url": "https://github.com/emmulator/vectrex-e-srg", "source": "GitHub", "featured": true, "desc": "New homebrew game for native Vectrex hardware; downloadable ROM binary available in GitHub Releases."}, {"title": "Vactrex Strike 2026", "filename": "Vactrex Strike 2026.bin", "ext": "BIN", "category": "Native Games", "author": "Javier Sandoval", "date_str": "Oct 31, 2026", "sort_date": "2026-10-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/3162547863955569/", "source": "Facebook Files", "featured": true, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vactrex Strike 2026", "filename": "Vactrex Strike 2026.bin", "ext": "BIN", "category": "Native Games", "author": "Javier Sandoval", "date_str": "Oct 30, 2026", "sort_date": "2026-10-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/3160869394123416/", "source": "Facebook Files", "featured": true, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vactrex Strike (2026)", "filename": "Vactrex Strike (2026).vec", "ext": "VEC", "category": "Native Games", "author": "Javier Sandoval", "date_str": "Oct 30, 2026", "sort_date": "2026-10-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/3160869834123372/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Dracula (1982 Port)", "filename": "Dracula (.um2)", "ext": "UM2", "category": "UVMC2", "author": "Oliver Henry Jones", "date_str": "Oct 30, 2026", "sort_date": "2026-10-30", "url": "https://drive.google.com/file/d/1osMpEhuyswhJltt1u3t_r9A3L9ift4T1/view?usp=sharing", "source": "Google Drive", "featured": true, "desc": "Full port of the 1982 Intellivision classic Dracula for Vectrex + UVMC2, complete with manual and readme."}, {"title": "starship1 1", "filename": "starship1_1.bin", "ext": "BIN", "category": "Native Games", "author": "Kevin Renner", "date_str": "Oct 29, 2026", "sort_date": "2026-10-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/3159973010879721/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "caverns en", "filename": "caverns_en.bin", "ext": "BIN", "category": "Native Games", "author": "Frank Kobben", "date_str": "Oct 28, 2026", "sort_date": "2026-10-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/3158434711033551/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "wavy navy", "filename": "wavy_navy.bin", "ext": "BIN", "category": "Native Games", "author": "Kevin Renner", "date_str": "Oct 27, 2026", "sort_date": "2026-10-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/3157364304473925/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Fortress Of Narzod Trackball Hack v103", "filename": "FortressOfNarzod_TrackballHack_v103.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Oliver Henry Jones", "date_str": "Oct 25, 2026", "sort_date": "2026-10-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/3154735301403492/", "source": "Facebook Files", "featured": false, "desc": "Trackball controller hack for Vectrex hardware & multicarts."}, {"title": "Asteroids 0 7a asteroids controller", "filename": "Asteroids_0_7a_asteroids_controller.um2", "ext": "UM2", "category": "UVMC2", "author": "Nigel Carl Harrison", "date_str": "Oct 24, 2026", "sort_date": "2026-10-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/3154039161473106/", "source": "Facebook Files", "featured": true, "desc": "UVMC2 cartridge game/port — copy the .um2 file to SD:/PORTS/UM2/ on your UVMC2 microSD card."}, {"title": "VFE / FREE FLIGHT V81", "filename": "VFE_FREE_FLIGHT_V81.zip", "ext": "ZIP", "category": "PiTrex & Packs", "author": "Shigeru Yamamoto", "date_str": "Oct 2026", "sort_date": "2026-10-20", "url": "https://drive.google.com/file/d/1OGX_8n2kM2E-wZgVqathdtCTaiMhx3FY/view?usp=drivesdk", "source": "Google Drive", "featured": false, "desc": "Limited preview of Free Flight V81 built for Vectrex + PiTrex + Raspberry Pi Zero/Zero W."}, {"title": "QB3 Reimagination (32K)", "filename": "QB3 32K ROM (itch.io)", "ext": "ITCH.IO", "category": "Native Games", "author": "Fabio Giampietro", "date_str": "Oct 19, 2026", "sort_date": "2026-10-19", "url": "https://neon-namen.itch.io/", "source": "itch.io", "featured": false, "desc": "Full 32K Vectrex ROM reimagining the 1982 Rock-Ola arcade classic QB3 with 33 cubes and 11 enemy types."}, {"title": "PiTrex Baremetal Menu", "filename": "pitrex-baremetal (GitHub)", "ext": "GITHUB", "category": "Tools & BIOS", "author": "John Emmer", "date_str": "Oct 18, 2026", "sort_date": "2026-10-18", "url": "https://github.com/emmulator/pitrex-baremetal/releases/", "source": "GitHub", "featured": false, "desc": "Dynamic folder/list menu builder for PiTrex baremetal supporting VectorBurner, E-SRG, and more."}, {"title": "STAR NOAH", "filename": "star-noah (itch.io)", "ext": "ITCH.IO", "category": "Native Games", "author": "Fabio Giampietro", "date_str": "Oct 14, 2026", "sort_date": "2026-10-14", "url": "https://neon-namen.itch.io/star-noah", "source": "itch.io", "featured": true, "desc": "Free downloadable homebrew Vectrex ROM playable on original hardware (multicart) or emulators."}, {"title": "claudegolf", "filename": "claudegolf.bin", "ext": "BIN", "category": "Native Games", "author": "Manu Pärssinen", "date_str": "Oct 14, 2026", "sort_date": "2026-10-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/3142031249340564/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "vecnist", "filename": "vecnist.bin", "ext": "BIN", "category": "Native Games", "author": "Robert Sitton", "date_str": "Oct 10, 2026", "sort_date": "2026-10-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/3138166229727066/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "verzerk UNPLUGGED 1.1", "filename": "verzerk_UNPLUGGED_1.1.bin", "ext": "BIN", "category": "Native Games", "author": "Michael Simonds", "date_str": "Oct 9, 2026", "sort_date": "2026-10-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/3136239519919737/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "verzerk UNPLUGGED 1", "filename": "verzerk_UNPLUGGED_1.bin", "ext": "BIN", "category": "Native Games", "author": "Michael Simonds", "date_str": "Oct 8, 2026", "sort_date": "2026-10-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/3135937049949984/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "paddle BLITZ DEMO 0", "filename": "paddleBLITZ_DEMO_0.bin", "ext": "BIN", "category": "Demos & Music", "author": "Roland Strunk", "date_str": "Oct 8, 2026", "sort_date": "2026-10-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/3135242056686150/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "ASTROBATB1", "filename": "ASTROBATB1.BIN", "ext": "BIN", "category": "Native Games", "author": "Fairtrade Gorillas", "date_str": "Oct 3, 2026", "sort_date": "2026-10-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/3130473863829636/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "pacman-uvmc2-SD-card", "filename": "pacman-uvmc2-SD-card.um2", "ext": "UM2", "category": "UVMC2", "author": "Nigel Carl Harrison", "date_str": "Oct 2, 2026", "sort_date": "2026-10-02", "url": "https://www.facebook.com/groups/104852679725118/permalink/3129511547259201/", "source": "Facebook Files", "featured": true, "desc": "UVMC2 cartridge game/port — copy the .um2 file to SD:/PORTS/UM2/ on your UVMC2 microSD card."}, {"title": "FuturevectorSoft Collection", "filename": "futurevectorsoft.itch.io", "ext": "ITCH.IO", "category": "Native Games", "author": "Ben Razmataz", "date_str": "Oct 2026", "sort_date": "2026-10-01", "url": "https://futurevectorsoft.itch.io", "source": "itch.io", "featured": false, "desc": "Collection of modern Vectrex homebrew titles including Vectorpunk, Samurai, Vextral/Side Games, and Wireout."}, {"title": "thecube c68d", "filename": "thecube_c68d.bin", "ext": "BIN", "category": "Native Games", "author": "Fabio Giampietro", "date_str": "Sep 30, 2026", "sort_date": "2026-09-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/3126838004193222/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "temptube-uvmc2-SD-card", "filename": "temptube-uvmc2-SD-card.zip", "ext": "ZIP", "category": "UVMC2", "author": "Nigel Carl Harrison", "date_str": "Sep 30, 2026", "sort_date": "2026-09-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/3126669347543421/", "source": "Facebook Files", "featured": false, "desc": "UVMC2 cartridge game/port — copy the .um2 file to SD:/PORTS/UM2/ on your UVMC2 microSD card."}, {"title": "ORTHOGON", "filename": "orthogon (itch.io)", "ext": "ITCH.IO", "category": "Native Games", "author": "Marco Del Bianco", "date_str": "Sep 18, 2026", "sort_date": "2026-09-18", "url": "https://puck74.itch.io/orthogon", "post_url": "https://www.facebook.com/groups/104852679725118/permalink/3113697112173978/", "source": "itch.io", "featured": false, "desc": "Compact 4.6 KB 6809 assembly 4-sided Pong homebrew for Vectrex."}, {"title": "sector rooms ship", "filename": "sector_rooms_ship.bin", "ext": "BIN", "category": "Native Games", "author": "Michael Simonds", "date_str": "Sep 13, 2026", "sort_date": "2026-09-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/3108607272682962/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "hera primera autofire turbo", "filename": "hera_primera_autofire_turbo.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Nigel Carl Harrison", "date_str": "Sep 2, 2026", "sort_date": "2026-09-02", "url": "https://www.facebook.com/groups/104852679725118/permalink/3097838170426539/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Wormhole with autofire by Nigel H", "filename": "Wormhole_with_autofire_by_NigelH.vec", "ext": "VEC", "category": "Hacks & Patches", "author": "Nigel Carl Harrison", "date_str": "Aug 27, 2026", "sort_date": "2026-08-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/3091473417729681/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Minestorm III Rev D", "filename": "Minestorm_III_Rev_D.bin", "ext": "BIN", "category": "Native Games", "author": "Nigel Carl Harrison", "date_str": "Aug 25, 2026", "sort_date": "2026-08-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/3089834501226906/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "hera primera", "filename": "hera_primera.bin", "ext": "BIN", "category": "Native Games", "author": "Anthony Rosado", "date_str": "Aug 10, 2026", "sort_date": "2026-08-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/3074371759439847/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Neon Arena v065 Sound Test", "filename": "NeonArena_v065_SoundTest.bin", "ext": "BIN", "category": "Demos & Music", "author": "Fabio Giampietro", "date_str": "Jul 27, 2026", "sort_date": "2026-07-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/3060233320853691/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Neon Arena v058 16k", "filename": "NeonArena_v058_16k.bin", "ext": "BIN", "category": "Native Games", "author": "Fabio Giampietro", "date_str": "Jul 26, 2026", "sort_date": "2026-07-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/3058910124319344/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "protector defender v7", "filename": "protector_defender_v7.bps", "ext": "BPS", "category": "Hacks & Patches", "author": "David Galloway", "date_str": "Jun 25, 2026", "sort_date": "2026-06-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/3028194827390874/", "source": "Facebook Files", "featured": false, "desc": "BPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Paddle BLITZ Test Build 0", "filename": "PaddleBLITZ_TestBuild_0.bin", "ext": "BIN", "category": "Native Games", "author": "Roland Strunk", "date_str": "Jun 16, 2026", "sort_date": "2026-06-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/3019947018215655/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Paddle BLITZ", "filename": "PaddleBLITZ.bin", "ext": "BIN", "category": "Native Games", "author": "Roland Strunk", "date_str": "Jun 11, 2026", "sort_date": "2026-06-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/3014950152048675/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "star hop", "filename": "star_hop.bin", "ext": "BIN", "category": "Native Games", "author": "Dani Ferrer", "date_str": "Jun 1, 2026", "sort_date": "2026-06-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/3004037459806611/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Perfect Drop V02", "filename": "Perfect Drop V02.zip", "ext": "ZIP", "category": "Native Games", "author": "Henrik Wiman", "date_str": "May 29, 2026", "sort_date": "2026-05-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/3001416463402044/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Perfect Drop V01", "filename": "Perfect Drop V01.zip", "ext": "ZIP", "category": "Native Games", "author": "Henrik Wiman", "date_str": "May 29, 2026", "sort_date": "2026-05-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/3001030033440687/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Neon Hawk demo v1 0", "filename": "Neon_Hawk_demo_v1_0.zip", "ext": "ZIP", "category": "Demos & Music", "author": "Mikko Huovinen", "date_str": "May 8, 2026", "sort_date": "2026-05-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/2980179842192373/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Alien Storm", "filename": "AlienStorm.bin", "ext": "BIN", "category": "Native Games", "author": "Carlos Pena", "date_str": "Apr 3, 2026", "sort_date": "2026-04-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/2946956425514715/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Zappy Bird v150", "filename": "ZappyBird_v150.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jan 31, 2026", "sort_date": "2026-01-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/2885911111619247/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Bach's Prelude", "filename": "Bach'sPrelude.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Alex Fitch", "date_str": "Dec 14, 2025", "sort_date": "2025-12-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/2842424842634541/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Speed Freak demo v1.01", "filename": "Speed_Freak_demo_v1.01.zip", "ext": "ZIP", "category": "Demos & Music", "author": "Mikko Huovinen", "date_str": "Nov 4, 2025", "sort_date": "2025-11-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/2804831069727252/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Sea Pup Spinner Hack v100", "filename": "SeaPup_SpinnerHack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Sep 27, 2025", "sort_date": "2025-09-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/2765513900325636/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Spinner Example Code", "filename": "SpinnerExampleCode.zip", "ext": "ZIP", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Sep 22, 2025", "sort_date": "2025-09-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2761226714087688/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "EXEC ROM INTL 284001-1 MB", "filename": "EXEC ROM INTL 284001-1 MB.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "David Galloway", "date_str": "Sep 16, 2025", "sort_date": "2025-09-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/2754657834744576/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Daisy Bell Vecvox v101", "filename": "DaisyBell_Vecvox_v101.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jul 22, 2025", "sort_date": "2025-07-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2702021083341585/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Daisy Bell Vecvox v100", "filename": "DaisyBell_Vecvox_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jul 22, 2025", "sort_date": "2025-07-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2701940433349650/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Daisy Bell Vecvox Src v101", "filename": "DaisyBell_Vecvox_Src_v101.zip", "ext": "ZIP", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jul 22, 2025", "sort_date": "2025-07-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2702049763338717/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "BZ Duel v1", "filename": "BZ_Duel_v1.bin", "ext": "BIN", "category": "Native Games", "author": "Mikko Huovinen", "date_str": "Jul 8, 2025", "sort_date": "2025-07-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/2688903484653345/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Pi Trex sd May17 25", "filename": "PiTrex_sd_May17_25.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Manfred Manta", "date_str": "May 16, 2025", "sort_date": "2025-05-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/2638214543055573/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Space Death No Death Hack", "filename": "SpaceDeath_NoDeathHack.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Apr 8, 2025", "sort_date": "2025-04-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/2599256016951426/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "tbdemo v100", "filename": "tbdemo_v100.zip", "ext": "ZIP", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 26, 2025", "sort_date": "2025-02-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/2559908240886204/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Menu Maker20220110", "filename": "MenuMaker20220110.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Amir Andikfar", "date_str": "Feb 15, 2025", "sort_date": "2025-02-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/2549986281878400/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "puck053-NODS", "filename": "puck053-NODS.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Jan 15, 2025", "sort_date": "2025-01-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/2526696730874022/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "puck053-DS", "filename": "puck053-DS.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Jan 15, 2025", "sort_date": "2025-01-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/2526697477540614/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vec Xmass Tree", "filename": "VecXmassTree.zip", "ext": "ZIP", "category": "Demos & Music", "author": "Valsitsar Amiz", "date_str": "Dec 2, 2024", "sort_date": "2024-12-02", "url": "https://www.facebook.com/groups/104852679725118/permalink/2493718334171862/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vectrex Exact", "filename": "VectrexExact.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Manfred Manta", "date_str": "Dec 1, 2024", "sort_date": "2024-12-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/2492877764255919/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "RAID UNDER VECTREXIA! 100", "filename": "RAID_UNDER_VECTREXIA!_100.zip", "ext": "ZIP", "category": "Native Games", "author": "John Reder", "date_str": "Nov 11, 2024", "sort_date": "2024-11-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/2477971975746498/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Soccer Football v100", "filename": "SoccerFootball_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 21, 2024", "sort_date": "2024-09-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/2427434680800228/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Scramble Wars v100", "filename": "ScrambleWars_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 20, 2024", "sort_date": "2024-09-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/2426469400896756/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Harmagedon v101", "filename": "Harmagedon_v101.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 15, 2024", "sort_date": "2024-09-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/2421482928062070/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Harmageddon v100", "filename": "Harmageddon_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 13, 2024", "sort_date": "2024-09-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/2419552678255095/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "3dtest01", "filename": "3dtest01.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Jul 27, 2024", "sort_date": "2024-07-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/2380521372158226/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Berzerk Multi No Save v102", "filename": "BerzerkMulti_NoSave_v102.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "May 7, 2024", "sort_date": "2024-05-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/2323296621214035/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Narrow Escape 3D2D v100", "filename": "NarrowEscape_3D2D_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Mar 23, 2024", "sort_date": "2024-03-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/2293180984225599/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Cylon Attack-v2", "filename": "Cylon_Attack-v2.bin", "ext": "BIN", "category": "Native Games", "author": "Mikko Huovinen", "date_str": "Mar 22, 2024", "sort_date": "2024-03-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2292681444275553/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "vectrexexact", "filename": "vectrexexact.img", "ext": "IMG", "category": "Tools & BIOS", "author": "Manfred Manta", "date_str": "Dec 19, 2023", "sort_date": "2023-12-19", "url": "https://www.facebook.com/groups/104852679725118/permalink/2233258770217821/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Lampe Logo EU", "filename": "Lampe Logo EU.zip", "ext": "ZIP", "category": "Native Games", "author": "Toppsi Krett", "date_str": "Dec 18, 2023", "sort_date": "2023-12-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/2232655526944812/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Flipper Pinball v100", "filename": "FlipperPinball_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Oct 26, 2023", "sort_date": "2023-10-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/2201909756686056/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrepede Track Ball Hack v100", "filename": "Vectrepede_TrackBall_Hack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Oct 24, 2023", "sort_date": "2023-10-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/2200552393488459/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "narzod3d sources", "filename": "narzod3d_sources.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Mikko Huovinen", "date_str": "Oct 12, 2023", "sort_date": "2023-10-12", "url": "https://www.facebook.com/groups/104852679725118/permalink/2193006390909726/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Fortress of Narzod 3D", "filename": "Fortress_of_Narzod_3D.bin", "ext": "BIN", "category": "Native Games", "author": "Mikko Huovinen", "date_str": "Oct 6, 2023", "sort_date": "2023-10-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/2189365674607131/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Cylon Attack source", "filename": "Cylon_Attack_source.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Mikko Huovinen", "date_str": "Sep 22, 2023", "sort_date": "2023-09-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2180719898805042/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Cylon Attack", "filename": "Cylon_Attack.bin", "ext": "BIN", "category": "Native Games", "author": "Mikko Huovinen", "date_str": "Sep 22, 2023", "sort_date": "2023-09-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/2180719578805074/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Brecher Trackball Hack v100", "filename": "Brecher_TrackballHack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Aug 8, 2023", "sort_date": "2023-08-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/2153294804880885/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "LOTR Track Ball Hack v100", "filename": "LOTR_TrackBallHack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 18, 2023", "sort_date": "2023-07-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/2140694132807619/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Zantis Trackball Hack v100", "filename": "Zantis_TrackballHack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 17, 2023", "sort_date": "2023-07-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/2140164216193944/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "WOTR Trackball Hack v100", "filename": "WOTR_TrackballHack_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 17, 2023", "sort_date": "2023-07-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/2140163849527314/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Star Sling Track Ball Edition v100", "filename": "StarSling_TrackBallEdition_v100.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 16, 2023", "sort_date": "2023-07-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/2139771272899905/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Patriots3 Trackball Hack v101", "filename": "Patriots3_TrackballHack_v101.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jun 25, 2023", "sort_date": "2023-06-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/2125585120985187/", "source": "Facebook Files", "featured": false, "desc": "Trackball controller hack for Vectrex hardware & multicarts."}, {"title": "MStorm Arcade", "filename": "MStormArcade.bin", "ext": "BIN", "category": "Native Games", "author": "James G Watt", "date_str": "May 11, 2023", "sort_date": "2023-05-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/2097051860505180/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Roobard Demo", "filename": "Roobard Demo.bin", "ext": "BIN", "category": "Demos & Music", "author": "Eric Barwell", "date_str": "Mar 11, 2023", "sort_date": "2023-03-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/2058956950981338/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "baremetalroms.sh", "filename": "baremetalroms.sh.zipp", "ext": "ZIP", "category": "PiTrex & Packs", "author": "Brett Walach", "date_str": "Jan 23, 2023", "sort_date": "2023-01-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/2024878737722493/", "source": "Facebook Files", "featured": false, "desc": "Game pack / archive shared in Vectrex fans unite! Unzip to inspect included ROMs."}, {"title": "Goose Vs Raptors High Score Save", "filename": "GooseVsRaptors_HighScoreSave.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Jan 15, 2023", "sort_date": "2023-01-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/2019293181614382/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Goosevs Velociraptors", "filename": "GoosevsVelociraptors.bin", "ext": "BIN", "category": "Native Games", "author": "Manfred Manta", "date_str": "Jan 8, 2023", "sort_date": "2023-01-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/2014109655466068/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Boing1 1", "filename": "Boing1_1.bin", "ext": "BIN", "category": "Native Games", "author": "Darryl Hirschler", "date_str": "Dec 18, 2022", "sort_date": "2022-12-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/1997032737173760/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Boing", "filename": "Boing.bin", "ext": "BIN", "category": "Native Games", "author": "David Galloway", "date_str": "Dec 13, 2022", "sort_date": "2022-12-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/1992319720978395/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrex Birthday v100", "filename": "VectrexBirthday_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Oct 23, 2022", "sort_date": "2022-10-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/1951452141731820/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "TANK-Vectrex", "filename": "TANK-Vectrex.zipp", "ext": "ZIP", "category": "Native Games", "author": "Brandon Yates", "date_str": "Sep 21, 2022", "sort_date": "2022-09-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1922467591296942/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Nothing001", "filename": "Nothing001.bin.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Sep 17, 2022", "sort_date": "2022-09-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/1918976891646012/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Nothing001", "filename": "Nothing001.bin", "ext": "BIN", "category": "Native Games", "author": "Brandon Yates", "date_str": "Sep 17, 2022", "sort_date": "2022-09-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/1918976514979383/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "lcd colortest002", "filename": "lcd_colortest002.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Jon Day", "date_str": "Aug 23, 2022", "sort_date": "2022-08-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/1901116696765365/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "lcd colortest001", "filename": "lcd_colortest001.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Jon Day", "date_str": "Aug 21, 2022", "sort_date": "2022-08-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1899988020211566/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Star Wars3d Demo", "filename": "StarWars3dDemo.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Mikko Huovinen", "date_str": "May 20, 2022", "sort_date": "2022-05-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1831307930412909/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "3D demo", "filename": "3D_demo.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Brandon Yates", "date_str": "May 20, 2022", "sort_date": "2022-05-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1831386533738382/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vextrument v100", "filename": "Vextrument_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "May 14, 2022", "sort_date": "2022-05-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/1826754190868283/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Happy Birthday Main", "filename": "HappyBirthdayMain.bin", "ext": "BIN", "category": "Demos & Music", "author": "Manfred Manta", "date_str": "May 7, 2022", "sort_date": "2022-05-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/1821458684731167/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vec Fish", "filename": "VecFish.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "May 1, 2022", "sort_date": "2022-05-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/1816514778558891/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Ariana Grande", "filename": "Ariana Grande.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Apr 23, 2022", "sort_date": "2022-04-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/1811375329072836/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Wide Open02", "filename": "WideOpen02.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Mar 26, 2022", "sort_date": "2022-03-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1791222871088082/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Thunder", "filename": "Thunder.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Mar 21, 2022", "sort_date": "2022-03-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1788173138059722/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Black Sheep20", "filename": "BlackSheep20.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Mar 21, 2022", "sort_date": "2022-03-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1787796758097360/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Nirvana", "filename": "Nirvana.v4e", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Brandon Yates", "date_str": "Mar 20, 2022", "sort_date": "2022-03-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1787033801506989/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "3D Test Beta2", "filename": "3D_TestBeta2.bin", "ext": "BIN", "category": "Native Games", "author": "Jon Day", "date_str": "Mar 10, 2022", "sort_date": "2022-03-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1780331105510592/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrexagon Spinner Hack", "filename": "Vectrexagon_SpinnerHack.ips", "ext": "IPS", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Feb 18, 2022", "sort_date": "2022-02-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/1766132026930500/", "source": "Facebook Files", "featured": false, "desc": "IPS ROM patch from Vectrex fans unite! Apply to the base Vectrex ROM with a standard IPS/BPS patcher."}, {"title": "Laser Ball", "filename": "LaserBall.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Jan 28, 2022", "sort_date": "2022-01-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/1752404631636573/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "3D Test1B", "filename": "3D_Test1B.bin", "ext": "BIN", "category": "Native Games", "author": "Jon Day", "date_str": "Jan 24, 2022", "sort_date": "2022-01-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/1749687831908253/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "3D Test1", "filename": "3D_Test1.bin", "ext": "BIN", "category": "Native Games", "author": "Jon Day", "date_str": "Jan 21, 2022", "sort_date": "2022-01-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1747709175439452/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Quest-o-tron v100", "filename": "Quest-o-tron_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jan 4, 2022", "sort_date": "2022-01-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1736134189930284/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Mine-o-tron v101", "filename": "Mine-o-tron_v101.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jan 4, 2022", "sort_date": "2022-01-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1736123103264726/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Lawmaster Demo01", "filename": "LawmasterDemo01.bin", "ext": "BIN", "category": "Demos & Music", "author": "Ben Razmataz", "date_str": "Nov 20, 2021", "sort_date": "2021-11-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1705853812958322/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "web-wars-level-select", "filename": "web-wars-level-select.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Nov 16, 2021", "sort_date": "2021-11-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1702970506579986/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "pole-position-hardest-race", "filename": "pole-position-hardest-race.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Nov 16, 2021", "sort_date": "2021-11-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1702968869913483/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Alpine Test001", "filename": "Alpine_Test001.bin", "ext": "BIN", "category": "Native Games", "author": "Jon Day", "date_str": "Nov 13, 2021", "sort_date": "2021-11-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/1700964960113874/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "bandai-vectrex-final", "filename": "bandai-vectrex-final.zipp", "ext": "ZIP", "category": "Native Games", "author": "Brett Walach", "date_str": "Oct 18, 2021", "sort_date": "2021-10-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/1682550708621966/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Bedlamalog v100", "filename": "Bedlamalog_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Oct 16, 2021", "sort_date": "2021-10-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1681216545422049/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "spinner 0", "filename": "spinner_0.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "James G Watt", "date_str": "Sep 10, 2021", "sort_date": "2021-09-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1655705714639799/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "ersetzt-v1.4", "filename": "ersetzt-v1.4.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Aug 22, 2021", "sort_date": "2021-08-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/1642196772657360/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "ersetz-v1.1", "filename": "ersetz-v1.1.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Aug 21, 2021", "sort_date": "2021-08-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1642080399335664/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "ersetzt", "filename": "ersetzt.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Aug 20, 2021", "sort_date": "2021-08-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1641272372749800/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Space Wars Vics Asteroids Controller Hack v100", "filename": "SpaceWars_VicsAsteroidsControllerHack_v100.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Aug 18, 2021", "sort_date": "2021-08-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/1639409586269412/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "loader", "filename": "loader.pit", "ext": "PIT", "category": "Tools & BIOS", "author": "Christoph Helms", "date_str": "Aug 13, 2021", "sort_date": "2021-08-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/1636410689902635/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "vectrexexact", "filename": "vectrexexact.img", "ext": "IMG", "category": "Tools & BIOS", "author": "Brandon Yates", "date_str": "Jul 28, 2021", "sort_date": "2021-07-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/1625180757692295/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Runnin With The Devil v100", "filename": "RunninWithThe_Devil_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "May 24, 2021", "sort_date": "2021-05-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/1579171955626509/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "LFO-LFO v100", "filename": "LFO-LFO_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Mar 12, 2021", "sort_date": "2021-03-12", "url": "https://www.facebook.com/groups/104852679725118/permalink/1528893067321065/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Miner Willy v100", "filename": "MinerWilly_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Feb 21, 2021", "sort_date": "2021-02-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1516436868566685/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Dr Who Theme v100", "filename": "DrWhoTheme_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 21, 2021", "sort_date": "2021-02-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1516210785255960/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "turkeypopv09", "filename": "turkeypopv09.zipp", "ext": "ZIP", "category": "Native Games", "author": "Brett Walach", "date_str": "Jan 22, 2021", "sort_date": "2021-01-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/1496998003843905/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Cognitive Test Rev 1", "filename": "Cognitive_Test_Rev_1.bin", "ext": "BIN", "category": "Demos & Music", "author": "James G Watt", "date_str": "Jan 21, 2021", "sort_date": "2021-01-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1496224743921231/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "BLUESKYRACER Splashwave", "filename": "BLUESKYRACER_Splashwave.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Parsons", "date_str": "Jan 10, 2021", "sort_date": "2021-01-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1488616168015422/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "BLUESKYRACER Magical Sound Shower", "filename": "BLUESKYRACER_MagicalSoundShower.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Parsons", "date_str": "Jan 10, 2021", "sort_date": "2021-01-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1488616404682065/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Draft4-newyear", "filename": "Draft4-newyear.bin", "ext": "BIN", "category": "Demos & Music", "author": "Graham Toal", "date_str": "Jan 8, 2021", "sort_date": "2021-01-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/1487367941473578/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vec Multi-Backup-(edited-games-removed)", "filename": "VecMulti-Backup-(edited-games-removed).zipp", "ext": "ZIP", "category": "PiTrex & Packs", "author": "Brett Walach", "date_str": "Dec 28, 2020", "sort_date": "2020-12-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/1479797105563995/", "source": "Facebook Files", "featured": false, "desc": "Game pack / archive shared in Vectrex fans unite! Unzip to inspect included ROMs."}, {"title": "Auld Lang Syne v100", "filename": "AuldLangSyne_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Dec 28, 2020", "sort_date": "2020-12-28", "url": "https://www.facebook.com/groups/104852679725118/permalink/1479754442234928/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Spike And Molly In Hard Hat Action Playtest 1", "filename": "SpikeAndMollyInHardHatAction_Playtest_1.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Dec 23, 2020", "sort_date": "2020-12-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/1476402515903454/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Carol Singer v100", "filename": "CarolSinger_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Dec 1, 2020", "sort_date": "2020-12-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/1460320170845022/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Touch Me 0 1", "filename": "TouchMe_0_1.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Nov 30, 2020", "sort_date": "2020-11-30", "url": "https://www.facebook.com/groups/104852679725118/permalink/1459406477603058/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "And Strike", "filename": "AndStrike.bin", "ext": "BIN", "category": "Native Games", "author": "Victor Day", "date_str": "Nov 21, 2020", "sort_date": "2020-11-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1452451544965218/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vec Akalabeth II", "filename": "VecAkalabeth_II.bin", "ext": "BIN", "category": "Native Games", "author": "Malban Vide", "date_str": "Nov 14, 2020", "sort_date": "2020-11-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/1446782868865419/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Elite Music 0 1", "filename": "EliteMusic_0_1.bin", "ext": "BIN", "category": "Demos & Music", "author": "Ralf Kornmann", "date_str": "Oct 17, 2020", "sort_date": "2020-10-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/1421398071403899/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Elite Sound FX 0 1", "filename": "EliteSoundFX_0_1.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Oct 14, 2020", "sort_date": "2020-10-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/1418795678330805/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectorblade V102", "filename": "VectorbladeV102.V4E", "ext": "V4E", "category": "VecFever (.v4e)", "author": "Malban Vide", "date_str": "Sep 10, 2020", "sort_date": "2020-09-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1389630364580670/", "source": "Facebook Files", "featured": false, "desc": "VecFever extended binary (.v4e) shared in Vectrex fans unite!"}, {"title": "Karl Quappe 32", "filename": "Karl_Quappe_32.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Sep 4, 2020", "sort_date": "2020-09-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1384934491716924/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Peg Solitaire 0 1", "filename": "PegSolitaire_0_1.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Aug 12, 2020", "sort_date": "2020-08-12", "url": "https://www.facebook.com/groups/104852679725118/permalink/1365544326989274/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Ventilator", "filename": "Ventilator.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Jul 29, 2020", "sort_date": "2020-07-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/1354294888114218/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Raid Over Vectrexia! 100", "filename": "Raid Over Vectrexia!_100.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jul 27, 2020", "sort_date": "2020-07-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/1352721561604884/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Nameless Platformer Prototype", "filename": "NamelessPlatformerPrototype .bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Jul 22, 2020", "sort_date": "2020-07-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/1348881161988924/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "minestorm1-ls", "filename": "minestorm1-ls.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Jul 15, 2020", "sort_date": "2020-07-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/1343139129229794/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "minestorm1", "filename": "minestorm1.bin", "ext": "BIN", "category": "Native Games", "author": "Brett Walach", "date_str": "Jul 14, 2020", "sort_date": "2020-07-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/1342739592603081/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrex UFO! 103", "filename": "Vectrex UFO!_103.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jun 16, 2020", "sort_date": "2020-06-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1320725541471153/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Handy Pick Hank! 104", "filename": "Handy Pick Hank!_104.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jun 16, 2020", "sort_date": "2020-06-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1320725221471185/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrex UFO! 102", "filename": "Vectrex UFO!_102.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jun 15, 2020", "sort_date": "2020-06-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/1319983228212051/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Handy Pick Hank! 103", "filename": "Handy Pick Hank!_103.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jun 10, 2020", "sort_date": "2020-06-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/1316413908568983/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Handy Pick Hank! 102", "filename": "Handy Pick Hank!_102.bin", "ext": "BIN", "category": "Native Games", "author": "John Reder", "date_str": "Jun 9, 2020", "sort_date": "2020-06-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/1315185212025186/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "stevedore-microban-1.1", "filename": "stevedore-microban-1.1.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "May 26, 2020", "sort_date": "2020-05-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1304566829753691/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "unblockme", "filename": "unblockme.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "May 1, 2020", "sort_date": "2020-05-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/1285847474958960/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "wangle02a", "filename": "wangle02a.bin", "ext": "BIN", "category": "Native Games", "author": "Graham Toal", "date_str": "Apr 29, 2020", "sort_date": "2020-04-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/1284450375098670/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "C19Music Box v020", "filename": "C19MusicBox_v020.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Apr 27, 2020", "sort_date": "2020-04-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/1282868845256823/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Call Me v100", "filename": "CallMe_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Apr 15, 2020", "sort_date": "2020-04-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/1273554969521544/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Snowball Fight", "filename": "SnowballFight.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Parsons", "date_str": "Mar 22, 2020", "sort_date": "2020-03-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/1254524011424640/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "epic", "filename": "epic.zipped", "ext": "ZIP", "category": "Native Games", "author": "Graham Toal", "date_str": "Mar 11, 2020", "sort_date": "2020-03-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/1246100175600357/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "The Dice V 0.1", "filename": "TheDice V 0.1.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Feb 20, 2020", "sort_date": "2020-02-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/1230300523846989/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "BASIC Computer Games for the Vectrex", "filename": "BASIC Computer Games for the Vectrex.zipped", "ext": "ZIP", "category": "PiTrex & Packs", "author": "Ralf Kornmann", "date_str": "Feb 17, 2020", "sort_date": "2020-02-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/1227717314105310/", "source": "Facebook Files", "featured": false, "desc": "Game pack / archive shared in Vectrex fans unite! Unzip to inspect included ROMs."}, {"title": "Wrap 12x12", "filename": "Wrap 12x12.zipped", "ext": "ZIP", "category": "Native Games", "author": "Graham Toal", "date_str": "Feb 16, 2020", "sort_date": "2020-02-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/1227263490817359/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "MSTORM2Free Play", "filename": "MSTORM2FreePlay.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "James G Watt", "date_str": "Feb 6, 2020", "sort_date": "2020-02-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/1219647848245590/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Sorry Whitney v01", "filename": "SorryWhitney_v01.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 5, 2020", "sort_date": "2020-02-05", "url": "https://www.facebook.com/groups/104852679725118/permalink/1218809018329473/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Oregon Trail (1978) V 1.0.4", "filename": "OregonTrail (1978) V 1.0.4.bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Jan 26, 2020", "sort_date": "2020-01-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1211200909090284/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Oregon Trail 1978(V0.1Beta)", "filename": "OregonTrail 1978(V0.1Beta).bin", "ext": "BIN", "category": "Native Games", "author": "Ralf Kornmann", "date_str": "Jan 25, 2020", "sort_date": "2020-01-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1210632629147112/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Pyth", "filename": "Pyth.bin", "ext": "BIN", "category": "Native Games", "author": "Rob LaCour Mitchell", "date_str": "Jan 6, 2020", "sort_date": "2020-01-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/1193946864149022/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Narrow Escape3D Infinite Lives And Fuel Hack", "filename": "NarrowEscape3D_InfiniteLivesAndFuelHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 26, 2019", "sort_date": "2019-12-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1183299988547043/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Minestorm3D Infinite Lives Hack", "filename": "Minestorm3D_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 26, 2019", "sort_date": "2019-12-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1183286548548387/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Mine Storm2 Invincibility Hack", "filename": "MineStorm2_InvincibilityHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 26, 2019", "sort_date": "2019-12-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1183640811846294/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "3DCrazy Coaster Infinite Lives Hack", "filename": "3DCrazyCoaster_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 26, 2019", "sort_date": "2019-12-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/1183316398545402/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Web Wars Infinite Lives Hack", "filename": "WebWars_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182796525264056/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Star Trek Infinite Lives Hack", "filename": "StarTrek_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182774135266295/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Star Castle Infinite Lives Hack", "filename": "StarCastle_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182728235270885/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Spinball Infinite Balls Hack", "filename": "Spinball_InfiniteBallsHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182807121929663/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Spike Infinite Lives Hack", "filename": "Spike_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182764721933903/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Solar Quest Infinite Lives And Nukes Hack", "filename": "SolarQuest_InfiniteLivesAndNukesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182343435309365/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Scramble Infinite Lives Hack", "filename": "Scramble_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182326491977726/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Mine Storm2 Infinite Lives Hack", "filename": "MineStorm2_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182315721978803/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Fortress Of Narzod Infinite Lives Hack", "filename": "FortressOfNarzod_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182745048602537/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Dark Tower Infinite Lives Hack", "filename": "DarkTower_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182739621936413/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Cosmic Chasm Infinite Lives Hack", "filename": "CosmicChasm_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182712431939132/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Clean Sweep Infinite Lives Hack", "filename": "CleanSweep_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182786988598343/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Berzerk Infinite Lives Hack", "filename": "Berzerk_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182723045271404/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Bedlam Infinite Lives Hack", "filename": "Bedlam_InfiniteLivesHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Dec 25, 2019", "sort_date": "2019-12-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/1182717188605323/", "source": "Facebook Files", "featured": false, "desc": "Trainer / infinite lives hack ROM for Vectrex multicarts and emulators."}, {"title": "Joystick Test v100", "filename": "JoystickTest_v100.BIN", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Dec 22, 2019", "sort_date": "2019-12-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/1179927095550999/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Star Seige by John Dondzila (1999)", "filename": "Star Seige by John Dondzila (1999).vec", "ext": "VEC", "category": "Native Games", "author": "Josh Edwards", "date_str": "Nov 21, 2019", "sort_date": "2019-11-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1151134271763615/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Meme", "filename": "Meme.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 21, 2019", "sort_date": "2019-11-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/1151328031744239/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Solar Quest Buttons Hack", "filename": "SolarQuest_ButtonsHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Nov 18, 2019", "sort_date": "2019-11-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/1148621372014905/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Mine Storm2 Buttons Hack", "filename": "MineStorm2_ButtonsHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Nov 8, 2019", "sort_date": "2019-11-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/1139348309608878/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Minestorm2-fix", "filename": "Minestorm2-fix.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Brett Walach", "date_str": "Nov 7, 2019", "sort_date": "2019-11-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/1138995476310828/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Vectrex Cartridge Display", "filename": "Vectrex Cartridge Display.zipp", "ext": "ZIP", "category": "Native Games", "author": "Nathan Hulett", "date_str": "Nov 1, 2019", "sort_date": "2019-11-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/1133662346844141/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Skull Shot v090", "filename": "SkullShot_v090.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Oct 31, 2019", "sort_date": "2019-10-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/1132536890290020/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "RAMTest v100", "filename": "RAMTest_v100.BIN", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Oct 24, 2019", "sort_date": "2019-10-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/1126229947587381/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Frogs NFlies v100", "filename": "FrogsNFlies_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 7, 2019", "sort_date": "2019-09-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/1088483344695375/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Bedlam Spinner Hack Finer", "filename": "Bedlam_SpinnerHack_Finer.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Sep 1, 2019", "sort_date": "2019-09-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/1084369825106727/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Spinner Test v100", "filename": "SpinnerTest_v100.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Aug 8, 2019", "sort_date": "2019-08-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/1068373736706336/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Wormhole Spinner Hack", "filename": "Wormhole_SpinnerHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jun 6, 2019", "sort_date": "2019-06-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/1026759040867806/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Thrust Spinner Hack", "filename": "Thrust_SpinnerHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jun 4, 2019", "sort_date": "2019-06-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1025465210997189/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Space Frenzy Spinner Hack", "filename": "SpaceFrenzy_SpinnerHack.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jun 4, 2019", "sort_date": "2019-06-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1025480334329010/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Rockaroids Remix Spinner Hack", "filename": "RockaroidsRemix_SpinnerHack.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jun 4, 2019", "sort_date": "2019-06-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/1025506650993045/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Say It Loud v100", "filename": "SayItLoud_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 8, 2019", "sort_date": "2019-02-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/956464811230563/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Think v100", "filename": "Think_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 7, 2019", "sort_date": "2019-02-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/956130921263952/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "The 900 Number v101", "filename": "The_900_Number_v101.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 7, 2019", "sort_date": "2019-02-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/955973111279733/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Funky Drummer v100", "filename": "FunkyDrummer_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 7, 2019", "sort_date": "2019-02-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/956046444605733/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Apache v100", "filename": "Apache_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Feb 7, 2019", "sort_date": "2019-02-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/956130581263986/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "rgdemo20190204", "filename": "rgdemo20190204.bin", "ext": "BIN", "category": "Demos & Music", "author": "Graham Toal", "date_str": "Feb 4, 2019", "sort_date": "2019-02-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/954272854783092/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "minestorm Rev C BIOSVersion", "filename": "minestorm_RevC_BIOSVersion.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Malban Vide", "date_str": "Feb 3, 2019", "sort_date": "2019-02-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/953652224845155/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "[BIOS] GCE Vectrex (World) ms2", "filename": "[BIOS] GCE Vectrex (World) ms2.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Jason Kopp", "date_str": "Feb 3, 2019", "sort_date": "2019-02-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/953656198178091/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Star Castle Cocktail", "filename": "StarCastle_Cocktail.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jan 21, 2019", "sort_date": "2019-01-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/946202112256833/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Solar Quest Cocktail", "filename": "SolarQuest_Cocktail.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jan 21, 2019", "sort_date": "2019-01-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/946191728924538/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Mine Storm II Cocktail", "filename": "MineStorm_II_Cocktail.BIN", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jan 21, 2019", "sort_date": "2019-01-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/946162222260822/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "Dredd-Lawmaster-Demo", "filename": "Dredd-Lawmaster-Demo.bin", "ext": "BIN", "category": "Demos & Music", "author": "Ben Razmataz", "date_str": "Jan 5, 2019", "sort_date": "2019-01-05", "url": "https://www.facebook.com/groups/104852679725118/permalink/936574339886277/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Chimney Hunt 1.0", "filename": "Chimney_Hunt_1.0.bin", "ext": "BIN", "category": "Native Games", "author": "James G Watt", "date_str": "Dec 20, 2018", "sort_date": "2018-12-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/927241640819547/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Deadmau5 Strobe", "filename": "Deadmau5_Strobe.bin", "ext": "BIN", "category": "Demos & Music", "author": "Ben Razmataz", "date_str": "Dec 8, 2018", "sort_date": "2018-12-08", "url": "https://www.facebook.com/groups/104852679725118/permalink/919602724916772/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vec Talk v100", "filename": "VecTalk_v100.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Dec 2, 2018", "sort_date": "2018-12-02", "url": "https://www.facebook.com/groups/104852679725118/permalink/915957778614600/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "blueskyracer 12NOV", "filename": "blueskyracer_12NOV.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Parsons", "date_str": "Nov 12, 2018", "sort_date": "2018-11-12", "url": "https://www.facebook.com/groups/104852679725118/permalink/903504703193241/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "99Luft Ballons v100", "filename": "99LuftBallons_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 11, 2018", "sort_date": "2018-11-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/903096136567431/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Smash TV Music v100", "filename": "SmashTV_Music_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 10, 2018", "sort_date": "2018-11-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/902514909958887/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Robocop Music v100", "filename": "Robocop_Music_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 10, 2018", "sort_date": "2018-11-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/902579036619141/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Monty OTR Music v100", "filename": "MontyOTR_Music_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 10, 2018", "sort_date": "2018-11-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/902471663296545/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Mega Apocalypse v100", "filename": "MegaApocalypse_v100.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Nov 9, 2018", "sort_date": "2018-11-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/901981106678934/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Glider Rider Music v100", "filename": "GliderRiderMusic_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 9, 2018", "sort_date": "2018-11-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/902095076667537/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Ghostbusters II Music v100", "filename": "GhostbustersII_Music_v100.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Nov 9, 2018", "sort_date": "2018-11-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/902160729994305/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Patriots Remix TB v100", "filename": "PatriotsRemix_TB_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Nov 4, 2018", "sort_date": "2018-11-04", "url": "https://www.facebook.com/groups/104852679725118/permalink/899197246957320/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Star Hawk TB v100", "filename": "StarHawk_TB_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Nov 3, 2018", "sort_date": "2018-11-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/898792506997794/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Patriots3 TB v100", "filename": "Patriots3_TB_v100.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Nov 3, 2018", "sort_date": "2018-11-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/898935806983464/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "bios vecvox", "filename": "bios_vecvox.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Oct 6, 2018", "sort_date": "2018-10-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/884158005127911/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "bios vecvoice", "filename": "bios_vecvoice.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Oct 6, 2018", "sort_date": "2018-10-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/884157868461258/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "bios sample", "filename": "bios_sample.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Oct 6, 2018", "sort_date": "2018-10-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/884382408438804/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Cosmic Drive Thru v0 2", "filename": "CosmicDriveThru_v0_2.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jul 27, 2018", "sort_date": "2018-07-27", "url": "https://www.facebook.com/groups/104852679725118/permalink/829717937238585/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Cosmic Chasm Spinner Hack", "filename": "CosmicChasm_SpinnerHack.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 14, 2018", "sort_date": "2018-07-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/816949061848806/", "source": "Facebook Files", "featured": false, "desc": "Spinner / rotary controller hack for Vectrex hardware & multicarts."}, {"title": "Birds Of Prey Joystick Hackv2", "filename": "BirdsOfPrey_JoystickHackv2.bin", "ext": "BIN", "category": "Hacks & Patches", "author": "Chris Binarystar", "date_str": "Jul 13, 2018", "sort_date": "2018-07-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/815538381989874/", "source": "Facebook Files", "featured": false, "desc": "Modified / enhanced Vectrex ROM hack shared in the community Files archive."}, {"title": "hera primera 020618", "filename": "hera_primera_020618.bin", "ext": "BIN", "category": "Native Games", "author": "Mat Allen", "date_str": "Jun 14, 2018", "sort_date": "2018-06-14", "url": "https://www.facebook.com/groups/104852679725118/permalink/788850627991983/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Star Trek II Proto - Rev 2.1 - 9E20 - Prototype -...", "filename": "Star Trek II Proto - Rev 2.1 - 9E20 - Prototype - via FR Wilk Year 2000 Purchase .BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "May 31, 2018", "sort_date": "2018-05-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/780963948780651/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrex Mail Plane As Dumped 2013-11-27 By Chris...", "filename": "Vectrex_Mail_Plane_As_Dumped_2013-11-27_By_Chris_Vectrexer_Romero_From_Cart_Purchased_Via_eBay_Item_321242332114_Publicly_Posted_2013-12-01.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "Apr 20, 2018", "sort_date": "2018-04-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/762279350649111/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Mail Plane", "filename": "MailPlane.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Apr 18, 2018", "sort_date": "2018-04-18", "url": "https://www.facebook.com/groups/104852679725118/permalink/761386250738421/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "B796", "filename": "B796.bin", "ext": "BIN", "category": "Native Games", "author": "Malban Vide", "date_str": "Jan 22, 2018", "sort_date": "2018-01-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/722421397968240/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "7ADB", "filename": "7ADB.bin", "ext": "BIN", "category": "Native Games", "author": "Malban Vide", "date_str": "Jan 22, 2018", "sort_date": "2018-01-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/722420671301646/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "7931", "filename": "7931.bin", "ext": "BIN", "category": "Native Games", "author": "Malban Vide", "date_str": "Jan 22, 2018", "sort_date": "2018-01-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/722420461301667/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Test Rev4", "filename": "TestRev4.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Romero", "date_str": "Jan 6, 2018", "sort_date": "2018-01-06", "url": "https://www.facebook.com/groups/104852679725118/permalink/715782605298786/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "juno 30102017", "filename": "juno 30102017.bin", "ext": "BIN", "category": "Native Games", "author": "Mat Allen", "date_str": "Nov 15, 2017", "sort_date": "2017-11-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/694261467450900/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Dark Tower Alternate Music", "filename": "DarkTower_AlternateMusic.bin", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Oct 13, 2017", "sort_date": "2017-10-13", "url": "https://www.facebook.com/groups/104852679725118/permalink/681384428738604/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "AY38912v101", "filename": "AY38912v101.BIN", "ext": "BIN", "category": "Tools & BIOS", "author": "Chris Binarystar", "date_str": "Oct 10, 2017", "sort_date": "2017-10-10", "url": "https://www.facebook.com/groups/104852679725118/permalink/680396685504045/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "Vec Flash USB", "filename": "VecFlash USB.zip", "ext": "ZIP", "category": "Native Games", "author": "Chris Romero", "date_str": "Nov 21, 2016", "sort_date": "2016-11-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/535416616668720/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "POLAR32", "filename": "POLAR32.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 26, 2016", "sort_date": "2016-09-26", "url": "https://www.facebook.com/groups/104852679725118/permalink/510203209190061/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Scramble Wars - Vectrex Binary Copyright 1982 - B...", "filename": "Scramble_Wars_-_Vectrex_Binary_Copyright_1982_-_Bandai_Cart_Label_-_Label_Copyright_1982_-_Taiwan_Production_-_ROM_DUMP_2016-09-23_by_Chris_Vectrexer.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "Sep 24, 2016", "sort_date": "2016-09-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/509266269283755/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Hyperchase - Vectrex Binary Copyright 1982 - Band...", "filename": "Hyperchase_-_Vectrex_Binary_Copyright_1982_-_Bandai_Cart_Label_-_Label_Copyright_1982_-_Taiwan_Production_-_ROM_DUMP_2016-09-23_by_Chris_Vectrexer.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "Sep 24, 2016", "sort_date": "2016-09-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/509266542617061/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Cosmic Chasm - Vectrex Binary Copyright 1982 - Ba...", "filename": "Cosmic_Chasm_-_Vectrex_Binary_Copyright_1982_-_Bandai_Cart_Label_-_Label_Copyright_1982_-_Taiwan_Production_-_ROM_DUMP_2016-09-23_by_Chris_Vectrexer.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "Sep 24, 2016", "sort_date": "2016-09-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/509266629283719/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vectrex Mr Boston 1983 Clean Sweep Promo Cart Dum...", "filename": "Vectrex_Mr_Boston_1983_Clean_Sweep_Promo_Cart_Dump_From_Nov_1998_ebay_item_38618172_Purchase.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "Aug 3, 2016", "sort_date": "2016-08-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/488336761376706/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Star Spangles Banner Music Demoby Jeff Woolsey-19...", "filename": "StarSpanglesBannerMusicDemobyJeffWoolsey-1985-PD.vec", "ext": "VEC", "category": "Demos & Music", "author": "Chris Romero", "date_str": "Jul 25, 2016", "sort_date": "2016-07-25", "url": "https://www.facebook.com/groups/104852679725118/permalink/485060415037674/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Mine Storm II - GCE - Game Binary Copyright 1983...", "filename": "Mine Storm II - GCE - Game Binary Copyright 1983 - GCE Cart Label - Label Copyright 1982 - Ireland Production - ROM Binary Dump Day 2016-05-04 by Chris_Vectrexer_Romero.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Romero", "date_str": "May 7, 2016", "sort_date": "2016-05-07", "url": "https://www.facebook.com/groups/104852679725118/permalink/457410561135993/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Pythagorian Theorem by Rob Mitchell (2002)", "filename": "Pythagorian Theorem by Rob Mitchell (2002).vec", "ext": "VEC", "category": "Native Games", "author": "Chris Romero", "date_str": "May 1, 2016", "sort_date": "2016-05-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/455618251315224/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Pythagorian Theorem by Rob Mitchell (2002)", "filename": "Pythagorian Theorem by Rob Mitchell (2002).zip", "ext": "ZIP", "category": "Native Games", "author": "Chris Romero", "date_str": "May 1, 2016", "sort_date": "2016-05-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/455618201315229/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "ZSB", "filename": "ZSB.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Mar 11, 2016", "sort_date": "2016-03-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/436029109940805/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "get into vectrex", "filename": "get into vectrex.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jan 31, 2016", "sort_date": "2016-01-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/424052864471763/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "AMENLIVE", "filename": "AMENLIVE.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jan 31, 2016", "sort_date": "2016-01-31", "url": "https://www.facebook.com/groups/104852679725118/permalink/424005157809867/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "upsidedown", "filename": "upsidedown.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jan 17, 2016", "sort_date": "2016-01-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/419692684907781/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Cantina Band", "filename": "CantinaBand.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jan 17, 2016", "sort_date": "2016-01-17", "url": "https://www.facebook.com/groups/104852679725118/permalink/419780154899034/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "wwry v03", "filename": "wwry_v03.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jan 15, 2016", "sort_date": "2016-01-15", "url": "https://www.facebook.com/groups/104852679725118/permalink/419052838305099/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Dr. Who Theme by Chris Salomon (1998)", "filename": "Dr. Who Theme by Chris Salomon (1998).vec", "ext": "VEC", "category": "Demos & Music", "author": "Chris Romero", "date_str": "Dec 20, 2015", "sort_date": "2015-12-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/410508519159531/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Spinferno", "filename": "Spinferno.zip", "ext": "ZIP", "category": "Native Games", "author": "Jason Bardis", "date_str": "Oct 23, 2015", "sort_date": "2015-10-23", "url": "https://www.facebook.com/groups/104852679725118/permalink/396345357242514/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "ctrix-vectorlife(2015)", "filename": "ctrix-vectorlife(2015).bin", "ext": "BIN", "category": "Native Games", "author": "Пламен Вайсилов", "date_str": "Jul 29, 2015", "sort_date": "2015-07-29", "url": "https://www.facebook.com/groups/104852679725118/permalink/372532832957100/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "BZLOGOv2", "filename": "BZLOGOv2.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "Jul 1, 2015", "sort_date": "2015-07-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/364938373716546/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "Vec Vox driver", "filename": "VecVox_driver.zip", "ext": "ZIP", "category": "Native Games", "author": "Chris Romero", "date_str": "Jan 11, 2015", "sort_date": "2015-01-11", "url": "https://www.facebook.com/groups/104852679725118/permalink/303397013204016/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "presentdrop", "filename": "presentdrop.bin", "ext": "BIN", "category": "Native Games", "author": "Chris Parsons", "date_str": "Dec 24, 2014", "sort_date": "2014-12-24", "url": "https://www.facebook.com/groups/104852679725118/permalink/296119857265065/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "gtest", "filename": "gtest.bin", "ext": "BIN", "category": "Tools & BIOS", "author": "Martin White", "date_str": "Oct 20, 2014", "sort_date": "2014-10-20", "url": "https://www.facebook.com/groups/104852679725118/permalink/273454452864939/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "vecvox", "filename": "vecvox.zip", "ext": "ZIP", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Sep 2, 2014", "sort_date": "2014-09-02", "url": "https://www.facebook.com/groups/104852679725118/permalink/253829531494098/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "Vector Pong V104", "filename": "VectorPongV104.BIN", "ext": "BIN", "category": "Native Games", "author": "Chris Binarystar", "date_str": "Jun 16, 2014", "sort_date": "2014-06-16", "url": "https://www.facebook.com/groups/104852679725118/permalink/227504194126632/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "SFX", "filename": "SFX.BIN", "ext": "BIN", "category": "Tools & BIOS", "author": "Richard Chadd", "date_str": "Jun 9, 2014", "sort_date": "2014-06-09", "url": "https://www.facebook.com/groups/104852679725118/permalink/225488184328233/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "3DStars", "filename": "3DStars.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "May 22, 2014", "sort_date": "2014-05-22", "url": "https://www.facebook.com/groups/104852679725118/permalink/220847971458921/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "countdown", "filename": "countdown.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Richard Chadd", "date_str": "May 19, 2014", "sort_date": "2014-05-19", "url": "https://www.facebook.com/groups/104852679725118/permalink/220013818209003/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "bin2asm", "filename": "bin2asm.zip", "ext": "ZIP", "category": "Native Games", "author": "Richard Chadd", "date_str": "May 19, 2014", "sort_date": "2014-05-19", "url": "https://www.facebook.com/groups/104852679725118/permalink/220011651542553/", "source": "Facebook Files", "featured": false, "desc": "Playable Vectrex ROM / homebrew shared in Vectrex fans unite! Runs on UVMC2, VecMulti, VecFever, PiTrex, or emulators."}, {"title": "V-THEREMIN v101", "filename": "V-THEREMIN_v101.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Chris Binarystar", "date_str": "May 12, 2014", "sort_date": "2014-05-12", "url": "https://www.facebook.com/groups/104852679725118/permalink/218405311703187/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "source", "filename": "source.zip", "ext": "ZIP", "category": "Tools & BIOS", "author": "Richard Chadd", "date_str": "Oct 3, 2013", "sort_date": "2013-10-03", "url": "https://www.facebook.com/groups/104852679725118/permalink/148617668681952/", "source": "Facebook Files", "featured": false, "desc": "Vectrex utility, diagnostic test ROM, BIOS dump, or developer resource."}, {"title": "SZONE tech Demo1", "filename": "SZONE_techDemo1.BIN", "ext": "BIN", "category": "Demos & Music", "author": "James G Watt", "date_str": "Aug 1, 2013", "sort_date": "2013-08-01", "url": "https://www.facebook.com/groups/104852679725118/permalink/133119026898483/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}, {"title": "DEMO6", "filename": "DEMO6.BIN", "ext": "BIN", "category": "Demos & Music", "author": "Richard Chadd", "date_str": "Jun 21, 2013", "sort_date": "2013-06-21", "url": "https://www.facebook.com/groups/104852679725118/permalink/120525988157787/", "source": "Facebook Files", "featured": false, "desc": "Vectrex vector demo, chiptune music disk, or audio showcase (.bin/.vec)."}];
+
+    const NAV_ITEMS = [
+      { id: "Discover", label: "Discover", icon: "★" },
+      { id: "UVMC2", label: "UVMC2 (.um2)", icon: "⚡" },
+      { id: "Native Games", label: "Native Games", icon: "🕹️" },
+      { id: "Hacks & Patches", label: "Hacks & Patches", icon: "🎛️" },
+      { id: "Demos & Music", label: "Demos & Music", icon: "🎵" },
+      { id: "VecFever (.v4e)", label: "VecFever", icon: "✨" },
+      { id: "Tools & BIOS", label: "Tools & BIOS", icon: "🛠️" },
+      { id: "PiTrex & Packs", label: "PiTrex & Packs", icon: "📦" }
+    ];
+
+    const ICON_PALETTES = [
+      ["#007aff", "#5856d6"],
+      ["#00c6ff", "#0072ff"],
+      ["#ff5e7e", "#ff2d55"],
+      ["#ff9500", "#ff5e3a"],
+      ["#34c759", "#00a878"],
+      ["#af52de", "#5e5ce6"],
+      ["#00b4d8", "#0077b6"],
+      ["#f97316", "#ea580c"],
+      ["#10b981", "#059669"],
+      ["#ec4899", "#db2777"]
+    ];
+
+    let activeNav = "Discover";
+    let authorFilter = "";
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function hashIdx(str) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+      return Math.abs(h) % ICON_PALETTES.length;
+    }
+
+    function iconSvg(cat, size = 24) {
+      if (cat === "UVMC2") return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+      if (cat === "Hacks & Patches") return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.2.64.77 1.09 1.44 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+      if (cat === "Demos & Music") return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+      if (cat === "Tools & BIOS") return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
+      if (cat === "VecFever (.v4e)") return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></svg>`;
+    }
+
+    function squircleHtml(item, sizeCls = "") {
+      const [c1, c2] = ICON_PALETTES[hashIdx(item.title + item.category)];
+      const svgSize = sizeCls === "lg" ? 36 : (sizeCls === "sm" ? 20 : 24);
+      return `<div class="squircle ${sizeCls}" style="background:linear-gradient(145deg, ${c1}, ${c2});">${iconSvg(item.category, svgSize)}</div>`;
+    }
+
+    function renderSidebar() {
+      const el = document.getElementById("navList");
+      el.innerHTML = NAV_ITEMS.map(n => {
+        const cnt = n.id === "Discover" ? CATALOG.length : CATALOG.filter(i => i.category === n.id).length;
+        return `
+          <button class="nav-item ${activeNav === n.id ? 'active' : ''}" onclick="selectCategory('${n.id}')">
+            <span class="nav-left"><span>${n.icon}</span><span>${n.label}</span></span>
+            <span class="nav-count">${cnt}</span>
+          </button>`;
+      }).join("");
+    }
+
+    function renderDiscoverExtras() {
+      const heroes = [CATALOG[0], CATALOG[1]].filter(Boolean);
+      const heroClasses = ["h1", "h2"];
+      document.getElementById("heroGrid").innerHTML = heroes.map((item, i) => {
+        const idx = CATALOG.indexOf(item);
+        return `
+          <div class="hero-card ${heroClasses[i]}" onclick="openSheet(${idx})">
+            <div>
+              <div class="hero-kicker">${esc(item.hero_tag || "FEATURED RELEASE")}</div>
+              <div class="hero-title">${esc(item.title)}</div>
+              <div class="hero-desc">${esc(item.desc)}</div>
+            </div>
+            <div class="hero-footer">
+              <div class="hero-app-mini">
+                ${squircleHtml(item, "sm")}
+                <div style="min-width:0;">
+                  <div style="font-weight:700; font-size:0.86rem;">${esc(item.author)}</div>
+                  <div style="font-size:0.74rem; opacity:0.82;">${esc(item.ext)} • ${esc(item.date_str)}</div>
+                </div>
+              </div>
+              <a class="hero-get" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+            </div>
+          </div>`;
+      }).join("");
+
+      const topCharts = CATALOG.filter(i => i.featured).slice(0, 9);
+      document.getElementById("chartGrid").innerHTML = topCharts.map((item, rank) => {
+        const idx = CATALOG.indexOf(item);
+        return `
+          <div class="chart-row" onclick="openSheet(${idx})">
+            <div class="chart-rank">${rank + 1}</div>
+            ${squircleHtml(item, "sm")}
+            <div class="row-meta">
+              <div class="row-title">${esc(item.title)}</div>
+              <div class="row-sub">${esc(item.author)} • ${esc(item.ext)}</div>
+            </div>
+            <a class="get-pill" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+          </div>`;
+      }).join("");
+    }
+
+    function selectCategory(cat) {
+      activeNav = cat;
+      authorFilter = "";
+      renderSidebar();
+      renderStore();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function filterByAuthor(author) {
+      authorFilter = author;
+      activeNav = "Discover";
+      closeSheet();
+      renderSidebar();
+      renderStore();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function clearAuthorFilter() {
+      authorFilter = "";
+      renderStore();
+    }
+
+    function renderStore() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const sort = document.getElementById("sortSelect").value;
+
+      const showDiscover = (activeNav === "Discover" && !q && !authorFilter);
+      document.getElementById("discoverSections").style.display = showDiscover ? "block" : "none";
+
+      const chip = document.getElementById("authorChip");
+      if (authorFilter) {
+        chip.style.display = "inline-flex";
+        chip.textContent = `Developer: ${authorFilter} ✕`;
+      } else {
+        chip.style.display = "none";
+      }
+
+      document.getElementById("pageTitle").textContent = authorFilter
+        ? authorFilter
+        : (q ? `Search: "${q}"` : activeNav);
+      document.getElementById("pageKicker").textContent = authorFilter
+        ? "DEVELOPER CATALOG"
+        : (activeNav === "Discover" ? "VECTREX APP STORE • 2013–2026" : "CATEGORY");
+
+      let list = CATALOG.filter(item => {
+        if (activeNav !== "Discover" && item.category !== activeNav) return false;
+        if (authorFilter && item.author !== authorFilter) return false;
+        if (!q) return true;
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.filename.toLowerCase().includes(q) ||
+          item.author.toLowerCase().includes(q) ||
+          item.date_str.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q)
+        );
+      });
+
+      if (sort === "newest") list.sort((a, b) => b.sort_date.localeCompare(a.sort_date));
+      else if (sort === "oldest") list.sort((a, b) => a.sort_date.localeCompare(b.sort_date));
+      else if (sort === "az") list.sort((a, b) => a.title.localeCompare(b.title));
+      else if (sort === "author") list.sort((a, b) => a.author.localeCompare(b.author));
+
+      document.getElementById("browseTitle").textContent = showDiscover ? "All Apps & Games" : "Results";
+      document.getElementById("browseCount").textContent = `${list.length} app${list.length === 1 ? '' : 's'}`;
+
+      const grid = document.getElementById("storeGrid");
+      const empty = document.getElementById("emptyState");
+      if (!list.length) {
+        grid.innerHTML = "";
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      grid.innerHTML = list.map(item => {
+        const idx = CATALOG.indexOf(item);
+        const isUm2 = item.category === "UVMC2" || item.ext === "UM2";
+        return `
+          <div class="app-tile" onclick="openSheet(${idx})">
+            <div class="tile-head">
+              ${squircleHtml(item)}
+              <div class="row-meta">
+                <div class="row-title">${esc(item.title)}</div>
+                <div class="row-sub">${esc(item.author)}</div>
+              </div>
+              <a class="get-pill" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">GET</a>
+            </div>
+            <div class="tile-desc">${esc(item.desc)}</div>
+            <div class="tile-tags">
+              <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
+              <span>${esc(item.date_str)}</span>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function openSheet(idx) {
+      const item = CATALOG[idx];
+      if (!item) return;
+
+      document.getElementById("sIcon").innerHTML = squircleHtml(item, "lg");
+      document.getElementById("sTitle").textContent = item.title;
+      const devBtn = document.getElementById("sDev");
+      devBtn.textContent = item.author;
+      devBtn.onclick = () => filterByAuthor(item.author);
+
+      let btns = `<a class="btn-install" href="${esc(item.url)}" target="_blank" rel="noopener">GET</a>`;
+      if (item.post_url) {
+        btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
+      }
+      document.getElementById("sBtns").innerHTML = btns;
+
+      document.getElementById("sMeta").innerHTML = `
+        <div class="meta-cell"><div class="meta-k">Format</div><div class="meta-v">${esc(item.ext)}</div></div>
+        <div class="meta-cell"><div class="meta-k">Category</div><div class="meta-v">${esc(item.category)}</div></div>
+        <div class="meta-cell"><div class="meta-k">Released</div><div class="meta-v">${esc(item.date_str)}</div></div>
+        <div class="meta-cell"><div class="meta-k">Source</div><div class="meta-v">${esc(item.source)}</div></div>
+      `;
+
+      document.getElementById("sDesc").textContent = item.desc;
+
+      let installHtml = `<strong>File:</strong> <code>${esc(item.filename)}</code><br>`;
+      if (item.category === "UVMC2" || item.ext === "UM2") {
+        installHtml += `Copy the <code>.um2</code> file to <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card and launch it from <strong>PORTS → UM2</strong>.`;
+      } else if (item.ext === "IPS" || item.ext === "BPS") {
+        installHtml += `Apply this <code>.${esc(item.ext.toLowerCase())}</code> patch to the original base Vectrex ROM using Floating IPS (Flips) or an online patcher.`;
+      } else if (item.ext === "V4E") {
+        installHtml += `Copy this extended <code>.v4e</code> binary onto your <strong>VecFever</strong> cartridge.`;
+      } else {
+        installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
+      }
+      document.getElementById("sInstall").innerHTML = installHtml;
+
+      const others = CATALOG.filter(x => x.author === item.author && x !== item).slice(0, 4);
+      const moreWrap = document.getElementById("sMoreWrap");
+      if (others.length) {
+        moreWrap.style.display = "block";
+        document.getElementById("sMoreTitle").textContent = `More by ${item.author}`;
+        document.getElementById("sMoreList").innerHTML = others.map(o => {
+          const oIdx = CATALOG.indexOf(o);
+          return `
+            <div class="more-mini" onclick="openSheet(${oIdx})">
+              ${squircleHtml(o, "sm")}
+              <div class="row-meta">
+                <div class="row-title" style="font-size:0.83rem;">${esc(o.title)}</div>
+                <div class="row-sub">${esc(o.ext)} • ${esc(o.date_str)}</div>
+              </div>
+            </div>`;
+        }).join("");
+      } else {
+        moreWrap.style.display = "none";
+      }
+
+      document.getElementById("modalBg").classList.add("open");
+    }
+
+    function closeSheet() {
+      document.getElementById("modalBg").classList.remove("open");
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
+      html.setAttribute("data-theme", next);
+      document.getElementById("themeBtn").textContent = next === "light" ? "🌙 Dark Appearance" : "☀️ Light Appearance";
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderStore);
+    document.getElementById("sortSelect").addEventListener("change", renderStore);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+    renderSidebar();
+    renderDiscoverExtras();
+    renderStore();
+  </script>
+</body>
+</html>
