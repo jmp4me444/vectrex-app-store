@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVMC2 WebUSB Transfer — Vectrex App Store</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f0f1f6;
+      --border: #e5e5ea;
+      --accent: #007aff;
+      --accent-hover: #0062cc;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --orange: #ea580c;
+      --orange-soft: rgba(234, 88, 12, 0.10);
+      --red: #dc2626;
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --surface: #1c1c1e;
+        --surface-alt: #2c2c2e;
+        --border: #323236;
+        --accent: #0a84ff;
+        --accent-hover: #409cff;
+        --accent-soft: rgba(10, 132, 255, 0.18);
+        --text: #f5f5f7;
+        --muted: #98989d;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 1.25rem 1rem 3.5rem 1rem;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      margin-bottom: 1.1rem; flex-wrap: wrap;
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.9rem;
+    }
+    .back-btn:hover { text-decoration: underline; }
+    .compat-pill {
+      font-size: 0.76rem; font-weight: 700; padding: 0.3rem 0.7rem; border-radius: 999px;
+      background: var(--green-soft); color: var(--green);
+    }
+    .compat-pill.warn { background: var(--orange-soft); color: var(--orange); }
+
+    .hero {
+      background: linear-gradient(135deg, #0f2027 0%, #1d4e89 55%, #00b4d8 100%);
+      color: #fff; border-radius: 18px; padding: 1.5rem 1.65rem; margin-bottom: 1.25rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+    }
+    .hero h1 { font-size: clamp(1.35rem, 3.5vw, 1.8rem); font-weight: 800; letter-spacing: -0.4px; margin-bottom: 0.35rem; }
+    .hero p { font-size: 0.9rem; opacity: 0.92; }
+
+    .notice {
+      border-radius: 14px; padding: 0.95rem 1.1rem; margin-bottom: 1.15rem; font-size: 0.86rem;
+      background: var(--orange-soft); border: 1px solid rgba(234, 88, 12, 0.3);
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 1.25rem 1.35rem; margin-bottom: 1rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .step-badge {
+      display: inline-block; font-size: 0.7rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--accent); background: var(--accent-soft);
+      padding: 0.18rem 0.55rem; border-radius: 6px; margin-bottom: 0.4rem;
+    }
+    .card h2 { font-size: 1.08rem; font-weight: 700; margin-bottom: 0.45rem; }
+    .card p { font-size: 0.87rem; color: var(--muted); margin-bottom: 0.85rem; }
+
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 14px; padding: 1.35rem 1rem;
+      text-align: center; background: var(--surface-alt); cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone input { display: none; }
+    .file-chosen { font-weight: 700; color: var(--accent); margin-top: 0.45rem; font-size: 0.9rem; }
+
+    .field-row { margin-top: 0.85rem; }
+    .field-row label {
+      display: block; font-size: 0.74rem; font-weight: 700; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 0.3rem;
+    }
+    .field-row input {
+      width: 100%; background: var(--surface-alt); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 0.58rem 0.75rem;
+      font-family: var(--mono); font-size: 0.88rem; outline: none;
+    }
+    .field-row input:focus { border-color: var(--accent); background: var(--surface); }
+
+    .btn-row { display: flex; gap: 0.65rem; flex-wrap: wrap; }
+    .btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 999px;
+      padding: 0.62rem 1.25rem; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      font-family: var(--font); transition: background 0.15s ease, opacity 0.15s ease;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn.success { background: var(--green); }
+
+    .progress-wrap {
+      margin-top: 0.95rem; display: none;
+    }
+    .progress-bar-bg {
+      width: 100%; height: 12px; border-radius: 999px; background: var(--surface-alt);
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .progress-bar-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #007aff, #00d4ff);
+      transition: width 0.12s linear;
+    }
+    .progress-label {
+      display: flex; justify-content: space-between; font-size: 0.78rem;
+      font-family: var(--mono); color: var(--muted); margin-top: 0.35rem;
+    }
+
+    .log-box {
+      background: #0b0f17; color: #c7f9e8; font-family: var(--mono); font-size: 0.78rem;
+      border-radius: 12px; padding: 0.85rem 1rem; min-height: 110px; max-height: 220px;
+      overflow-y: auto; white-space: pre-wrap; line-height: 1.5;
+    }
+    .log-err { color: #ff7b7b; }
+    .log-ok { color: #4ade80; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="back-btn" href="./">← Back to Vectrex App Store</a>
+      <span class="compat-pill" id="compatPill">Checking browser USB support...</span>
+    </div>
+
+    <div class="hero">
+      <h1>⚡ UVMC2 WebUSB File Transfer</h1>
+      <p>
+        Send <code>.um2</code>, <code>.bin</code>, and <code>.vec</code> games straight from
+        <strong>Android Chrome</strong> or <strong>Windows / Mac / Chromebook Chrome &amp; Edge</strong>
+        into your UVMC2 microSD card over a USB-C data cable—zero software install required!
+      </p>
+    </div>
+
+    <div class="notice" id="iosNotice" style="display:none;">
+      <strong>iPhone / iPad Notice:</strong> Apple blocks WebUSB &amp; WebSerial in Safari and iOS Chrome.
+      To transfer downloaded games on an iPhone, use a cheap <strong>$8 USB-C microSD card reader</strong>
+      with Apple's built-in <strong>Files</strong> app—or open this page in Chrome on an Android phone, Windows PC, or Mac!
+    </div>
+
+    <div class="card">
+      <div class="step-badge">Step 1 • Select Game File</div>
+      <h2>Choose a Downloaded Game or ROM</h2>
+      <p>Download any game from the Vectrex App Store first, then pick the <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file here. The SD card folder is chosen automatically.</p>
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" />
+        <div style="font-size:1.5rem; margin-bottom:0.25rem;">📂</div>
+        <div><strong>Tap to choose file</strong> or drag &amp; drop here</div>
+        <div style="font-size:0.78rem; color:var(--muted); margin-top:0.2rem;">Supports .um2, .bin, .vec, .vvid, .nes, .wad</div>
+        <div class="file-chosen" id="fileChosen"></div>
+      </label>
+      <div class="field-row">
+        <label for="sdPath">Destination Path on UVMC2 microSD Card</label>
+        <input id="sdPath" type="text" placeholder="PORTS/UM2/game.um2" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step-badge">Step 2 • Start RAM-Only SD Bridge</div>
+      <h2>Prepare UVMC2 Cartridge (Cartridge Flash Is Never Modified)</h2>
+      <p>
+        Make sure your Vectrex is powered <strong>ON</strong> at the <strong>UVMC2 main menu</strong> (not inside a game)
+        and connected with a <strong>USB-C data cable</strong>.
+        <em>(If the UVMC2 SD Bridge is already running from a previous upload, skip straight to Step 3!)</em>
+      </p>
+      <div class="btn-row">
+        <button class="btn secondary" id="btnWake" onclick="wakeToBootsel()">1. Wake UVMC2 to BOOTSEL</button>
+        <button class="btn" id="btnLoadBridge" onclick="loadSdBridge()">2. Load SD Bridge into RAM</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step-badge">Step 3 • Stream to UVMC2 SD Card</div>
+      <h2>Connect &amp; Upload File with CRC-32 Verification</h2>
+      <p>Connects to <strong>UVMC2-BRIDGE 2</strong> over USB, streams your file straight to the microSD card, and verifies its CRC-32 checksum.</p>
+      <div class="btn-row">
+        <button class="btn success" id="btnUpload" onclick="uploadToBridge()">⚡ Connect &amp; Upload to UVMC2</button>
+      </div>
+      <div class="progress-wrap" id="progWrap">
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progFill"></div></div>
+        <div class="progress-label">
+          <span id="progPct">0%</span>
+          <span id="progInfo">0 / 0 KB</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step-badge">Transfer Log</div>
+      <div class="log-box" id="logBox">Ready. Select a game file above, connect your UVMC2 via USB-C data cable, and follow Steps 2 &amp; 3.</div>
+    </div>
+  </div>
+
+  <script>
+    const VID = 0x2E8A;
+    const PID_MENU = 0x0009;
+    const PID_BOOT = 0x000F;
+    const PID_BRIDGE = 0x10DB;
+    const PICOBOOT_MAGIC = 0x431fd10b;
+
+    let selectedFile = null;
+    let selectedBytes = null;
+
+    const logBox = document.getElementById("logBox");
+    function log(msg, cls = "") {
+      const line = document.createElement("div");
+      if (cls) line.className = cls;
+      line.textContent = msg;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // Browser compatibility detection
+    (function checkCompat() {
+      const hasUsb = !!navigator.usb;
+      const hasSerial = !!navigator.serial;
+      const pill = document.getElementById("compatPill");
+      if (hasUsb && hasSerial) {
+        pill.textContent = "✓ WebUSB + WebSerial Ready";
+      } else if (hasUsb) {
+        pill.textContent = "✓ Android WebUSB Ready";
+      } else if (hasSerial) {
+        pill.textContent = "✓ WebSerial Ready";
+      } else {
+        pill.textContent = "⚠ USB Not Supported in This Browser";
+        pill.classList.add("warn");
+        document.getElementById("iosNotice").style.display = "block";
+      }
+    })();
+
+    // Auto-route destination SD path by file extension
+    function autoSdPath(name) {
+      const low = name.toLowerCase();
+      if (low.endsWith(".um2")) return `PORTS/UM2/${name}`;
+      if (low.endsWith(".bin") || low.endsWith(".vec")) return `ROMS/${name}`;
+      if (low.endsWith(".vvid")) return `videos/${name}`;
+      if (low.endsWith(".nes")) return `roms/NES/${name}`;
+      if (low.endsWith(".wad")) return `doom/${low}`;
+      return name;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      selectedBytes = new Uint8Array(await file.arrayBuffer());
+      document.getElementById("fileChosen").textContent = `${file.name} (${(selectedBytes.length / 1024).toFixed(1)} KB)`;
+      document.getElementById("sdPath").value = autoSdPath(file.name);
+      log(`Selected: ${file.name} (${selectedBytes.length.toLocaleString()} bytes) -> SD:/${document.getElementById("sdPath").value}`);
+    }
+
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("drag"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("drag");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    // Standard CRC-32 (IEEE 802.3, matches Python zlib.crc32)
+    const CRC_TABLE = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_TABLE[i] = c >>> 0;
+    }
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return ((c ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, "0");
+    }
+
+    // Step 2A: Reboot UVMC2 Stock Menu (PID 0x0009) into RP2350 BOOTSEL (PID 0x000F)
+    async function wakeToBootsel() {
+      try {
+        if (navigator.serial) {
+          log("Select your UVMC2 Menu COM port (PID 0x0009) to trigger 1200-baud BOOTSEL reboot...");
+          const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: VID, usbProductId: PID_MENU }] });
+          await port.open({ baudRate: 1200 });
+          await new Promise(r => setTimeout(r, 120));
+          await port.close();
+          log("Sent 1200-baud BOOTSEL touch! Wait 1 second, then click '2. Load SD Bridge into RAM'.", "log-ok");
+          return;
+        }
+        if (navigator.usb) {
+          log("Select your UVMC2 Menu USB device (PID 0x0009) to trigger BOOTSEL...");
+          const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID_MENU }] });
+          await dev.open();
+          if (dev.configuration === null) await dev.selectConfiguration(1);
+          // Find Pico Reset vendor interface (class 0xFF, subclass 0x00, protocol 0x01)
+          let resetIf = -1;
+          for (const iface of dev.configuration.interfaces) {
+            const alt = iface.alternate;
+            if (alt.interfaceClass === 0xFF && alt.interfaceSubclass === 0x00 && alt.interfaceProtocol === 0x01) {
+              resetIf = iface.interfaceNumber;
+              break;
+            }
+          }
+          if (resetIf >= 0) {
+            await dev.claimInterface(resetIf);
+            try {
+              await dev.controlTransferOut({
+                requestType: "class",
+                recipient: "interface",
+                request: 0x01, // RESET_REQUEST_BOOTSEL
+                value: 0,
+                index: resetIf
+              });
+            } catch (e) {}
+            log("Asked UVMC2 to enter BOOTSEL mode! Wait 1 second, then click '2. Load SD Bridge into RAM'.", "log-ok");
+          } else {
+            // Fallback: CDC SET_LINE_CODING 1200 baud on interface 0
+            const lineCoding = new Uint8Array([0xB0, 0x04, 0x00, 0x00, 0x00, 0x00, 0x08]);
+            await dev.claimInterface(0);
+            try {
+              await dev.controlTransferOut({
+                requestType: "class", recipient: "interface", request: 0x20, value: 0, index: 0
+              }, lineCoding);
+            } catch (e) {}
+            log("Sent 1200-baud BOOTSEL signal! Wait 1 second, then click '2. Load SD Bridge into RAM'.", "log-ok");
+          }
+          try { await dev.close(); } catch (e) {}
+        } else {
+          log("WebUSB / WebSerial not available in this browser.", "log-err");
+        }
+      } catch (e) {
+        log("Wake cancelled or failed: " + e.message, "log-err");
+      }
+    }
+
+    // RP2350 PICOBOOT helper over WebUSB
+    async function picobootCmd(dev, epOut, epIn, token, cmdId, cmdSize, xferLen, argsBuf, outData) {
+      const pkt = new ArrayBuffer(32);
+      const dv = new DataView(pkt);
+      dv.setUint32(0, PICOBOOT_MAGIC, true);
+      dv.setUint32(4, token, true);
+      dv.setUint8(8, cmdId);
+      dv.setUint8(9, cmdSize);
+      dv.setUint16(10, 0, true);
+      dv.setUint32(12, xferLen, true);
+      if (argsBuf) new Uint8Array(pkt, 16, argsBuf.length).set(argsBuf);
+
+      await dev.transferOut(epOut, pkt);
+      if (outData && outData.byteLength > 0) {
+        await dev.transferOut(epOut, outData);
+      }
+      // Read 0-length status ACK (ignore disconnect on REBOOT2)
+      try {
+        await dev.transferIn(epIn, 64);
+      } catch (e) {
+        if (cmdId !== 0x0A) throw e;
+      }
+    }
+
+    // Step 2B: Load sdbridge.bin into RP2350 RAM (0x20000000) via WebUSB PICOBOOT
+    async function loadSdBridge() {
+      if (!navigator.usb) {
+        log("WebUSB is required to load SD Bridge in the browser (use Chrome or Edge on Android/PC/Mac).", "log-err");
+        return;
+      }
+      try {
+        log("Fetching sdbridge.bin (77.7 KB RAM-only bridge)...");
+        const resp = await fetch("tools/sdbridge.bin");
+        if (!resp.ok) throw new Error("Could not fetch tools/sdbridge.bin (HTTP " + resp.status + ")");
+        const bridgeBytes = new Uint8Array(await resp.arrayBuffer());
+
+        log("Select 'RP2350 Boot' (VID 2E8A, PID 000F) in the USB popup...");
+        const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID_BOOT }] });
+        await dev.open();
+        if (dev.configuration === null) await dev.selectConfiguration(1);
+
+        let pbIf = null;
+        for (const iface of dev.configuration.interfaces) {
+          const alt = iface.alternate;
+          if (alt.interfaceClass === 0xFF && alt.interfaceSubclass === 0x00 && alt.interfaceProtocol === 0x00) {
+            pbIf = iface;
+            break;
+          }
+        }
+        if (!pbIf) throw new Error("PICOBOOT interface not found on RP2350 Boot device.");
+        await dev.claimInterface(pbIf.interfaceNumber);
+
+        let epOut = 0, epIn = 0;
+        for (const ep of pbIf.alternate.endpoints) {
+          if (ep.direction === "out") epOut = ep.endpointNumber;
+          if (ep.direction === "in") epIn = ep.endpointNumber;
+        }
+
+        // Interface reset
+        await dev.controlTransferOut({
+          requestType: "vendor", recipient: "interface", request: 0x41, value: 0, index: pbIf.interfaceNumber
+        });
+
+        let tok = 1;
+        // 1. EXCLUSIVE_ACCESS (1)
+        await picobootCmd(dev, epOut, epIn, tok++, 0x01, 1, 0, new Uint8Array([1]), null);
+
+        // 2. Write sdbridge.bin to SRAM at 0x20000000 in 4096-byte chunks
+        const baseAddr = 0x20000000;
+        log(`Loading SD Bridge into UVMC2 RAM (${(bridgeBytes.length / 1024).toFixed(1)} KB)...`);
+        for (let off = 0; off < bridgeBytes.length; off += 4096) {
+          const chunk = bridgeBytes.slice(off, Math.min(off + 4096, bridgeBytes.length));
+          const args = new ArrayBuffer(8);
+          const adv = new DataView(args);
+          adv.setUint32(0, baseAddr + off, true);
+          adv.setUint32(4, chunk.length, true);
+          await picobootCmd(dev, epOut, epIn, tok++, 0x05, 8, chunk.length, new Uint8Array(args), chunk);
+        }
+
+        // 3. REBOOT2 into RAM image (dFlags = REBOOT_TYPE_RAM_IMAGE (0x3) | NO_RETURN_ON_SUCCESS (0x100))
+        const rbArgs = new ArrayBuffer(16);
+        const rdv = new DataView(rbArgs);
+        rdv.setUint32(0, 0x0103, true); // dFlags
+        rdv.setUint32(4, 10, true);     // dDelayMS
+        rdv.setUint32(8, baseAddr, true);
+        rdv.setUint32(12, bridgeBytes.length, true);
+        try {
+          await picobootCmd(dev, epOut, epIn, tok++, 0x0A, 16, 0, new Uint8Array(rbArgs), null);
+        } catch (e) {}
+        try { await dev.close(); } catch (e) {}
+
+        log("SD Bridge launched in UVMC2 RAM! Wait 1 second, then click 'Step 3: Connect & Upload to UVMC2'.", "log-ok");
+      } catch (e) {
+        log("Load SD Bridge error: " + e.message, "log-err");
+      }
+    }
+
+    // Unified CDC Serial transport: WebSerial on Desktop Chrome/Edge, WebUSB CDC-ACM on Android Chrome
+    async function openBridgeTransport() {
+      if (navigator.serial) {
+        log("Select 'UVMC2-BRIDGE' COM port (PID 0x10DB)...");
+        const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: VID, usbProductId: PID_BRIDGE }] });
+        await port.open({ baudRate: 115200 });
+        const writer = port.writable.getWriter();
+        const reader = port.readable.getReader();
+        let rxBuf = "";
+        return {
+          async write(bytes) { await writer.write(bytes); },
+          async readLine(timeoutMs = 10000) {
+            const deadline = Date.now() + timeoutMs;
+            while (Date.now() < deadline) {
+              const nl = rxBuf.indexOf("\n");
+              if (nl >= 0) {
+                const line = rxBuf.slice(0, nl).trim();
+                rxBuf = rxBuf.slice(nl + 1);
+                if (line && !line.startsWith("!")) return line;
+                continue;
+              }
+              const res = await Promise.race([
+                reader.read(),
+                new Promise(r => setTimeout(() => r({ timeout: true }), 150))
+              ]);
+              if (res && res.value) rxBuf += new TextDecoder("latin1").decode(res.value);
+              if (res && res.done) break;
+            }
+            return null;
+          },
+          async close() {
+            try { reader.releaseLock(); } catch (e) {}
+            try { writer.releaseLock(); } catch (e) {}
+            try { await port.close(); } catch (e) {}
+          }
+        };
+      }
+
+      if (navigator.usb) {
+        log("Select 'UVMC2-BRIDGE' USB device (PID 0x10DB)...");
+        const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID_BRIDGE }] });
+        await dev.open();
+        if (dev.configuration === null) await dev.selectConfiguration(1);
+        await dev.claimInterface(0);
+        await dev.claimInterface(1);
+        // Assert DTR+RTS so TinyUSB tud_cdc_connected() turns true
+        await dev.controlTransferOut({
+          requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: 0
+        });
+        let epOut = 2, epIn = 2;
+        for (const ep of dev.configuration.interfaces[1].alternate.endpoints) {
+          if (ep.direction === "out") epOut = ep.endpointNumber;
+          if (ep.direction === "in") epIn = ep.endpointNumber;
+        }
+        let rxBuf = "";
+        return {
+          async write(bytes) { await dev.transferOut(epOut, bytes); },
+          async readLine(timeoutMs = 10000) {
+            const deadline = Date.now() + timeoutMs;
+            while (Date.now() < deadline) {
+              const nl = rxBuf.indexOf("\n");
+              if (nl >= 0) {
+                const line = rxBuf.slice(0, nl).trim();
+                rxBuf = rxBuf.slice(nl + 1);
+                if (line && !line.startsWith("!")) return line;
+                continue;
+              }
+              try {
+                const res = await dev.transferIn(epIn, 512);
+                if (res.data && res.data.byteLength > 0) {
+                  rxBuf += new TextDecoder("latin1").decode(res.data);
+                }
+              } catch (e) {
+                await new Promise(r => setTimeout(r, 50));
+              }
+            }
+            return null;
+          },
+          async close() {
+            try { await dev.close(); } catch (e) {}
+          }
+        };
+      }
+
+      throw new Error("Neither WebSerial nor WebUSB is supported in this browser.");
+    }
+
+    // Step 3: Stream file to UVMC2-BRIDGE 2 with live progress & CRC-32 check
+    async function uploadToBridge() {
+      if (!selectedBytes || !selectedFile) {
+        log("Please select a game file in Step 1 first.", "log-err");
+        return;
+      }
+      const sdPath = document.getElementById("sdPath").value.trim();
+      if (!sdPath) {
+        log("Please enter a destination path on the SD card.", "log-err");
+        return;
+      }
+
+      const enc = new TextEncoder();
+      let port = null;
+      try {
+        port = await openBridgeTransport();
+        await port.write(enc.encode("v\n"));
+        const ver = await port.readLine(4000);
+        if (!ver || !ver.startsWith("UVMC2-")) {
+          throw new Error("UVMC2 SD Bridge did not respond (got: " + ver + "). Run Step 2 first.");
+        }
+        log("Connected: " + ver, "log-ok");
+
+        await port.write(enc.encode(`u ${selectedBytes.length} ${sdPath}\n`));
+        const ok = await port.readLine(8000);
+        if (ok !== "OK") {
+          throw new Error(`Cartridge could not open '${sdPath}': ${ok}`);
+        }
+
+        const progWrap = document.getElementById("progWrap");
+        const progFill = document.getElementById("progFill");
+        const progPct = document.getElementById("progPct");
+        const progInfo = document.getElementById("progInfo");
+        progWrap.style.display = "block";
+
+        const total = selectedBytes.length;
+        const t0 = performance.now();
+        const chunkSz = 8192;
+        for (let off = 0; off < total; off += chunkSz) {
+          const end = Math.min(off + chunkSz, total);
+          await port.write(selectedBytes.subarray(off, end));
+          const pct = Math.round((end / Math.max(1, total)) * 100);
+          progFill.style.width = pct + "%";
+          progPct.textContent = pct + "%";
+          progInfo.textContent = `${(end / 1024).toFixed(1)} / ${(total / 1024).toFixed(1)} KB`;
+        }
+
+        const done = await port.readLine(45000);
+        const want = `DONE ${total} ${crc32(selectedBytes)}`;
+        if (done !== want) {
+          throw new Error(`CRC-32 verification mismatch! Got '${done}', expected '${want}'`);
+        }
+
+        const sec = Math.max(0.001, (performance.now() - t0) / 1000);
+        const kbps = ((total / 1024) / sec).toFixed(0);
+        log(`SUCCESS! Uploaded SD:/${sdPath} (${(total / 1024).toFixed(1)} KB, CRC32 OK, ${kbps} KB/s). Press RESET on your Vectrex to play!`, "log-ok");
+      } catch (e) {
+        log("Upload error: " + e.message, "log-err");
+      } finally {
+        if (port) await port.close();
+      }
+    }
+  </script>
+</body>
+</html>
