@@ -168,9 +168,14 @@
     </div>
 
     <div class="card">
-      <div class="step-badge">Step 1 • Select Game File</div>
-      <h2>Choose a Downloaded Game or ROM</h2>
-      <p>Download any game from the Vectrex App Store first, then pick the <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file here. The SD card folder is chosen automatically.</p>
+      <div class="step-badge" id="step1Badge">Step 1 • Select Game File</div>
+      <h2 id="step1Title">Choose a Downloaded Game or ROM</h2>
+      <div id="preselectBox" style="display:none; background:var(--accent-soft); border:1px solid var(--accent); border-radius:12px; padding:0.85rem 1rem; margin-bottom:0.85rem;">
+        <div style="font-weight:700; font-size:0.92rem; margin-bottom:0.25rem;" id="preselectTitle"></div>
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:0.55rem;" id="preselectSub"></div>
+        <div id="preselectActions"></div>
+      </div>
+      <p id="step1Desc">Download any game from the Vectrex App Store first, then pick the <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file here. The SD card folder is chosen automatically.</p>
       <label class="dropzone" id="dropzone">
         <input type="file" id="fileInput" />
         <div style="font-size:1.5rem; margin-bottom:0.25rem;">📂</div>
@@ -296,6 +301,60 @@
       dropzone.classList.remove("drag");
       if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
     });
+
+    // Auto-load or pre-select game passed from Vectrex App Store (?title=...&file=...&url=...)
+    (async function initFromQuery() {
+      const qs = new URLSearchParams(window.location.search);
+      const qTitle = qs.get("title") || "";
+      const qFile = qs.get("file") || "";
+      const qUrl = qs.get("url") || "";
+      if (!qTitle && !qUrl) return;
+
+      const box = document.getElementById("preselectBox");
+      const pTitle = document.getElementById("preselectTitle");
+      const pSub = document.getElementById("preselectSub");
+      const pAct = document.getElementById("preselectActions");
+      const cleanName = qFile.replace(/\s*\([^)]*\)\s*$/, "").trim() || (qTitle + ".um2");
+      document.getElementById("sdPath").value = autoSdPath(cleanName);
+
+      box.style.display = "block";
+      pTitle.textContent = `Selected from App Store: ${qTitle || cleanName}`;
+
+      // Try automatic direct fetch first (works seamlessly for same-origin / CORS-enabled files!)
+      let autoLoaded = false;
+      if (qUrl) {
+        const isSameOrigin = qUrl.startsWith(window.location.origin) || (!qUrl.startsWith("http://") && !qUrl.startsWith("https://"));
+        if (isSameOrigin) {
+          try {
+            pSub.textContent = "Auto-loading game file directly into memory...";
+            const resp = await fetch(qUrl);
+            if (resp.ok) {
+              const buf = new Uint8Array(await resp.arrayBuffer());
+              selectedBytes = buf;
+              selectedFile = { name: cleanName };
+              document.getElementById("fileChosen").textContent = `✓ Auto-loaded: ${cleanName} (${(buf.length / 1024).toFixed(1)} KB)`;
+              document.getElementById("step1Badge").textContent = "Step 1 • ✓ Auto-Loaded (Skipped!)";
+              pSub.textContent = `Loaded ${(buf.length / 1024).toFixed(1)} KB automatically—Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
+              log(`Auto-loaded ${cleanName} (${buf.length.toLocaleString()} bytes) -> SD:/${document.getElementById("sdPath").value}`, "log-ok");
+              autoLoaded = true;
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (!autoLoaded && qUrl) {
+        const low = qUrl.toLowerCase();
+        const isDirect = low.includes("drive.usercontent.google.com/download") || low.includes("/downloads/") || /\.(zip|um2|bin|vec|v4e|ips|bps)(\?|$)/.test(low);
+        pSub.textContent = "Step 1A: Tap below to download this game to your device, then pick the downloaded file in the box below (your SD destination path is already pre-filled!).";
+        const a = document.createElement("a");
+        a.className = "btn";
+        a.href = qUrl;
+        if (isDirect) a.setAttribute("download", "");
+        else { a.target = "_blank"; a.rel = "noopener"; }
+        a.textContent = `⬇ Download ${qTitle || "Game"}`;
+        pAct.appendChild(a);
+      }
+    })();
 
     // Standard CRC-32 (IEEE 802.3, matches Python zlib.crc32)
     const CRC_TABLE = new Uint32Array(256);

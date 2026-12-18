@@ -845,6 +845,16 @@
       return isDirectFile ? `download` : `target="_blank" rel="noopener"`;
     }
 
+    function transferUrl(item) {
+      const dl = item.dl_url || item.url || "";
+      const p = new URLSearchParams({
+        title: item.title || "",
+        file: item.filename || item.title || "",
+        url: dl
+      });
+      return `usb-transfer.html?${p.toString()}`;
+    }
+
     function hashIdx(str) {
       let h = 0;
       for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
@@ -1051,7 +1061,7 @@
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
               <span>${starBadgeHtml(item) || esc(item.date_str)}</span>
             </div>
-            <a class="transfer-link" href="usb-transfer.html" onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>
+            <a class="transfer-link" href="${esc(transferUrl(item))}" onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>
           </div>`;
       }).join("");
     }
@@ -1084,7 +1094,7 @@
       if (item.post_url) {
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
-      btns += `<a class="btn-secondary" href="usb-transfer.html">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+      btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
       document.getElementById("sBtns").innerHTML = btns;
 
       document.getElementById("sMeta").innerHTML = `
@@ -1132,7 +1142,7 @@
       } else {
         installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
       }
-      installHtml += `<br><br><strong>Direct USB Transfer (Android / Windows / Mac):</strong> Send downloaded files straight to your UVMC2 cart over a USB-C cable right in Chrome/Edge — <a class="transfer-link" style="display:inline; padding:0;" href="usb-transfer.html">TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+      installHtml += `<br><br><strong>Direct USB Transfer (Android / Windows / Mac):</strong> Send downloaded files straight to your UVMC2 cart over a USB-C cable right in Chrome/Edge — <a class="transfer-link" style="display:inline; padding:0;" href="${esc(transferUrl(item))}">TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
       document.getElementById("sInstall").innerHTML = installHtml;
 
       const others = CATALOG.filter(x => x.author === item.author && x !== item).slice(0, 4);
