@@ -20,9 +20,10 @@ def main():
     body = os.environ.get("ISSUE_BODY", "")
     issue_title = os.environ.get("ISSUE_TITLE", "")
 
+    existing_app_id = extract_field(body, "App ID")
     title = extract_field(body, "Title")
     if not title:
-        title = re.sub(r"^\[Game Submission\]\s*", "", issue_title, flags=re.I).strip()
+        title = re.sub(r"^\[Game (?:Submission|Update)\]\s*", "", issue_title, flags=re.I).strip()
     author = extract_field(body, "Developer") or "Community Developer"
     category = extract_field(body, "Category") or "Native Games"
     ext = extract_field(body, "Format") or "BIN"
@@ -103,19 +104,36 @@ def main():
 
     catalog = json.loads(html[arr_start:line_end])
 
-    # Avoid exact duplicates by URL
-    if any(it.get("url") == url for it in catalog):
-        print(f"Item with URL {url} already exists in CATALOG; updating metadata.")
-        catalog = [it for it in catalog if it.get("url") != url]
+    # In-place update when an author submits a [Game Update] with matching App ID
+    updated_existing = False
+    if existing_app_id:
+        for it in catalog:
+            if it.get("id") == existing_app_id:
+                it["title"] = new_item["title"]
+                it["author"] = new_item["author"]
+                it["category"] = new_item["category"]
+                it["ext"] = new_item["ext"]
+                it["url"] = new_item["url"]
+                it["desc"] = new_item["desc"]
+                if "img" in new_item:
+                    it["img"] = new_item["img"]
+                updated_existing = True
+                print(f"Updated existing listing '{existing_app_id}' in place (preserved ratings & metadata).")
+                break
 
-    catalog.insert(0, new_item)
+    if not updated_existing:
+        # Avoid exact duplicates by URL
+        if any(it.get("url") == url for it in catalog):
+            print(f"Item with URL {url} already exists in CATALOG; updating metadata.")
+            catalog = [it for it in catalog if it.get("url") != url]
+        catalog.insert(0, new_item)
+        print(f"Successfully added '{title}' by {author} ({len(catalog)} total items).")
+
     new_json = json.dumps(catalog, ensure_ascii=False)
     updated_html = html[:arr_start] + new_json + html[line_end:]
 
     with open(INDEX_PATH, "w", encoding="utf-8") as f:
         f.write(updated_html)
-
-    print(f"Successfully added '{title}' by {author} ({len(catalog)} total items).")
 
 
 if __name__ == "__main__":

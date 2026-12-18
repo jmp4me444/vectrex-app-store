@@ -640,9 +640,9 @@
     <div class="sheet">
       <button class="sheet-close" onclick="closeSubmitModal()">✕</button>
       <div style="margin-bottom:1.1rem; padding-right:2rem;">
-        <div class="page-kicker">COMMUNITY SUBMISSION</div>
-        <div class="sheet-title">Submit a Vectrex Game or App</div>
-        <p style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;">
+        <div class="page-kicker" id="subKicker">COMMUNITY SUBMISSION</div>
+        <div class="sheet-title" id="subModalTitle">Submit a Vectrex Game or App</div>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;" id="subModalIntro">
           Share your UVMC2 (<code>.um2</code>), native 6809 ROM, hack, demo, or tool to be added to the Vectrex App Store.
         </p>
       </div>
@@ -707,7 +707,7 @@
         </div>
 
         <div class="sheet-btn-row" style="margin-top:0.4rem;">
-          <button type="submit" class="btn-install" style="border:none; cursor:pointer;">Submit on GitHub ↗</button>
+          <button type="submit" id="subSubmitBtn" class="btn-install" style="border:none; cursor:pointer;">Submit on GitHub ↗</button>
           <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="copySubmission()">Copy for Facebook</button>
         </div>
         <p style="font-size:0.77rem; color:var(--muted); margin-top:0.65rem; line-height:1.45;">
@@ -1101,6 +1101,7 @@
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
       btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+      btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openEditModal(${idx})">✏️ Suggest Edit / Add Screenshot</button>`;
       document.getElementById("sBtns").innerHTML = btns;
 
       document.getElementById("sMeta").innerHTML = `
@@ -1175,14 +1176,55 @@
     }
 
     function closeSheet() { document.getElementById("modalBg").classList.remove("open"); }
+    let editingAppId = "";
+    let uploadedShotUrl = "";
+    let pendingShotFile = null;
+
+    function resetShotPicker() {
+      uploadedShotUrl = "";
+      pendingShotFile = null;
+      const inp = document.getElementById("subShotFile");
+      if (inp) inp.value = "";
+      const wrap = document.getElementById("subShotPreviewWrap");
+      if (wrap) wrap.style.display = "none";
+    }
+
     function openSubmitModal() {
+      editingAppId = "";
+      resetShotPicker();
+      document.getElementById("submitForm").reset();
+      document.getElementById("subKicker").textContent = "COMMUNITY SUBMISSION";
+      document.getElementById("subModalTitle").textContent = "Submit a Vectrex Game or App";
+      document.getElementById("subModalIntro").innerHTML = "Share your UVMC2 (<code>.um2</code>), native 6809 ROM, hack, demo, or tool to be added to the Vectrex App Store.";
+      document.getElementById("subSubmitBtn").textContent = "Submit on GitHub ↗";
       document.getElementById("submitToast").textContent = "";
       document.getElementById("submitBg").classList.add("open");
     }
-    function closeSubmitModal() { document.getElementById("submitBg").classList.remove("open"); }
 
-    let uploadedShotUrl = "";
-    let pendingShotFile = null;
+    function openEditModal(idx) {
+      const item = CATALOG[idx];
+      if (!item) return;
+      closeSheet();
+      editingAppId = item.id || "";
+      resetShotPicker();
+      document.getElementById("subKicker").textContent = "UPDATE EXISTING LISTING";
+      document.getElementById("subModalTitle").textContent = `Edit: ${item.title}`;
+      document.getElementById("subModalIntro").textContent = "Add a missing screenshot or update the description, author, or download link. Once approved on GitHub, this listing updates automatically in place.";
+      document.getElementById("subSubmitBtn").textContent = "Submit Update on GitHub ↗";
+      document.getElementById("subTitle").value = item.title || "";
+      document.getElementById("subAuthor").value = item.author || "";
+      const catSel = document.getElementById("subCat");
+      const targetCat = item.source === "Vectrex Studio" ? "Vectrex Studio Games" : (item.category || "Native Games");
+      if ([...catSel.options].some(o => o.value === targetCat)) catSel.value = targetCat;
+      const extSel = document.getElementById("subExt");
+      if ([...extSel.options].some(o => o.value === item.ext)) extSel.value = item.ext;
+      document.getElementById("subUrl").value = item.url || "";
+      document.getElementById("subDesc").value = item.desc || "";
+      document.getElementById("submitToast").textContent = "";
+      document.getElementById("submitBg").classList.add("open");
+    }
+
+    function closeSubmitModal() { document.getElementById("submitBg").classList.remove("open"); }
 
     function previewSubShot(e) {
       const file = e.target.files && e.target.files[0];
@@ -1241,11 +1283,15 @@
       const ext = document.getElementById("subExt").value;
       const url = document.getElementById("subUrl").value.trim();
       const desc = document.getElementById("subDesc").value.trim() || "Community Vectrex release.";
-      let body = `### Vectrex App Store Submission\n\n- **Title:** ${title}\n- **Developer:** ${author}\n- **Category:** ${cat}\n- **Format:** ${ext}\n- **Link:** ${url}\n- **Description:** ${desc}`;
+      const isEdit = !!editingAppId;
+      let body = isEdit
+        ? `### Vectrex App Store Listing Update\n\n- **App ID:** ${editingAppId}\n`
+        : `### Vectrex App Store Submission\n\n`;
+      body += `- **Title:** ${title}\n- **Developer:** ${author}\n- **Category:** ${cat}\n- **Format:** ${ext}\n- **Link:** ${url}\n- **Description:** ${desc}`;
       if (shotUrl) {
         body += `\n- **Screenshot:** ${shotUrl}\n\n![Game Screenshot](${shotUrl})`;
       }
-      return { title, body };
+      return { title, isEdit, body };
     }
 
     async function submitViaGitHub(e) {
@@ -1258,7 +1304,8 @@
         toast.textContent = "Screenshot upload failed — you can still attach it on GitHub.";
       }
       const s = buildSubmissionText(shotUrl);
-      const issueUrl = `https://github.com/jmp4me444/vectrex-app-store/issues/new?title=${encodeURIComponent("[Game Submission] " + s.title)}&body=${encodeURIComponent(s.body)}`;
+      const prefix = s.isEdit ? "[Game Update] " : "[Game Submission] ";
+      const issueUrl = `https://github.com/jmp4me444/vectrex-app-store/issues/new?title=${encodeURIComponent(prefix + s.title)}&body=${encodeURIComponent(s.body)}`;
       window.open(issueUrl, "_blank", "noopener");
       toast.textContent = shotUrl
         ? "Screenshot uploaded & opened pre-filled submission on GitHub!"
