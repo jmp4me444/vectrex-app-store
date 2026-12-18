@@ -203,6 +203,59 @@
       transition: all 0.15s ease;
     }
     .side-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .side-btn.primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .side-btn.primary:hover {
+      background: var(--accent-hover);
+      color: #ffffff;
+      border-color: var(--accent-hover);
+    }
+
+    /* Submit Game Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 0.8rem;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      margin-bottom: 0.75rem;
+    }
+    .form-field label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .form-field input, .form-field select, .form-field textarea {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 0.56rem 0.75rem;
+      font-family: var(--font);
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .form-field input:focus, .form-field select:focus, .form-field textarea:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .submit-toast {
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 0.5rem;
+      min-height: 1.2em;
+    }
 
     /* Main Content Area */
     .main {
@@ -735,6 +788,7 @@
     </div>
 
     <div class="sidebar-foot">
+      <button class="side-btn primary" onclick="openSubmitModal()">＋ Submit a Game</button>
       <a class="side-btn" href="https://www.facebook.com/groups/104852679725118/" target="_blank" rel="noopener">
         Vectrex Fans Unite! ↗
       </a>
@@ -809,6 +863,77 @@
         <h4 id="sMoreTitle">More by Developer</h4>
         <div class="more-by-list" id="sMoreList"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Submit a Game Modal -->
+  <div class="modal-bg" id="submitBg" onclick="if(event.target===this) closeSubmitModal()">
+    <div class="sheet">
+      <button class="sheet-close" onclick="closeSubmitModal()">✕</button>
+      <div style="margin-bottom:1.1rem; padding-right:2rem;">
+        <div class="page-kicker">COMMUNITY SUBMISSION</div>
+        <div class="sheet-title">Submit a Vectrex Game or App</div>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;">
+          Share your UVMC2 (<code>.um2</code>), native 6809 ROM, hack, demo, or tool to be added to the Vectrex App Store.
+        </p>
+      </div>
+
+      <form id="submitForm" onsubmit="submitViaGitHub(event)">
+        <div class="form-grid">
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="subTitle">Game / App Title *</label>
+            <input id="subTitle" type="text" required placeholder="e.g. Vector Racer" />
+          </div>
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="subAuthor">Developer / Author *</label>
+            <input id="subAuthor" type="text" required placeholder="Your name or handle" />
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:0.75rem;">
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="subCat">Category</label>
+            <select id="subCat">
+              <option value="UVMC2">UVMC2 (.um2)</option>
+              <option value="Native Games">Native Games (.bin / .vec)</option>
+              <option value="Hacks & Patches">Hacks &amp; Patches</option>
+              <option value="Demos & Music">Demos &amp; Music</option>
+              <option value="VecFever (.v4e)">VecFever (.v4e)</option>
+              <option value="Tools & BIOS">Tools &amp; BIOS</option>
+              <option value="PiTrex & Packs">PiTrex &amp; Packs</option>
+            </select>
+          </div>
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="subExt">Format</label>
+            <select id="subExt">
+              <option value="UM2">.UM2 (UVMC2)</option>
+              <option value="BIN">.BIN</option>
+              <option value="VEC">.VEC</option>
+              <option value="ZIP">.ZIP</option>
+              <option value="V4E">.V4E (VecFever)</option>
+              <option value="IPS">.IPS / .BPS Patch</option>
+              <option value="GITHUB">GitHub Release</option>
+              <option value="ITCH.IO">itch.io Page</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field" style="margin-top:0.75rem;">
+          <label for="subUrl">Download or Project Link *</label>
+          <input id="subUrl" type="url" required placeholder="https://drive.google.com/... or https://github.com/... or itch.io" />
+        </div>
+
+        <div class="form-field">
+          <label for="subDesc">Short Description</label>
+          <textarea id="subDesc" rows="3" placeholder="What is the game about? Controls, hardware notes, or special features..."></textarea>
+        </div>
+
+        <div class="sheet-btn-row" style="margin-top:0.4rem;">
+          <button type="submit" class="btn-install" style="border:none; cursor:pointer;">Submit on GitHub ↗</button>
+          <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="copySubmission()">Copy for Facebook</button>
+        </div>
+        <div class="submit-toast" id="submitToast"></div>
+      </form>
     </div>
   </div>
 
@@ -1081,6 +1206,48 @@
       document.getElementById("modalBg").classList.remove("open");
     }
 
+    function openSubmitModal() {
+      document.getElementById("submitToast").textContent = "";
+      document.getElementById("submitBg").classList.add("open");
+    }
+
+    function closeSubmitModal() {
+      document.getElementById("submitBg").classList.remove("open");
+    }
+
+    function buildSubmissionText() {
+      const title = document.getElementById("subTitle").value.trim();
+      const author = document.getElementById("subAuthor").value.trim();
+      const cat = document.getElementById("subCat").value;
+      const ext = document.getElementById("subExt").value;
+      const url = document.getElementById("subUrl").value.trim();
+      const desc = document.getElementById("subDesc").value.trim() || "Community Vectrex release.";
+      return {
+        title,
+        body: `### Vectrex App Store Submission\n\n- **Title:** ${title}\n- **Developer:** ${author}\n- **Category:** ${cat}\n- **Format:** ${ext}\n- **Link:** ${url}\n- **Description:** ${desc}`
+      };
+    }
+
+    function submitViaGitHub(e) {
+      e.preventDefault();
+      const s = buildSubmissionText();
+      const issueUrl = `https://github.com/jmp4me444/vectrex-app-store/issues/new?title=${encodeURIComponent("[Game Submission] " + s.title)}&body=${encodeURIComponent(s.body)}`;
+      window.open(issueUrl, "_blank", "noopener");
+      document.getElementById("submitToast").textContent = "Opened pre-filled submission on GitHub!";
+    }
+
+    function copySubmission() {
+      const form = document.getElementById("submitForm");
+      if (!form.reportValidity()) return;
+      const s = buildSubmissionText();
+      const plain = `Vectrex App Store Submission:\nTitle: ${document.getElementById("subTitle").value.trim()}\nDeveloper: ${document.getElementById("subAuthor").value.trim()}\nCategory: ${document.getElementById("subCat").value} (${document.getElementById("subExt").value})\nLink: ${document.getElementById("subUrl").value.trim()}\nDescription: ${document.getElementById("subDesc").value.trim()}`;
+      navigator.clipboard.writeText(plain).then(() => {
+        document.getElementById("submitToast").textContent = "Copied! Paste it into Vectrex fans unite! on Facebook.";
+      }).catch(() => {
+        document.getElementById("submitToast").textContent = "Use Submit on GitHub above, or copy your details manually.";
+      });
+    }
+
     function toggleTheme() {
       const html = document.documentElement;
       const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
@@ -1090,7 +1257,9 @@
 
     document.getElementById("searchInput").addEventListener("input", renderStore);
     document.getElementById("sortSelect").addEventListener("change", renderStore);
-    document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { closeSheet(); closeSubmitModal(); }
+    });
 
     renderSidebar();
     renderDiscoverExtras();
