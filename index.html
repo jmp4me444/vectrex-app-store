@@ -1275,10 +1275,37 @@
       if (e.key === "Escape") { closeSheet(); closeSubmitModal(); }
     });
 
+    function logPrivateVisit() {
+      try {
+        if (sessionStorage.getItem("vectrex_visit_logged")) return;
+        sessionStorage.setItem("vectrex_visit_logged", "1");
+      } catch (e) {}
+      const w = window.innerWidth || 1024;
+      const device = w <= 640 ? "phone" : (w <= 1024 ? "tablet" : "desktop");
+      let ref = "direct";
+      try {
+        if (document.referrer) ref = new URL(document.referrer).hostname.slice(0, 180) || "direct";
+      } catch (e) {}
+      fetch(`${SUPABASE_URL}/rest/v1/page_visits`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          visitor_id: getVoterId(),
+          device: device,
+          referrer: ref
+        })
+      }).catch(() => {});
+    }
+
     renderSidebar();
     renderDiscoverExtras();
     renderStore();
     loadRatings();
+    logPrivateVisit();
   </script>
 </body>
 </html>
