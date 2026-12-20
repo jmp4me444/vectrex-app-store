@@ -42,6 +42,140 @@
       --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.7);
     }
 
+    /* ===== 3rd Theme: 1982 Vectrex CRT Mode ===== */
+    [data-theme="crt"] {
+      --bg: #020509;
+      --surface: #040a11;
+      --surface-alt: #08131f;
+      --sidebar-bg: #03070d;
+      --border: rgba(103, 240, 255, 0.34);
+      --border-soft: rgba(103, 240, 255, 0.2);
+      --accent: #67f0ff;
+      --accent-hover: #c4fcff;
+      --accent-soft: rgba(103, 240, 255, 0.14);
+      --text: #e2fcff;
+      --muted: #7ab7c6;
+      --muted-2: #5b93a2;
+      --shadow-sm: 0 0 12px rgba(72, 232, 255, 0.14);
+      --shadow-md: 0 0 22px rgba(72, 232, 255, 0.24);
+      --shadow-lg: 0 0 36px rgba(72, 232, 255, 0.34);
+    }
+
+    [data-theme="crt"] body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(103, 240, 255, 0.032) 0px,
+          rgba(103, 240, 255, 0.032) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.48) 100%);
+    }
+
+    [data-theme="crt"] .page-title,
+    [data-theme="crt"] .sec-title,
+    [data-theme="crt"] .store-name,
+    [data-theme="crt"] .hero-title,
+    [data-theme="crt"] .sheet-title,
+    [data-theme="crt"] .vecbot-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #e8fdff;
+      text-shadow: 0 0 10px rgba(103, 240, 255, 0.55), 0 0 2px rgba(255, 255, 255, 0.4);
+    }
+
+    [data-theme="crt"] .page-kicker,
+    [data-theme="crt"] .nav-section-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #67f0ff;
+      text-shadow: 0 0 8px rgba(103, 240, 255, 0.45);
+    }
+
+    [data-theme="crt"] .app-tile,
+    [data-theme="crt"] .chart-row,
+    [data-theme="crt"] .sheet,
+    [data-theme="crt"] .vecbot-panel {
+      border: 1px solid rgba(103, 240, 255, 0.4);
+      box-shadow: 0 0 14px rgba(103, 240, 255, 0.12), inset 0 0 12px rgba(103, 240, 255, 0.04);
+    }
+
+    [data-theme="crt"] .app-tile:hover,
+    [data-theme="crt"] .chart-row:hover {
+      border-color: #67f0ff;
+      box-shadow: 0 0 20px rgba(103, 240, 255, 0.3), inset 0 0 14px rgba(103, 240, 255, 0.08);
+    }
+
+    [data-theme="crt"] .hero-card {
+      background: linear-gradient(145deg, #04101c, #071e30) !important;
+      border: 1.5px solid #67f0ff;
+      box-shadow: 0 0 22px rgba(103, 240, 255, 0.22), inset 0 0 18px rgba(103, 240, 255, 0.08);
+    }
+
+    [data-theme="crt"] .get-pill,
+    [data-theme="crt"] .hero-get,
+    [data-theme="crt"] .btn-install,
+    [data-theme="crt"] .side-btn.primary,
+    [data-theme="crt"] .vecbot-fab,
+    [data-theme="crt"] .vecbot-send,
+    [data-theme="crt"] .pack-badge-count {
+      background: #67f0ff;
+      color: #020810;
+      border-color: #a8f8ff;
+      box-shadow: 0 0 14px rgba(103, 240, 255, 0.42);
+    }
+
+    [data-theme="crt"] .vecbot-head {
+      background: linear-gradient(135deg, #062236, #0a3a54);
+      border-bottom: 1px solid rgba(103, 240, 255, 0.45);
+    }
+
+    [data-theme="crt"] .store-logo {
+      background: #041422;
+      border: 1.5px solid #67f0ff;
+      color: #67f0ff;
+      box-shadow: 0 0 14px rgba(103, 240, 255, 0.45);
+    }
+
+    .theme-switcher {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .theme-opt {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.38rem 0.25rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .theme-opt:hover { color: var(--text); }
+    .theme-opt.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+    [data-theme="crt"] .theme-opt.active {
+      background: #67f0ff;
+      color: #020810;
+      box-shadow: 0 0 10px rgba(103, 240, 255, 0.5);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
@@ -1043,7 +1177,11 @@
       <a class="side-btn" href="https://buymeacoffee.com/jmp4me444" target="_blank" rel="noopener" style="background:#FFDD00; color:#111111; border-color:#e5c300; font-weight:700;">
         ☕ Buy Me a Coffee ↗
       </a>
-      <button class="side-btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark Appearance</button>
+      <div class="theme-switcher" role="group" aria-label="Appearance theme">
+        <button type="button" class="theme-opt" id="themeOptLight" onclick="setTheme('light')">☀️ Light</button>
+        <button type="button" class="theme-opt" id="themeOptDark" onclick="setTheme('dark')">🌙 Dark</button>
+        <button type="button" class="theme-opt" id="themeOptCrt" onclick="setTheme('crt')">⚡ CRT</button>
+      </div>
     </div>
   </aside>
 
@@ -1920,11 +2058,21 @@
       });
     }
 
+    function setTheme(theme) {
+      const valid = (theme === "dark" || theme === "crt") ? theme : "light";
+      document.documentElement.setAttribute("data-theme", valid);
+      try { localStorage.setItem("vectrex_theme", valid); } catch (e) {}
+      const map = { light: "themeOptLight", dark: "themeOptDark", crt: "themeOptCrt" };
+      for (const [k, id] of Object.entries(map)) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active", k === valid);
+      }
+    }
+
     function toggleTheme() {
-      const html = document.documentElement;
-      const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
-      html.setAttribute("data-theme", next);
-      document.getElementById("themeBtn").textContent = next === "light" ? "🌙 Dark Appearance" : "☀️ Light Appearance";
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      const next = cur === "light" ? "dark" : (cur === "dark" ? "crt" : "light");
+      setTheme(next);
     }
 
     document.getElementById("searchInput").addEventListener("input", renderStore);
@@ -1967,7 +2115,8 @@
       if (evt && evt.stopPropagation) evt.stopPropagation();
       if (MY_PACK.has(appId)) MY_PACK.delete(appId);
       else MY_PACK.add(appId);
-      savePackState();
+      try { setTheme(localStorage.getItem("vectrex_theme") || "light"); } catch (e) { setTheme("light"); }
+    savePackState();
       renderStore();
       const sPackBtn = document.getElementById("sPackBtn");
       if (sPackBtn && activeSheetIdx >= 0 && CATALOG[activeSheetIdx] && CATALOG[activeSheetIdx].id === appId) {
@@ -1991,7 +2140,8 @@
 
     function clearPack() {
       MY_PACK.clear();
-      savePackState();
+      try { setTheme(localStorage.getItem("vectrex_theme") || "light"); } catch (e) { setTheme("light"); }
+    savePackState();
       renderStore();
       renderPackModal();
       document.getElementById("packStatus").textContent = "Cleared your SD pack.";
@@ -2042,7 +2192,8 @@
           added++;
         }
       }
-      savePackState();
+      try { setTheme(localStorage.getItem("vectrex_theme") || "light"); } catch (e) { setTheme("light"); }
+    savePackState();
       renderStore();
       renderPackModal();
       document.getElementById("packStatus").textContent = added
@@ -2296,7 +2447,8 @@ th{font-size:12px;text-transform:uppercase;color:#6e6e73;}code{background:#f0f1f
             }
           }
           if (loaded) {
-            savePackState();
+            try { setTheme(localStorage.getItem("vectrex_theme") || "light"); } catch (e) { setTheme("light"); }
+    savePackState();
             renderStore();
             openPackModal();
             document.getElementById("packStatus").textContent = `Loaded shared SD Pack (${loaded} title${loaded === 1 ? "" : "s"})!`;
@@ -2817,6 +2969,7 @@ th{font-size:12px;text-transform:uppercase;color:#6e6e73;}code{background:#f0f1f
 
     const yrEl = document.getElementById("copyYear");
     if (yrEl) yrEl.textContent = new Date().getFullYear();
+    try { setTheme(localStorage.getItem("vectrex_theme") || "light"); } catch (e) { setTheme("light"); }
     savePackState();
     renderSidebar();
     renderDiscoverExtras();
