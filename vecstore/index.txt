@@ -1,3 +1,4 @@
+VECRADAR WIFI|WIFI READY|140|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
 VECSAVER 3D|PLAY READY|91|PORTS/UM2/vecsaver.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsaver.um2
 PSDRIVE 3D RACE|PLAY READY|80|PORTS/UM2/psdrive.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/psdrive.um2
 VECPAD USB TEST|TOOL|69|PORTS/UM2/vecpad_test.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecpad_test.um2
