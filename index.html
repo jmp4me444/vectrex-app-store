@@ -491,48 +491,48 @@
     /* ===== VecBot AI Floating Assistant ===== */
     .vecbot-fab {
       position: fixed;
-      right: 20px;
-      bottom: 20px;
+      right: 14px;
+      bottom: 14px;
       z-index: 900;
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.72rem 1.15rem;
+      gap: 0.38rem;
+      padding: 0.46rem 0.82rem;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.22);
       background: linear-gradient(135deg, #007aff, #5856d6);
       color: #fff;
       font-family: var(--font);
-      font-size: 0.9rem;
+      font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(0, 122, 255, 0.38);
+      box-shadow: 0 6px 18px rgba(0, 122, 255, 0.34);
       transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
     .vecbot-fab:hover {
       transform: translateY(-2px);
-      box-shadow: 0 14px 34px rgba(0, 122, 255, 0.48);
+      box-shadow: 0 10px 24px rgba(0, 122, 255, 0.44);
     }
     .vecbot-fab-dot {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: #4ade80;
-      box-shadow: 0 0 8px #4ade80;
+      box-shadow: 0 0 6px #4ade80;
     }
 
     .vecbot-panel {
       position: fixed;
-      right: 20px;
-      bottom: 78px;
+      right: 14px;
+      bottom: 58px;
       z-index: 910;
-      width: 390px;
+      width: 345px;
       max-width: calc(100vw - 24px);
-      height: 540px;
-      max-height: calc(100vh - 104px);
+      height: 465px;
+      max-height: calc(100vh - 86px);
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 18px;
       box-shadow: var(--shadow-lg);
       display: none;
       flex-direction: column;
@@ -551,7 +551,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.85rem 1rem;
+      padding: 0.65rem 0.85rem;
       background: linear-gradient(135deg, #007aff, #5856d6);
       color: #fff;
       flex-shrink: 0;
@@ -559,21 +559,21 @@
     .vecbot-head-left {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.5rem;
       min-width: 0;
     }
     .vecbot-avatar {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.18);
       display: grid;
       place-items: center;
-      font-size: 1.1rem;
+      font-size: 0.95rem;
       flex-shrink: 0;
     }
     .vecbot-title {
-      font-size: 0.96rem;
+      font-size: 0.88rem;
       font-weight: 700;
       line-height: 1.15;
     }
@@ -817,14 +817,14 @@
     }
 
     @media (max-width: 640px) {
-      .vecbot-fab { right: 14px; bottom: 14px; padding: 0.65rem 1rem; font-size: 0.85rem; }
+      .vecbot-fab { right: 10px; bottom: 10px; padding: 0.42rem 0.72rem; font-size: 0.74rem; }
       .vecbot-panel {
         right: 10px;
         left: 10px;
-        bottom: 68px;
+        bottom: 54px;
         width: auto;
         max-width: none;
-        height: 72vh;
+        height: 66vh;
       }
     }
   </style>
