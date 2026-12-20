@@ -1796,8 +1796,7 @@
       let s = esc(raw || "");
       s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
       s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-      s = s.replace(/
-/g, "<br>");
+      s = s.replace(/\n/g, "<br>");
       return s;
     }
 
@@ -1863,9 +1862,9 @@
       }
       const terms = [...expanded];
 
-      const wantsBest = /(best|top|popular|favorite|highest|rated|featured|recommend)/.test(qLower);
-      const wantsNewest = /(new|newest|latest|recent|2026)/.test(qLower);
-      const wantsUm2 = /(uvmc2|um2|\.um2|usb|pc|bridge)/.test(qLower);
+      const wantsBest = /\b(best|top|popular|favorite|highest|rated|featured|recommend)\b/.test(qLower);
+      const wantsNewest = /\b(new|newest|latest|recent|2026)\b/.test(qLower);
+      const wantsUm2 = /\b(uvmc2|um2|\.um2|usb|pc|bridge)\b/.test(qLower);
 
       const scored = [];
       for (const item of CATALOG) {
@@ -1930,19 +1929,14 @@
     function vecbotLocalAnswer(query, matches) {
       const q = query.toLowerCase();
 
-      if (/(install|load|put|copy|sd card|folder|how do i|how to)/.test(q) && /(um2|uvmc2|rom|bin|vec|v4e|ips|bps|usb|transfer)/.test(q)) {
+      if (/\b(install|load|put|copy|sd card|folder|how do i|how to)\b/.test(q) && /\b(um2|uvmc2|rom|bin|vec|v4e|ips|bps|usb|transfer)\b/.test(q)) {
         return {
-          text: "Here's how to install apps from the Vectrex App Store:
-• **UVMC2 (`.um2`)**: Copy to `SD:/PORTS/UM2/` on your UVMC2 microSD card, or click **TRANSFER DIRECTLY TO UVMC2 CART** on any listing to send it over USB-C in Chrome/Edge.
-• **Native ROMs (`.bin` / `.vec`)**: Copy to your UVMC2, VecMulti, VecFever, PiTrex, or open in an emulator.
-• **VecFever (`.v4e`)**: Copy onto your VecFever cartridge.
-• **Patches (`.ips` / `.bps`)**: Apply to the original base ROM using Floating IPS (Flips).
-• **Clean Menu Exit**: On patched/custom `.um2` apps, hold **Buttons 1+2+3+4** together to return to the UVMC2 menu.",
+          text: "Here's how to install apps from the Vectrex App Store:\n• **UVMC2 (`.um2`)**: Copy to `SD:/PORTS/UM2/` on your UVMC2 microSD card, or click **TRANSFER DIRECTLY TO UVMC2 CART** on any listing to send it over USB-C in Chrome/Edge.\n• **Native ROMs (`.bin` / `.vec`)**: Copy to your UVMC2, VecMulti, VecFever, PiTrex, or open in an emulator.\n• **VecFever (`.v4e`)**: Copy onto your VecFever cartridge.\n• **Patches (`.ips` / `.bps`)**: Apply to the original base ROM using Floating IPS (Flips).\n• **Clean Menu Exit**: On patched/custom `.um2` apps, hold **Buttons 1+2+3+4** together to return to the UVMC2 menu.",
           apps: matches.slice(0, 3)
         };
       }
 
-      if (/(exit|quit|return to menu|reboot|1\+2\+3\+4)/.test(q)) {
+      if (/\b(exit|quit|return to menu|reboot|1\+2\+3\+4)\b/.test(q)) {
         const patcher = CATALOG.find(i => i.title.toLowerCase().includes("return-to-menu"));
         return {
           text: "All custom UVMC2 apps here (and any `.um2` patched with the **UVMC2 Return-to-Menu .UM2 Patcher**) let you hold **Vectrex Buttons 1+2+3+4** together to reboot cleanly back to the UVMC2 main menu without power-cycling.",
@@ -1950,7 +1944,7 @@
         };
       }
 
-      if (/(how many|total|count|categories|what is in)/.test(q)) {
+      if (/\b(how many|total|count|categories|what is in)\b/.test(q)) {
         const counts = {};
         for (const it of CATALOG) counts[it.category] = (counts[it.category] || 0) + 1;
         const summary = Object.entries(counts).map(([k, v]) => `**${k}** (${v})`).join(", ");
@@ -1965,13 +1959,9 @@
         const lines = top.map(it => {
           const snippet = (it.desc || "").slice(0, 95).trim();
           return `• **${it.title}** (${it.category}, ${it.ext}) — ${snippet}${(it.desc || "").length > 95 ? "..." : ""}`;
-        }).join("
-");
+        }).join("\n");
         return {
-          text: `Here are the closest matches in the Vectrex App Store:
-${lines}
-
-Tap any app below to view details, screenshots, and download links.`,
+          text: `Here are the closest matches in the Vectrex App Store:\n${lines}\n\nTap any app below to view details, screenshots, and download links.`,
           apps: top
         };
       }
