@@ -1,0 +1,12 @@
+VECSAVER 3D|STANDALONE|91|PORTS/UM2/vecsaver.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsaver.um2
+PSDRIVE 3D RACE|STANDALONE|80|PORTS/UM2/psdrive.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/psdrive.um2
+VECPAD USB TEST|TOOL|69|PORTS/UM2/vecpad_test.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecpad_test.um2
+VECWIFI UPLOAD|WIFI|129|PORTS/UM2/vecwifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecwifi.um2
+VECRADAR LIVE|USB APP|92|PORTS/UM2/vecradar.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar.um2
+VECSPACE ISS 3D|USB APP|90|PORTS/UM2/vecspace.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace.um2
+VECEARTH MAPS|USB APP|90|PORTS/UM2/vecearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth.um2
+VECNET BROWSER|USB APP|78|PORTS/UM2/vecnet.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet.um2
+VECGPT LIVE AI|USB APP|78|PORTS/UM2/vecgpt.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecgpt.um2
+VECDRAW STUDIO|USB APP|88|PORTS/UM2/vecdraw.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdraw.um2
+VECTRIVIA QUIZ|USB APP|77|PORTS/UM2/vectrivia.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vectrivia.um2
+VECDUEL 2P PONG|USB APP|79|PORTS/UM2/vecduel.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecduel.um2
