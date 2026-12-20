@@ -726,6 +726,25 @@
       color: var(--accent);
       flex-shrink: 0;
     }
+    .vecbot-action-btn {
+      margin-top: 0.5rem;
+      width: 100%;
+      padding: 0.5rem 0.72rem;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: var(--font);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .vecbot-action-btn:hover {
+      background: var(--accent);
+      color: #fff;
+    }
 
     .vecbot-form {
       display: flex;
@@ -1834,6 +1853,12 @@
         }).join("") + `</div>`;
       }
 
+      if (opts.action && opts.action.label) {
+        const actType = esc(opts.action.type || "");
+        const actVal = esc(opts.action.value || "").replace(/'/g, "\\'");
+        html += `<button type="button" class="vecbot-action-btn" onclick="runVecBotAction('${actType}', '${actVal}')">${esc(opts.action.label)}</button>`;
+      }
+
       if (opts.quickPrompts && opts.quickPrompts.length) {
         html += `<div class="vecbot-quick-row">` + opts.quickPrompts.map(q =>
           `<button type="button" class="vecbot-quick-chip" onclick="askVecBotQuick('${esc(q).replace(/'/g, "\\'")}')">${esc(q)}</button>`
@@ -1922,7 +1947,116 @@
       return picks;
     }
 
-    function vecbotExtractMentionedApps(replyText, candidates) {
+    function runVecBotAction(type, value) {
+      if (type === "author") {
+        filterByAuthor(value);
+        toggleVecBot(false);
+      } else if (type === "category") {
+        selectCategory(value);
+        toggleVecBot(false);
+      }
+    }
+
+    function vecbotDetectExactContext(query) {
+      const qLower = query.toLowerCase().trim();
+      const qWords = new Set(qLower.replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(w => w.length >= 3));
+      const genericAuthors = new Set(["unknown", "various", "community", "homebrew", "vectrex", "gce", "milton bradley", "n/a", "none"]);
+
+      const authorMap = new Map();
+      for (const item of CATALOG) {
+        const a = (item.author || "").trim();
+        if (!a || genericAuthors.has(a.toLowerCase())) continue;
+        if (!authorMap.has(a)) authorMap.set(a, []);
+        authorMap.get(a).push(item);
+      }
+
+      const matchedAuthors = [];
+      const hasAuthorCue = /\b(by|from|author|developer|dev|creator|made|created|built|all|every|list|apps|games|how many)\b/.test(qLower);
+
+      for (const [author, items] of authorMap.entries()) {
+        const aLow = author.toLowerCase();
+        if (aLow.length >= 3 && qLower.includes(aLow)) {
+          matchedAuthors.push({ author, items, score: 100 + aLow.length });
+          continue;
+        }
+        if (hasAuthorCue) {
+          const parts = aLow.replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(p => p.length >= 4 && !VECBOT_STOPWORDS.has(p));
+          let hits = 0;
+          for (const p of parts) {
+            if (qWords.has(p)) hits++;
+          }
+          if (hits > 0 && (hits === parts.length || (parts.length >= 2 && hits >= 1 && parts.some(p => p.length >= 5 && qWords.has(p))))) {
+            matchedAuthors.push({ author, items, score: hits * 30 + items.length });
+          }
+        }
+      }
+
+      if (matchedAuthors.length) {
+        matchedAuthors.sort((a, b) => b.score - a.score);
+        const topMatches = matchedAuthors.slice(0, 3);
+        const primary = topMatches[0];
+        const allItems = [];
+        const lines = [];
+        for (const m of topMatches) {
+          const sorted = [...m.items].sort((a, b) => (b.sort_date || "").localeCompare(a.sort_date || ""));
+          lines.push(`EXACT AUTHOR MATCH: "${m.author}" has ${sorted.length} total app(s) in the store:`);
+          sorted.slice(0, 80).forEach((it, i) => {
+            allItems.push(it);
+            lines.push(`${i + 1}. ${it.title} [${it.category} | ${it.ext} | ${it.date_str}]`);
+          });
+          if (sorted.length > 80) lines.push(`...and ${sorted.length - 80} more.`);
+        }
+        return {
+          type: "author",
+          label: primary.author,
+          items: allItems,
+          exactText: lines.join("\n"),
+          action: {
+            type: "author",
+            value: primary.author,
+            label: `🔍 Show all ${primary.items.length} app${primary.items.length === 1 ? "" : "s"} by ${primary.author} in Store →`
+          }
+        };
+      }
+
+      const wantsList = /\b(all|every|list|how many|show me|browse)\b/.test(qLower);
+      if (wantsList) {
+        const catChecks = [
+          { nav: "UVMC2", re: /\b(uvmc2|um2|\.um2)\b/ },
+          { nav: "Vectrex Studio Games", re: /\bvectrex studio\b/ },
+          { nav: "VecFever (.v4e)", re: /\b(vecfever|v4e|\.v4e)\b/ },
+          { nav: "PiTrex & Packs", re: /\bpitrex\b/ },
+          { nav: "Tools & BIOS", re: /\b(tools|bios|utilities)\b/ },
+          { nav: "Hacks & Patches", re: /\b(hacks|patches|ips|bps)\b/ },
+          { nav: "Demos & Music", re: /\b(demos|music)\b/ }
+        ];
+        for (const c of catChecks) {
+          if (c.re.test(qLower)) {
+            const items = CATALOG.filter(it => matchesNav(it, c.nav)).sort((a, b) => (b.sort_date || "").localeCompare(a.sort_date || ""));
+            const lines = [`EXACT CATEGORY MATCH: "${c.nav}" has ${items.length} total title(s) in the store:`];
+            items.slice(0, 65).forEach((it, i) => {
+              lines.push(`${i + 1}. ${it.title} by ${it.author} [${it.ext} | ${it.date_str}]`);
+            });
+            if (items.length > 65) lines.push(`...and ${items.length - 65} more in the ${c.nav} category.`);
+            return {
+              type: "category",
+              label: c.nav,
+              items,
+              exactText: lines.join("\n"),
+              action: {
+                type: "category",
+                value: c.nav,
+                label: `📂 Browse all ${items.length} in ${c.nav} →`
+              }
+            };
+          }
+        }
+      }
+
+      return null;
+    }
+
+    function vecbotExtractMentionedApps(replyText, candidates, maxChips = 6) {
       const lower = (replyText || "").toLowerCase();
       const mentioned = [];
       for (const item of candidates) {
@@ -1932,12 +2066,24 @@
           if (!mentioned.includes(item)) mentioned.push(item);
         }
       }
-      if (mentioned.length) return mentioned.slice(0, 5);
-      return candidates.slice(0, 4);
+      if (mentioned.length) return mentioned.slice(0, maxChips);
+      return candidates.slice(0, Math.min(4, maxChips));
     }
 
-    function vecbotLocalAnswer(query, matches) {
+    function vecbotLocalAnswer(query, matches, exact) {
       const q = query.toLowerCase();
+
+      if (exact && exact.type === "author" && exact.items.length) {
+        const listLines = exact.items.slice(0, 40).map((it, i) =>
+          `${i + 1}. **${it.title}** (${it.category}, ${it.ext})`
+        ).join("\n");
+        const moreNote = exact.items.length > 40 ? `\n...and ${exact.items.length - 40} more.` : "";
+        return {
+          text: `**${exact.label}** has **${exact.items.length} total app${exact.items.length === 1 ? "" : "s"}** in the Vectrex App Store:\n${listLines}${moreNote}`,
+          apps: exact.items.slice(0, 8),
+          action: exact.action
+        };
+      }
 
       if (/\b(install|load|put|copy|sd card|folder|how do i|how to)\b/.test(q) && /\b(um2|uvmc2|rom|bin|vec|v4e|ips|bps|usb|transfer)\b/.test(q)) {
         return {
@@ -1960,19 +2106,21 @@
         const summary = Object.entries(counts).map(([k, v]) => `**${k}** (${v})`).join(", ");
         return {
           text: `The Vectrex App Store currently catalogs **${CATALOG.length} titles** across: ${summary}.`,
-          apps: matches.slice(0, 4)
+          apps: matches.slice(0, 4),
+          action: exact ? exact.action : null
         };
       }
 
       if (matches.length) {
-        const top = matches.slice(0, 5);
+        const top = matches.slice(0, 6);
         const lines = top.map(it => {
           const snippet = (it.desc || "").slice(0, 95).trim();
           return `• **${it.title}** (${it.category}, ${it.ext}) — ${snippet}${(it.desc || "").length > 95 ? "..." : ""}`;
         }).join("\n");
         return {
           text: `Here are the closest matches in the Vectrex App Store:\n${lines}\n\nTap any app below to view details, screenshots, and download links.`,
-          apps: top
+          apps: top,
+          action: exact ? exact.action : null
         };
       }
 
@@ -1998,7 +2146,10 @@
       appendVecBotBubble("user", question);
       const typingEl = appendVecBotTyping();
 
-      const matches = vecbotFindRelevantApps(question, 16);
+      const exact = vecbotDetectExactContext(question);
+      const matches = exact && exact.items.length
+        ? [...new Set([...exact.items, ...vecbotFindRelevantApps(question, 28)])].slice(0, 28)
+        : vecbotFindRelevantApps(question, 28);
       const catCounts = {};
       for (const it of CATALOG) catCounts[it.category] = (catCounts[it.category] || 0) + 1;
 
@@ -2006,6 +2157,7 @@
         question,
         history: vecbotHistory.slice(-4),
         stats: { total: CATALOG.length, categories: catCounts },
+        exact_context: exact ? exact.exactText : "",
         apps: matches.map(it => {
           const r = RATINGS_MAP[it.id];
           return {
@@ -2014,7 +2166,7 @@
             category: it.category,
             ext: it.ext,
             date_str: it.date_str,
-            desc: (it.desc || "").slice(0, 220),
+            desc: (it.desc || "").slice(0, 200),
             rating: r && r.vote_count ? `${Number(r.avg_stars).toFixed(1)}/5 (${r.vote_count} votes)` : ""
           };
         })
@@ -2022,6 +2174,7 @@
 
       let replyText = "";
       let replyApps = [];
+      let replyAction = exact ? exact.action : null;
       let metaText = "";
 
       try {
@@ -2037,7 +2190,8 @@
           const data = await res.json();
           if (data && data.ok && data.reply) {
             replyText = data.reply;
-            replyApps = vecbotExtractMentionedApps(replyText, matches);
+            const chipPool = exact && exact.items.length ? exact.items : matches;
+            replyApps = vecbotExtractMentionedApps(replyText, chipPool, exact ? 8 : 5);
             metaText = "Answered by VecBot AI";
             if (modePill) modePill.textContent = "AI Live";
           }
@@ -2045,15 +2199,16 @@
       } catch (err) {}
 
       if (!replyText) {
-        const local = vecbotLocalAnswer(question, matches);
+        const local = vecbotLocalAnswer(question, matches, exact);
         replyText = local.text;
         replyApps = local.apps;
+        if (local.action) replyAction = local.action;
         metaText = "Instant Catalog Mode";
         if (modePill) modePill.textContent = "Instant Mode";
       }
 
       if (typingEl) typingEl.remove();
-      appendVecBotBubble("bot", replyText, { apps: replyApps, meta: metaText });
+      appendVecBotBubble("bot", replyText, { apps: replyApps, action: replyAction, meta: metaText });
 
       vecbotHistory.push({ role: "user", text: question });
       vecbotHistory.push({ role: "assistant", text: replyText.slice(0, 300) });
