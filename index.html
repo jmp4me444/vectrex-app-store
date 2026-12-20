@@ -796,6 +796,163 @@
       flex-shrink: 0;
     }
 
+    /* ===== UVMC2 SD Pack Builder ===== */
+    .pack-badge-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      margin-left: 2px;
+    }
+    .tile-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.35rem;
+    }
+    .pack-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 0.24rem 0.62rem;
+      font-family: var(--font);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .pack-pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .pack-pill.in-pack {
+      border-color: #16a34a;
+      background: rgba(22, 163, 74, 0.14);
+      color: #16a34a;
+    }
+    .pack-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1rem;
+    }
+    .pack-preset-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 0.42rem 0.72rem;
+      font-family: var(--font);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .pack-preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .pack-folder-group {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+      background: var(--bg);
+    }
+    .pack-folder-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.48rem 0.75rem;
+      background: var(--surface-alt);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+    }
+    .pack-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pack-row:last-child { border-bottom: none; }
+    .pack-row-info { min-width: 0; flex: 1; }
+    .pack-row-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pack-row-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pack-row-btns {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+    .pack-mini-link {
+      padding: 0.24rem 0.56rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .pack-mini-del {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.72rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .pack-mini-del:hover { color: #ef4444; border-color: #ef4444; }
+    .pack-empty {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      color: var(--muted);
+      font-size: 0.86rem;
+      background: var(--surface-alt);
+      border-radius: 12px;
+      margin-bottom: 0.85rem;
+    }
+    .pack-status {
+      margin-top: 0.65rem;
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 600;
+      min-height: 1.1rem;
+    }
+
     .vecbot-typing {
       display: inline-flex;
       gap: 4px;
@@ -864,6 +1021,9 @@
 
     <div class="sidebar-foot">
       <button class="side-btn primary" onclick="openSubmitModal()">＋ Submit a Game</button>
+      <button class="side-btn" id="packSideBtn" onclick="openPackModal()" style="border-color:var(--accent); color:var(--accent); font-weight:700;">
+        📦 My SD Pack <span class="pack-badge-count" id="packCountBadge">0</span>
+      </button>
       <a class="side-btn" href="usb-transfer.html">⚡ USB Transfer to UVMC2</a>
       <a class="side-btn" href="https://futurevectorsoft.itch.io/" target="_blank" rel="noopener">
         🛒 FuturevectorSoft (itch.io) ↗
@@ -1080,6 +1240,37 @@
         </p>
         <div class="submit-toast" id="submitToast"></div>
       </form>
+    </div>
+  </div>
+
+  <!-- UVMC2 SD Pack Builder Modal -->
+  <div class="modal-bg" id="packBg" onclick="if(event.target===this) closePackModal()">
+    <div class="sheet">
+      <button class="sheet-close" onclick="closePackModal()">✕</button>
+      <div style="margin-bottom:0.9rem; padding-right:2rem;">
+        <div class="page-kicker">1-CLICK UVMC2 CART BUILDER</div>
+        <div class="sheet-title">My UVMC2 SD Card Pack</div>
+        <p style="font-size:0.84rem; color:var(--muted); margin-top:0.3rem; line-height:1.45;">
+          Queue games &amp; tools as you browse, or load a curated starter pack below. Download a pre-sorted <code>.ZIP</code> with UVMC2 folder structure &amp; interactive install guide, or send straight to your cart over USB-C.
+        </p>
+      </div>
+
+      <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:0.4rem;">Curated 1-Click Starter Packs</div>
+      <div class="pack-presets">
+        <button type="button" class="pack-preset-btn" onclick="loadStarterPack('usb_essentials')">⚡ UVMC2 Live &amp; USB Essentials</button>
+        <button type="button" class="pack-preset-btn" onclick="loadStarterPack('standalone')">🕹️ Standalone UVMC2 (No PC)</button>
+        <button type="button" class="pack-preset-btn" onclick="loadStarterPack('showcase_3d')">🏎️ 3D &amp; Arcade Showcase</button>
+      </div>
+
+      <div id="packListWrap"></div>
+
+      <div class="sheet-btn-row" style="margin-top:0.85rem;">
+        <button type="button" class="btn-install" id="packDownloadBtn" style="border:none; cursor:pointer;" onclick="downloadSdPackZip()">📥 Download SD Pack (.ZIP)</button>
+        <button type="button" class="btn-secondary" id="packUsbBtn" style="border:none; cursor:pointer;" onclick="openPackUsbTransfer()">🔌 Batch USB-C Transfer →</button>
+        <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="sharePackLink()">🔗 Share Pack Link</button>
+        <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="clearPack()">🗑️ Clear</button>
+      </div>
+      <div class="pack-status" id="packStatus"></div>
     </div>
   </div>
 
@@ -1466,7 +1657,10 @@
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
               <span>${starBadgeHtml(item) || esc(item.date_str)}</span>
             </div>
-            <a class="transfer-link" href="${esc(transferUrl(item))}" onclick="event.stopPropagation()">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>
+            <div class="tile-actions-row">
+              <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation()">🔌 TRANSFER TO UVMC2 →</a>
+              <button type="button" class="pack-pill ${MY_PACK.has(item.id) ? 'in-pack' : ''}" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In Pack' : '＋ Pack'}</button>
+            </div>
           </div>`;
       }).join("");
     }
@@ -1499,6 +1693,7 @@
       if (item.post_url) {
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
+      btns += `<button type="button" class="btn-secondary" id="sPackBtn" style="border:none; cursor:pointer;" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In My SD Pack' : '📦 Add to SD Pack'}</button>`;
       btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
       btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openEditModal(${idx})">✏️ Suggest Edit / Add Screenshot</button>`;
       document.getElementById("sBtns").innerHTML = btns;
@@ -1735,8 +1930,380 @@
     document.getElementById("searchInput").addEventListener("input", renderStore);
     document.getElementById("sortSelect").addEventListener("change", renderStore);
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape") { closeSheet(); closeSubmitModal(); toggleVecBot(false); }
+      if (e.key === "Escape") { closeSheet(); closeSubmitModal(); closePackModal(); toggleVecBot(false); }
     });
+
+    /* ===== UVMC2 SD Pack Builder ===== */
+    let MY_PACK = new Set();
+    try {
+      const savedPack = JSON.parse(localStorage.getItem("vectrex_sd_pack") || "[]");
+      if (Array.isArray(savedPack)) savedPack.forEach(id => MY_PACK.add(id));
+    } catch (e) {}
+
+    function savePackState() {
+      try { localStorage.setItem("vectrex_sd_pack", JSON.stringify([...MY_PACK])); } catch (e) {}
+      const badge = document.getElementById("packCountBadge");
+      if (badge) badge.textContent = String(MY_PACK.size);
+    }
+
+    function packFolderFor(item) {
+      if (item.category === "UVMC2" || item.ext === "UM2") return "PORTS/UM2";
+      if (item.category === "Demos & Music") return "DEMOS";
+      if (item.category === "Hacks & Patches") return "HACKS";
+      if (item.category === "Tools & BIOS") return "TOOLS";
+      return "ROMS";
+    }
+
+    function getPackItems() {
+      const out = [];
+      for (const id of MY_PACK) {
+        const found = CATALOG.find(x => x.id === id);
+        if (found) out.push(found);
+      }
+      return out;
+    }
+
+    function togglePackItem(appId, evt) {
+      if (evt && evt.stopPropagation) evt.stopPropagation();
+      if (MY_PACK.has(appId)) MY_PACK.delete(appId);
+      else MY_PACK.add(appId);
+      savePackState();
+      renderStore();
+      const sPackBtn = document.getElementById("sPackBtn");
+      if (sPackBtn && activeSheetIdx >= 0 && CATALOG[activeSheetIdx] && CATALOG[activeSheetIdx].id === appId) {
+        sPackBtn.textContent = MY_PACK.has(appId) ? "✓ In My SD Pack" : "📦 Add to SD Pack";
+      }
+      if (document.getElementById("packBg").classList.contains("open")) {
+        renderPackModal();
+      }
+    }
+
+    function openPackModal() {
+      document.getElementById("packStatus").textContent = "";
+      renderPackModal();
+      document.getElementById("packBg").classList.add("open");
+    }
+
+    function closePackModal() {
+      const bg = document.getElementById("packBg");
+      if (bg) bg.classList.remove("open");
+    }
+
+    function clearPack() {
+      MY_PACK.clear();
+      savePackState();
+      renderStore();
+      renderPackModal();
+      document.getElementById("packStatus").textContent = "Cleared your SD pack.";
+    }
+
+    function loadStarterPack(presetKey) {
+      const presets = {
+        usb_essentials: [
+          "UVMC2 Windows USB File Transfer Tool",
+          "UVMC2 Return-to-Menu .UM2 Patcher",
+          "VecGPT",
+          "VecRadar",
+          "VecNET",
+          "VecEarth",
+          "VecSpace",
+          "VecDraw Studio",
+          "VecTrivia",
+          "VecShot"
+        ],
+        standalone: [
+          "PSDRIVE",
+          "VecSaver",
+          "VecPad Host SDK",
+          "Omega Race",
+          "Aztarac",
+          "Dracula (1982 Remake)",
+          "Vec Drive Gator"
+        ],
+        showcase_3d: [
+          "PSDRIVE",
+          "Shockwave",
+          "Tensor Valley",
+          "VecSpace",
+          "VecEarth",
+          "VecSaver",
+          "Hyperchase",
+          "Omega Race"
+        ]
+      };
+      const wanted = presets[presetKey] || [];
+      let added = 0;
+      for (const prefix of wanted) {
+        const pLow = prefix.toLowerCase();
+        const found = CATALOG.find(i => i.title.toLowerCase().startsWith(pLow))
+                   || CATALOG.find(i => i.title.toLowerCase().includes(pLow));
+        if (found && !MY_PACK.has(found.id)) {
+          MY_PACK.add(found.id);
+          added++;
+        }
+      }
+      savePackState();
+      renderStore();
+      renderPackModal();
+      document.getElementById("packStatus").textContent = added
+        ? `Added ${added} curated title${added === 1 ? "" : "s"} to your UVMC2 SD Pack!`
+        : "All titles from this starter pack are already in your SD Pack.";
+    }
+
+    function renderPackModal() {
+      const wrap = document.getElementById("packListWrap");
+      const items = getPackItems();
+      const dlBtn = document.getElementById("packDownloadBtn");
+      const usbBtn = document.getElementById("packUsbBtn");
+      if (dlBtn) dlBtn.disabled = items.length === 0;
+      if (usbBtn) usbBtn.disabled = items.length === 0;
+
+      if (!items.length) {
+        wrap.innerHTML = `<div class="pack-empty">Your SD Pack is empty. Tap <strong>＋ Pack</strong> on any game card, or pick a curated starter pack above!</div>`;
+        return;
+      }
+
+      const groups = {};
+      for (const it of items) {
+        const folder = packFolderFor(it);
+        if (!groups[folder]) groups[folder] = [];
+        groups[folder].push(it);
+      }
+
+      const folderOrder = ["PORTS/UM2", "ROMS", "DEMOS", "HACKS", "TOOLS"];
+      let html = "";
+      for (const folder of folderOrder) {
+        const arr = groups[folder];
+        if (!arr || !arr.length) continue;
+        html += `<div class="pack-folder-group">
+          <div class="pack-folder-head"><span>SD:/${folder}/</span><span>${arr.length} item${arr.length === 1 ? "" : "s"}</span></div>`;
+        for (const it of arr) {
+          const dl = it.dl_url || it.url || "";
+          const isLocalDirect = dl.includes("jmp4me444.github.io/vectrex-app-store/downloads/");
+          html += `<div class="pack-row">
+            <div class="pack-row-info">
+              <div class="pack-row-title">${esc(it.title)}</div>
+              <div class="pack-row-sub">${esc(it.ext)} • ${esc(it.author)}${isLocalDirect ? " • Auto-bundled in ZIP" : " • Linked in Install Guide"}</div>
+            </div>
+            <div class="pack-row-btns">
+              <a class="pack-mini-link" href="${esc(dl)}" ${linkAttrs(dl)}>GET</a>
+              <button type="button" class="pack-mini-del" title="Remove" onclick="togglePackItem('${esc(it.id)}', event)">✕</button>
+            </div>
+          </div>`;
+        }
+        html += `</div>`;
+      }
+      wrap.innerHTML = html;
+    }
+
+    function sharePackLink() {
+      const items = getPackItems();
+      const status = document.getElementById("packStatus");
+      if (!items.length) {
+        status.textContent = "Add at least one app first to create a shareable pack link.";
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("pack", items.map(i => i.id).join(","));
+      const shareStr = url.toString();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareStr).then(() => {
+          status.textContent = "Copied shareable SD Pack link! Paste it in Facebook or Discord.";
+        }).catch(() => {
+          status.textContent = shareStr;
+        });
+      } else {
+        status.textContent = shareStr;
+      }
+    }
+
+    function openPackUsbTransfer() {
+      const items = getPackItems();
+      if (!items.length) return;
+      const manifest = items.map(it => ({
+        title: it.title,
+        filename: it.filename || it.title,
+        folder: packFolderFor(it),
+        url: it.dl_url || it.url || ""
+      }));
+      try { localStorage.setItem("vectrex_usb_pack_queue", JSON.stringify(manifest)); } catch (e) {}
+      window.location.href = "usb-transfer.html?pack=1";
+    }
+
+    /* Minimal zero-dependency ZIP writer (STORE + CRC-32) */
+    const _CRC_TBL = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function _crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = _CRC_TBL[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function buildZipBlob(files) {
+      const enc = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const f of files) {
+        const nameBytes = enc.encode(f.name);
+        const dataBytes = f.data instanceof Uint8Array ? f.data : enc.encode(String(f.data || ""));
+        const crc = _crc32(dataBytes);
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+        localParts.push(lh, dataBytes);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centralParts.push(ch);
+
+        offset += lh.length + dataBytes.length;
+      }
+
+      const cdSize = centralParts.reduce((a, b) => a + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+    }
+
+    async function downloadSdPackZip() {
+      const items = getPackItems();
+      const status = document.getElementById("packStatus");
+      const btn = document.getElementById("packDownloadBtn");
+      if (!items.length) return;
+      if (btn) btn.disabled = true;
+      status.textContent = "Building your UVMC2 SD Card Pack ZIP...";
+
+      const zipEntries = [
+        { name: "PORTS/UM2/PUT_UM2_FILES_HERE.txt", data: "Copy .um2 files into SD:/PORTS/UM2/ on your UVMC2 microSD card.\n" },
+        { name: "ROMS/PUT_NATIVE_ROMS_HERE.txt", data: "Copy .bin / .vec native Vectrex ROMs into SD:/ROMS/ on your UVMC2 microSD card.\n" }
+      ];
+
+      let bundledCount = 0;
+      const guideRows = [];
+      const manifestLines = [
+        "VECTREX APP STORE — CUSTOM UVMC2 SD CARD PACK",
+        `Generated: ${new Date().toLocaleString()}`,
+        `Total Items: ${items.length}`,
+        "==============================================================",
+        ""
+      ];
+
+      for (const it of items) {
+        const folder = packFolderFor(it);
+        const dl = it.dl_url || it.url || "";
+        let bundledPath = "";
+
+        if (dl.includes("jmp4me444.github.io/vectrex-app-store/downloads/")) {
+          const relPath = "downloads/" + dl.split("/downloads/")[1];
+          try {
+            status.textContent = `Bundling ${it.title}...`;
+            const res = await fetch(relPath);
+            if (res.ok) {
+              const buf = new Uint8Array(await res.arrayBuffer());
+              const fname = relPath.split("/").pop();
+              bundledPath = `${folder}/${fname}`;
+              zipEntries.push({ name: bundledPath, data: buf });
+              bundledCount++;
+            }
+          } catch (e) {}
+        }
+
+        manifestLines.push(`[${folder}] ${it.title} (${it.ext}) by ${it.author}`);
+        manifestLines.push(bundledPath ? `   -> INCLUDED IN ZIP: ${bundledPath}` : `   -> Download Link: ${dl}`);
+        manifestLines.push("");
+
+        guideRows.push(`<tr>
+          <td><strong>${esc(it.title)}</strong><br><small style="color:#666;">${esc(it.author)} • ${esc(it.ext)}</small></td>
+          <td><code>SD:/${folder}/</code></td>
+          <td>${bundledPath
+            ? `<span style="color:#16a34a;font-weight:700;">✓ Included in ZIP</span><br><small><code>${esc(bundledPath)}</code></small>`
+            : `<a href="${esc(dl)}" target="_blank" rel="noopener" style="display:inline-block;padding:5px 12px;background:#007aff;color:#fff;border-radius:999px;text-decoration:none;font-weight:700;font-size:12px;">Download ↗</a>`
+          }</td>
+        </tr>`);
+      }
+
+      const guideHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>My UVMC2 SD Pack — Install Guide</title>
+<style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f5f7;color:#1d1d1f;max-width:860px;margin:2rem auto;padding:0 1rem;}
+.card{background:#fff;border-radius:16px;padding:1.5rem;box-shadow:0 4px 18px rgba(0,0,0,0.06);}
+table{width:100%;border-collapse:collapse;margin-top:1rem;}th,td{text-align:left;padding:0.7rem;border-bottom:1px solid #e5e5ea;font-size:14px;}
+th{font-size:12px;text-transform:uppercase;color:#6e6e73;}code{background:#f0f1f6;padding:2px 6px;border-radius:5px;}</style></head>
+<body><div class="card"><h1>📦 My UVMC2 SD Card Pack (${items.length} Apps)</h1>
+<p>Extract this ZIP and copy files into the matching folders on your UVMC2 microSD card (or use <a href="https://jmp4me444.github.io/vectrex-app-store/usb-transfer.html" target="_blank">WebUSB Transfer</a> to send them over USB-C). Items marked <strong>Download ↗</strong> are hosted directly on their creators' pages or Google Drive.</p>
+<table><thead><tr><th>App / Game</th><th>Target SD Folder</th><th>File / Download</th></tr></thead><tbody>${guideRows.join("")}</tbody></table>
+</div></body></html>`;
+
+      zipEntries.push({ name: "INSTALL_GUIDE.html", data: guideHtml });
+      zipEntries.push({ name: "pack_manifest.txt", data: manifestLines.join("\n") });
+
+      const blob = buildZipBlob(zipEntries);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Vectrex_UVMC2_SD_Pack.zip";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+
+      status.textContent = bundledCount
+        ? `Downloaded Vectrex_UVMC2_SD_Pack.zip (${bundledCount} auto-bundled + ${items.length - bundledCount} linked in INSTALL_GUIDE.html)!`
+        : `Downloaded Vectrex_UVMC2_SD_Pack.zip with UVMC2 folders + clickable INSTALL_GUIDE.html!`;
+      if (btn) btn.disabled = false;
+    }
+
+    function initPackFromUrl() {
+      try {
+        const p = new URLSearchParams(window.location.search).get("pack");
+        if (p) {
+          const ids = p.split(",").map(s => s.trim()).filter(Boolean);
+          let loaded = 0;
+          for (const id of ids) {
+            if (CATALOG.some(c => c.id === id)) {
+              MY_PACK.add(id);
+              loaded++;
+            }
+          }
+          if (loaded) {
+            savePackState();
+            renderStore();
+            openPackModal();
+            document.getElementById("packStatus").textContent = `Loaded shared SD Pack (${loaded} title${loaded === 1 ? "" : "s"})!`;
+          }
+        }
+      } catch (e) {}
+    }
 
     /* ===== VecBot AI + Instant Catalog Fallback ===== */
     const VECBOT_ENDPOINT = `${SUPABASE_URL}/functions/v1/vecbot-chat`;
@@ -2250,9 +2817,11 @@
 
     const yrEl = document.getElementById("copyYear");
     if (yrEl) yrEl.textContent = new Date().getFullYear();
+    savePackState();
     renderSidebar();
     renderDiscoverExtras();
     renderStore();
+    initPackFromUrl();
     loadRatings();
     logPrivateVisit();
   </script>

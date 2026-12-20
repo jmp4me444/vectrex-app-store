@@ -167,6 +167,13 @@
       with Apple's built-in <strong>Files</strong> app—or open this page in Chrome on an Android phone, Windows PC, or Mac!
     </div>
 
+    <div class="card" id="packQueueCard" style="display:none; border-color:var(--accent);">
+      <div class="step-badge">My UVMC2 SD Pack Queue</div>
+      <h2 id="packQueueTitle">Queued Games for USB-C Transfer</h2>
+      <p>Download each game below (if not already downloaded), then pick its file in Step 1 and click <strong>Connect &amp; Upload to UVMC2</strong>. Once the SD Bridge is running (Step 2), you can upload multiple files back-to-back without repeating Step 2!</p>
+      <div id="packQueueList" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+    </div>
+
     <div class="card">
       <div class="step-badge" id="step1Badge">Step 1 • Select Game File</div>
       <h2 id="step1Title">Choose a Downloaded Game or ROM</h2>
@@ -673,6 +680,38 @@
         if (port) await port.close();
       }
     }
+
+    /* Load queued SD Pack checklist when opened via usb-transfer.html?pack=1 */
+    (function initPackQueue() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("pack") !== "1") return;
+        const raw = localStorage.getItem("vectrex_usb_pack_queue");
+        if (!raw) return;
+        const queue = JSON.parse(raw);
+        if (!Array.isArray(queue) || !queue.length) return;
+        const card = document.getElementById("packQueueCard");
+        const titleEl = document.getElementById("packQueueTitle");
+        const listEl = document.getElementById("packQueueList");
+        titleEl.textContent = `My UVMC2 SD Pack (${queue.length} Queued)`;
+        const escHtml = s => String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        listEl.innerHTML = queue.map((it, i) => {
+          const fname = (it.filename || it.title || "game.um2").replace(/[^a-zA-Z0-9._-]+/g, "_");
+          const targetPath = `${it.folder || "PORTS/UM2"}/${fname}`;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.55rem 0.7rem;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);flex-wrap:wrap;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;font-size:0.86rem;">${i + 1}. ${escHtml(it.title)}</div>
+              <div style="font-size:0.74rem;color:var(--muted);font-family:var(--mono);">SD:/${escHtml(targetPath)}</div>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-shrink:0;">
+              <a class="btn secondary" style="padding:0.32rem 0.72rem;font-size:0.76rem;text-decoration:none;" href="${escHtml(it.url)}" target="_blank" rel="noopener">⬇ Download</a>
+              <button type="button" class="btn" style="padding:0.32rem 0.72rem;font-size:0.76rem;" onclick="document.getElementById('sdPath').value='${escHtml(targetPath).replace(/'/g, "\\'")}'; log('Set destination path to SD:/${escHtml(targetPath).replace(/'/g, "\\'")}', 'log-ok');">Use Path</button>
+            </div>
+          </div>`;
+        }).join("");
+        card.style.display = "block";
+      } catch (e) {}
+    })();
   </script>
 </body>
 </html>
