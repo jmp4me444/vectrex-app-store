@@ -767,6 +767,15 @@
       transition: opacity 0.14s ease;
     }
     .vecbot-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .vecbot-disclaimer {
+      padding: 0.35rem 0.8rem 0.5rem 0.8rem;
+      font-size: 0.69rem;
+      line-height: 1.35;
+      color: var(--muted);
+      text-align: center;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
 
     .vecbot-typing {
       display: inline-flex;
@@ -1083,6 +1092,7 @@
       <input type="text" id="vecbotInput" class="vecbot-input" placeholder="Ask about any Vectrex game or app..." autocomplete="off" maxlength="500" />
       <button type="submit" id="vecbotSendBtn" class="vecbot-send" aria-label="Send">➤</button>
     </form>
+    <div class="vecbot-disclaimer">VecBot AI can make mistakes — double-check details &amp; hardware compatibility on each app listing.</div>
   </section>
 
   <script>
@@ -1773,7 +1783,7 @@
       if (!box) return;
       box.innerHTML = "";
       appendVecBotBubble("bot",
-        `Hi! I'm **VecBot** — ask me anything about the **${CATALOG.length} apps & games** in the Vectrex App Store! I can recommend games, compare UVMC2 apps, or explain how to install and transfer files.`,
+        `Hi! I'm **VecBot** — ask me anything about the **${CATALOG.length} apps & games** in the Vectrex App Store! I can recommend games, compare UVMC2 apps, or explain how to install and transfer files.\n\n**Note:** VecBot uses AI and can occasionally make mistakes, so please verify details and compatibility directly on each app's listing.`,
         {
           quickPrompts: [
             "What are the best UVMC2 apps?",
