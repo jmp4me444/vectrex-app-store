@@ -1755,12 +1755,15 @@
       "some","such","no","nor","not","only","own","same","so","than","too","very",
       "just","what","which","who","whom","find","show","tell","give","recommend",
       "suggest","looking","want","need","like","good","nice","app","apps","game",
-      "games","vectrex","store","please","hi","hello","hey","thanks","thank"
+      "games","vectrex","store","please","hi","hello","hey","thanks","thank",
+      "or","and","but","if","list","every","get","see","ones","best","top"
     ]);
 
     const VECBOT_SYNONYMS = {
-      "racing": ["racer", "race", "car", "drive", "shockwave", "f1", "speed", "rally"],
-      "racer": ["racing", "race", "car", "drive", "shockwave"],
+      "racing": ["racer", "race", "drive", "driving", "psdrive", "vecdrive", "shockwave", "rally", "hyperchase", "pole", "outrun", "vectrace", "kart", "prix"],
+      "racer": ["racing", "race", "drive", "driving", "psdrive", "vecdrive", "shockwave", "hyperchase", "vectrace"],
+      "driving": ["drive", "psdrive", "vecdrive", "racing", "racer", "race", "rally", "hyperchase", "pole", "outrun", "traffic", "highway", "road"],
+      "drive": ["driving", "psdrive", "vecdrive", "racing", "racer", "race", "hyperchase"],
       "shooter": ["shoot", "shmup", "space", "invader", "asteroid", "laser", "alien", "blast"],
       "controller": ["gamepad", "pad", "playstation", "ps4", "ps5", "xbox", "vecpad", "usb", "joystick"],
       "gamepad": ["controller", "vecpad", "ps4", "ps5", "xbox", "usb"],
@@ -1778,7 +1781,7 @@
       "patch": ["patcher", "exit", "menu", "ips", "bps", "hack"],
       "transfer": ["usb", "upload", "uploader", "cable", "sd"],
       "music": ["demo", "demos", "sound", "audio", "song", "ay"],
-      "3d": ["wireframe", "vector", "tesseract", "earth", "space", "racer", "shockwave"]
+      "3d": ["wireframe", "vector", "tesseract", "earth", "space", "racer", "shockwave", "psdrive"]
     };
 
     function toggleVecBot(force) {
