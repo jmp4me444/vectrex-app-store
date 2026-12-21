@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VecWiFi + VecStore — Complete Setup Guide (1982 Vectrex + UVMC2)</title>
+<style>
+  :root {
+    --bg: #050a11; --card: #0b1521; --border: #1d3c56;
+    --accent: #4deeff; --text: #e6fbff; --muted: #84b2c4;
+    --ok: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+    max-width: 860px; margin: 0 auto; padding: 1.5rem 1.1rem 3.5rem;
+  }
+  .hero {
+    border: 1.5px solid var(--accent);
+    background: linear-gradient(145deg, #071726, #0d2a42);
+    border-radius: 18px; padding: 1.6rem 1.8rem; margin-bottom: 1.3rem;
+    box-shadow: 0 0 28px rgba(77, 238, 255, 0.18);
+  }
+  .hero h1 { font-size: 1.7rem; color: #fff; letter-spacing: 0.4px; margin-bottom: 0.4rem; }
+  .hero p { color: var(--muted); font-size: 0.96rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem 1.4rem; margin-bottom: 1.1rem;
+  }
+  h2 { color: var(--accent); font-size: 1.15rem; margin-bottom: 0.65rem; }
+  h3 { color: #fff; font-size: 0.98rem; margin: 0.9rem 0 0.35rem; }
+  p, li { font-size: 0.92rem; color: #d6f4fa; }
+  ul, ol { padding-left: 1.35rem; margin-top: 0.35rem; }
+  li { margin-bottom: 0.4rem; }
+  code {
+    background: #071019; border: 1px solid #1b3850; color: var(--accent);
+    padding: 1px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86rem;
+  }
+  .tip {
+    margin-top: 0.75rem; padding: 0.75rem 0.95rem; border-radius: 10px;
+    background: rgba(77, 238, 255, 0.08); border-left: 3px solid var(--accent);
+    font-size: 0.88rem;
+  }
+  .warn {
+    margin-top: 0.75rem; padding: 0.75rem 0.95rem; border-radius: 10px;
+    background: rgba(245, 158, 11, 0.1); border-left: 3px solid var(--warn);
+    font-size: 0.88rem;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.55rem; }
+  th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+  th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div style="max-width:920px;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:sans-serif;font-size:14px;"><a href="index.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">&larr; Back to Vectrex App Store</a><a href="downloads/VecWiFi_UVMC2_Package.zip" download style="background:#38bdf8;color:#03121a;padding:7px 14px;border-radius:8px;text-decoration:none;font-weight:700;">&#11015; Download VecWiFi Package (.ZIP)</a></div>
+  <div class="hero">
+    <h1>⚡ VecWiFi + VecStore — PC-Free Wi-Fi for 1982 Vectrex + UVMC2</h1>
+    <p>Add 2.4 GHz Wi-Fi to your Vectrex UVMC2 cartridge using a tiny $6–$9 Waveshare ESP32-S3-Zero dongle. Upload games wirelessly from any iPhone, Android, Mac, or PC — or browse &amp; install apps directly on your Vectrex CRT with <strong>VecStore</strong>!</p>
+  </div>
+
+  <div class="card">
+    <h2>1. Exact Hardware &amp; Cables to Buy</h2>
+    <table>
+      <thead><tr><th>Item</th><th>Exact Model / Spec</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Wi-Fi Dongle</strong></td>
+          <td><strong>Waveshare ESP32-S3-Zero</strong><br><small>(ESP32-S3FH4R2, Dual-Core 240 MHz, 4 MB Flash, 2 MB PSRAM, 2.4 GHz Wi-Fi, USB-C)</small></td>
+          <td>Buy the <strong>unsoldered</strong> (no header pins) version — it stays super flat and compact. ~$6–$9 on Amazon or Waveshare.</td>
+        </tr>
+        <tr>
+          <td><strong>Cable for Vectrex UVMC2</strong></td>
+          <td><strong>Short USB-C to USB-C Data Cable</strong> (6 in / 15 cm)<br><small>OR a USB-C OTG adapter + USB-A-to-C data cable</small></td>
+          <td><strong>Must be a DATA cable</strong> (carries D+/D- data wires, not charge-only). Connects the ESP32-S3-Zero directly to the UVMC2's USB-C port.</td>
+        </tr>
+        <tr>
+          <td><strong>Cable for PC Flashing (One-Time)</strong></td>
+          <td>Standard USB-A to USB-C or USB-C to USB-C <strong>data cable</strong></td>
+          <td>Used once on Windows/Mac/Linux to flash the VecWiFi firmware onto the ESP32-S3-Zero.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="warn">
+      <strong>Important:</strong> The ESP32-S3 supports <strong>2.4 GHz Wi-Fi</strong> networks (not 5 GHz-only networks). Most home routers broadcast 2.4 GHz automatically or have a 2.4 GHz SSID.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. What's Included in This Package</h2>
+    <ul>
+      <li><code>PORTS_UM2/vecwifi.um2</code> — Wireless Game Uploader for UVMC2 (upload <code>.um2</code>, <code>.bin</code>, <code>.vec</code> from any phone or computer browser at <code>http://vecwifi.local</code>).</li>
+      <li><code>PORTS_UM2/vecstore.um2</code> — On-Vectrex Wireless App Store (browse &amp; install apps directly on your Vectrex CRT with zero PC or phone!).</li>
+      <li><code>ESP32_Firmware/1_Flash_ESP32_S3_Zero.bat</code> — 1-click Windows flasher with pre-compiled VecWiFi v1.0 firmware (no Arduino IDE required!).</li>
+      <li><code>ESP32_Firmware/esp32_vecwifi.ino</code> — Full open-source Arduino sketch for Mac/Linux users or custom tinkering.</li>
+      <li><code>sdk/vecwifi_host.h</code> &amp; <code>sdk/vecwifi_host.c</code> — Reusable bare-metal RP2350 USB CDC-ACM Host C library for UVMC2 homebrew developers.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. Step-by-Step Setup (Takes ~3 Minutes)</h2>
+
+    <h3>Step A — Flash the Waveshare ESP32-S3-Zero (One-Time Only)</h3>
+    <ol>
+      <li>Plug your <strong>Waveshare ESP32-S3-Zero</strong> into your Windows PC using a USB-C data cable.</li>
+      <li>Open the <code>ESP32_Firmware</code> folder and double-click <strong><code>1_Flash_ESP32_S3_Zero.bat</code></strong>.</li>
+      <li>The script auto-detects the ESP32-S3 COM port (<code>VID 303A</code>), installs <code>esptool</code> if needed, flashes the VecWiFi v1.0 firmware, and verifies the flash hash.</li>
+      <li>When finished, the tiny onboard RGB LED glows <strong>Blue</strong> (ready for Wi-Fi setup).</li>
+    </ol>
+    <div class="tip">
+      <strong>Mac / Linux flashing:</strong> Install <code>pip install esptool</code> and run:<br>
+      <code>esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 esp32_vecwifi.bin</code>
+    </div>
+
+    <h3>Step B — Connect to Your Home Wi-Fi (One-Time Only)</h3>
+    <ol>
+      <li>While the ESP32-S3-Zero is powered (still plugged into your PC or a USB power brick) and glowing <strong>Blue</strong>:</li>
+      <li>On your phone or computer, join the Wi-Fi network named <strong><code>VecWiFi-Setup</code></strong> (no password).</li>
+      <li>Open <strong><code>http://192.168.4.1</code></strong> in your browser.</li>
+      <li>Under <strong>2. Home Wi-Fi Setup</strong>, type your <strong>2.4 GHz Wi-Fi network name &amp; password</strong> and click <strong>Save Wi-Fi &amp; Reconnect</strong>.</li>
+      <li>The onboard LED turns <strong>Yellow → Green</strong>! Your Wi-Fi credentials are saved permanently in flash — you never have to repeat Step B.</li>
+    </ol>
+
+    <h3>Step C — Copy the Two <code>.um2</code> Apps to Your UVMC2 microSD Card</h3>
+    <ol>
+      <li>Copy <code>vecwifi.um2</code> and <code>vecstore.um2</code> from <code>PORTS_UM2/</code> into <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card (or use the Vectrex App Store's WebUSB Transfer tool).</li>
+      <li>Unplug any PC cable from your UVMC2, and plug your flashed <strong>Waveshare ESP32-S3-Zero</strong> directly into the <strong>UVMC2's USB-C port</strong> using your short USB-C to USB-C data cable.</li>
+      <li>Power on (or RESET) your Vectrex! The UVMC2 powers the ESP32-S3-Zero automatically and its LED turns <strong>Green</strong> within a few seconds.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>4. How to Use VecWiFi &amp; VecStore</h2>
+    <h3>Wireless Game Uploader (<code>vecwifi.um2</code>)</h3>
+    <ul>
+      <li>Launch <code>vecwifi.um2</code> from <strong>PORTS → UM2</strong> on your Vectrex.</li>
+      <li>Your Vectrex CRT displays <code>MODE: STA</code> and your local IP (e.g. <code>http://192.168.1.XX</code> or <code>http://vecwifi.local</code>).</li>
+      <li>Open that address on any <strong>iPhone, Android, Mac, or Windows PC</strong> on the same Wi-Fi, choose any <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file, and click <strong>Send Wirelessly to Vectrex</strong>!</li>
+      <li>Watch the live progress bar draw on your 1982 Vectrex CRT as it writes directly to the microSD card with CRC-32 verification.</li>
+      <li>Hold <strong>Vectrex Buttons 1+2+3+4</strong> to exit cleanly back to the UVMC2 menu and play!</li>
+    </ul>
+
+    <h3>On-Vectrex Wireless App Store (<code>vecstore.um2</code>)</h3>
+    <ul>
+      <li>Launch <code>vecstore.um2</code> directly from <strong>PORTS → UM2</strong> (no need to run <code>vecwifi.um2</code> first!).</li>
+      <li><strong>Joystick Up / Down:</strong> Browse apps &nbsp;|&nbsp; <strong>Left / Right:</strong> Switch pages</li>
+      <li><strong>Button 4:</strong> Download &amp; install directly to your UVMC2 microSD card over Wi-Fi</li>
+      <li><strong>Button 1:</strong> Reload live catalog &nbsp;|&nbsp; <strong>Buttons 1+2+3+4:</strong> Exit cleanly to UVMC2 menu</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>5. Onboard RGB LED Status Guide &amp; Troubleshooting</h2>
+    <table>
+      <thead><tr><th>LED Color</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><span class="dot" style="background:#a855f7;"></span><strong>Purple</strong></td><td>Booting up</td></tr>
+        <tr><td><span class="dot" style="background:#3b82f6;"></span><strong>Blue</strong></td><td>Setup Hotspot active — join Wi-Fi <code>VecWiFi-Setup</code> &amp; open <code>http://192.168.4.1</code></td></tr>
+        <tr><td><span class="dot" style="background:#eab308;"></span><strong>Yellow</strong></td><td>Connecting to your saved home Wi-Fi</td></tr>
+        <tr><td><span class="dot" style="background:#22c55e;"></span><strong>Green</strong></td><td>Connected to Wi-Fi &amp; ready!</td></tr>
+        <tr><td><span class="dot" style="background:#22d3ee;"></span><strong>Cyan</strong></td><td>Actively transferring a file or downloading over Wi-Fi</td></tr>
+      </tbody>
+    </table>
+    <ul style="margin-top:0.85rem;">
+      <li><strong>Vectrex stuck on "WAITING FOR ESP32-S3":</strong> Verify you are using a <strong>USB-C DATA cable</strong> (many thin charging cables lack data wires).</li>
+      <li><strong>Need to switch Wi-Fi routers later?</strong> Visit <code>http://vecwifi.local</code> and click <strong>⚙️ Change Wi-Fi</strong>, or if the old router is out of range, the dongle automatically re-opens <code>VecWiFi-Setup</code> (Blue LED) after 14 seconds!</li>
+    </ul>
+  </div>
+</body>
+</html>
