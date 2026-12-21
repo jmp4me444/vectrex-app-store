@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VecWiFi Batch Pack Transfer — Vectrex App Store</title>
+<style>
+  :root {
+    --bg: #070d14;
+    --card: #0e1824;
+    --border: #1d354c;
+    --cyan: #5ff5ff;
+    --green: #34d399;
+    --amber: #ffd75a;
+    --text: #e8f5fa;
+    --muted: #8eaec0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 56px;
+    background: radial-gradient(circle at top, #102235 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .back-link {
+    color: var(--cyan); text-decoration: none; font-weight: 600; font-size: 14px;
+  }
+  .back-link:hover { text-decoration: underline; }
+  .hero {
+    background: linear-gradient(145deg, #0c1b2a, #08121c);
+    border: 1px solid var(--cyan);
+    box-shadow: 0 0 28px rgba(95, 245, 255, 0.14);
+    border-radius: 16px;
+    padding: 24px 26px;
+    margin-bottom: 20px;
+  }
+  .badge {
+    display: inline-block; font-family: Consolas, monospace; font-size: 11px;
+    letter-spacing: 1px; color: #041017; background: var(--cyan);
+    padding: 4px 10px; border-radius: 999px; font-weight: 700; margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 6px; font-size: 25px; color: #fff; }
+  .sub { margin: 0; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 22px; margin-bottom: 16px;
+  }
+  h2 {
+    margin: 0 0 12px; font-size: 16px; color: var(--cyan);
+    font-family: Consolas, monospace; border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .addr-row {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  }
+  .addr-input {
+    flex: 1 1 260px; background: #071019; border: 1px solid #284b68;
+    color: #fff; padding: 10px 12px; border-radius: 9px;
+    font-family: Consolas, monospace; font-size: 14px;
+  }
+  .btn {
+    border: none; cursor: pointer; font-weight: 700; font-size: 13px;
+    padding: 10px 15px; border-radius: 9px; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--cyan); color: #03121a; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-secondary { background: #16293d; color: #dff6ff; border: 1px solid #2a4d6d; }
+  .btn-secondary:hover { background: #1d354f; }
+  .btn-green { background: var(--green); color: #041b12; }
+  .tip {
+    background: rgba(255, 215, 90, 0.08);
+    border: 1px solid rgba(255, 215, 90, 0.4);
+    border-radius: 10px; padding: 12px 14px; margin-top: 12px;
+    font-size: 13px; color: #fff3c4;
+  }
+  .tip strong { color: var(--amber); }
+  .prog-wrap {
+    background: #071019; border: 1px solid #1d354c; border-radius: 999px;
+    height: 10px; overflow: hidden; margin: 10px 0 14px;
+  }
+  .prog-bar {
+    height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--green));
+    transition: width 0.25s ease;
+  }
+  .q-item {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 14px; border-radius: 10px;
+    background: #09131d; border: 1px solid #193044; margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .q-item.done { border-color: rgba(52, 211, 153, 0.55); opacity: 0.72; }
+  .q-title { font-weight: 700; font-size: 14px; color: #fff; }
+  .q-path {
+    font-family: Consolas, monospace; font-size: 12px; color: var(--cyan);
+    margin-top: 3px;
+  }
+  .q-btns { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .mini-btn {
+    padding: 6px 10px; font-size: 12px; border-radius: 7px; font-weight: 600;
+    border: 1px solid #2a4d6d; background: #122436; color: #e2f6ff;
+    text-decoration: none; cursor: pointer;
+  }
+  .mini-btn:hover { background: #1a334c; }
+  .mini-btn.ok { background: rgba(52, 211, 153, 0.16); border-color: var(--green); color: var(--green); }
+  code {
+    background: #071019; border: 1px solid #1e3b52; color: var(--cyan);
+    padding: 2px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px;
+  }
+  .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back-link" href="index.html">&larr; Back to Vectrex App Store</a>
+    <a class="back-link" href="usb-transfer.html">Need USB-C cable transfer instead? &rarr;</a>
+  </div>
+
+  <div class="hero">
+    <div class="badge">VECWIFI WIRELESS PACK TRANSFER</div>
+    <h1>Send SD Pack to Your Vectrex via Wi-Fi</h1>
+    <p class="sub">Transfer your queued UVMC2 games &amp; ROMs wirelessly using your flashed Waveshare ESP32-S3-Zero running <code>vecwifi.um2</code>.</p>
+  </div>
+
+  <div class="card">
+    <h2>1. Connect to Your Vectrex Wi-Fi Dongle</h2>
+    <div class="addr-row">
+      <input id="wifiUrl" class="addr-input" type="text" value="http://vecwifi.local" placeholder="http://vecwifi.local or http://192.168.1.157" />
+      <button type="button" class="btn btn-primary" onclick="openVecWifiTab()">📶 Open VecWiFi Uploader ↗</button>
+      <button type="button" class="btn btn-green" onclick="downloadAutoSenderBat()">⚡ Download 1-Click Auto-Sender (.BAT)</button>
+    </div>
+    <div class="tip">
+      <strong>How to Send Your Pack Wirelessly (2 Easy Ways):</strong><br>
+      &bull; <strong>Any Device (iPhone, Android, Mac, PC):</strong> Launch <code>vecwifi.um2</code> on your Vectrex, tap <strong>Open VecWiFi Uploader ↗</strong> above, then download each file below and drop it into <code>vecwifi.local</code> using the copied target path.<br>
+      &bull; <strong>Windows 1-Click Automatic Batch Upload:</strong> Download your SD Pack <code>.ZIP</code> (or click <strong>Download 1-Click Auto-Sender (.BAT)</strong> above), unzip it, and double-click <code>SEND_PACK_VIA_WIFI.bat</code> — it automatically pushes every file in the pack straight to <code>http://vecwifi.local</code>!
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="queueHeading">2. Your Queued SD Pack Files</h2>
+    <div class="prog-wrap"><div class="prog-bar" id="progBar"></div></div>
+    <div id="queueList"></div>
+  </div>
+</div>
+
+<script>
+  const urlInput = document.getElementById("wifiUrl");
+  try {
+    const saved = localStorage.getItem("vectrex_wifi_url");
+    if (saved) urlInput.value = saved;
+  } catch (e) {}
+  urlInput.addEventListener("change", () => {
+    let v = urlInput.value.trim();
+    if (v && !/^https?:\/\//i.test(v)) v = "http://" + v;
+    urlInput.value = v || "http://vecwifi.local";
+    try { localStorage.setItem("vectrex_wifi_url", urlInput.value); } catch (e) {}
+  });
+
+  function getWifiBase() {
+    let v = (urlInput.value || "http://vecwifi.local").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(v)) v = "http://" + v;
+    return v;
+  }
+
+  function openVecWifiTab() {
+    window.open(getWifiBase(), "_blank", "noopener");
+  }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  let queue = [];
+  let doneSet = new Set();
+  try {
+    queue = JSON.parse(localStorage.getItem("vectrex_wifi_pack_queue") || localStorage.getItem("vectrex_usb_pack_queue") || "[]");
+    if (!Array.isArray(queue)) queue = [];
+  } catch (e) { queue = []; }
+
+  function targetPathFor(item) {
+    const clean = (item.filename || item.title || "game.um2").replace(/[^A-Za-z0-9._-]+/g, "_");
+    return `${item.folder || "PORTS/UM2"}/${clean}`;
+  }
+
+  function copyPath(path, btn) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(path).then(() => {
+        const old = btn.textContent;
+        btn.textContent = "✓ Copied!";
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      });
+    }
+  }
+
+  function toggleDone(idx) {
+    if (doneSet.has(idx)) doneSet.delete(idx);
+    else doneSet.add(idx);
+    renderQueue();
+  }
+
+  function renderQueue() {
+    const list = document.getElementById("queueList");
+    const head = document.getElementById("queueHeading");
+    const bar = document.getElementById("progBar");
+    if (!queue.length) {
+      head.textContent = "2. Your Queued SD Pack Files (0)";
+      bar.style.width = "0%";
+      list.innerHTML = `<div class="empty">No files queued yet.<br><br><a class="btn btn-primary" href="index.html">Browse Vectrex App Store &amp; Add to SD Pack</a></div>`;
+      return;
+    }
+    head.textContent = `2. Your Queued SD Pack Files (${doneSet.size} / ${queue.length} Sent)`;
+    bar.style.width = Math.round((doneSet.size / queue.length) * 100) + "%";
+
+    list.innerHTML = queue.map((item, idx) => {
+      const isDone = doneSet.has(idx);
+      const tpath = targetPathFor(item);
+      const dl = item.url || "";
+      const isDirect = dl.includes("/downloads/") || dl.includes("drive.usercontent.google.com/download") || /\.(zip|um2|bin|vec|v4e)(\?|$)/i.test(dl);
+      return `<div class="q-item ${isDone ? "done" : ""}">
+        <div style="min-width:0; flex:1 1 280px;">
+          <div class="q-title">${esc(item.title)}</div>
+          <div class="q-path">SD:/${esc(tpath)}</div>
+        </div>
+        <div class="q-btns">
+          <a class="mini-btn" href="${esc(dl)}" ${isDirect ? "download" : 'target="_blank" rel="noopener"'}>📥 Download</a>
+          <button type="button" class="mini-btn" onclick="copyPath('${esc(tpath)}', this)">📋 Copy Path</button>
+          <button type="button" class="mini-btn ${isDone ? "ok" : ""}" onclick="toggleDone(${idx})">${isDone ? "✓ Sent" : "Mark Sent"}</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function buildAutoSenderBat(baseUrl) {
+    return `@echo off\r\n` +
+      `title VecWiFi Automatic SD Pack Sender\r\n` +
+      `echo ============================================================\r\n` +
+      `echo   VecWiFi Automatic SD Pack Sender (1982 Vectrex + UVMC2)\r\n` +
+      `echo ============================================================\r\n` +
+      `echo Make sure vecwifi.um2 is running on your Vectrex (Green LED)!\r\n` +
+      `echo.\r\n` +
+      `set "VECURL=${baseUrl}"\r\n` +
+      `set /p "VECURL=Vectrex Wi-Fi URL [Enter for ${baseUrl}]: "\r\n` +
+      `powershell -NoProfile -ExecutionPolicy Bypass -Command ^\r\n` +
+      `  "$base = '%VECURL%'.TrimEnd('/'); " ^\r\n` +
+      `  "$root = '%~dp0'; " ^\r\n` +
+      `  "$exts = @('.um2','.bin','.vec','.v4e'); " ^\r\n` +
+      `  "$files = Get-ChildItem -Path $root -Recurse -File | Where-Object { $exts -contains $_.Extension.ToLower() }; " ^\r\n` +
+      `  "if (-not $files) { Write-Host 'No .um2/.bin/.vec files found in this folder yet. Unzip your downloaded games here first!' -ForegroundColor Yellow; exit 0 }; " ^\r\n` +
+      `  "Add-Type -AssemblyName System.Net.Http; $hc = New-Object System.Net.Http.HttpClient; $hc.Timeout = [TimeSpan]::FromSeconds(60); " ^\r\n` +
+      `  "foreach ($f in $files) { " ^\r\n` +
+      `  "  $rel = $f.FullName.Substring($root.Length).Replace('\\','/'); " ^\r\n` +
+      `  "  if ($rel -notmatch '^(PORTS|ROMS|DEMOS|HACKS|TOOLS)/') { $rel = if ($f.Extension -ieq '.um2') { 'PORTS/UM2/' + $f.Name } else { 'ROMS/' + $f.Name } }; " ^\r\n` +
+      `  "  Write-Host ('Uploading ' + $rel + ' (' + $f.Length + ' B)...') -ForegroundColor Cyan; " ^\r\n` +
+      `  "  $mp = New-Object System.Net.Http.MultipartFormDataContent; " ^\r\n` +
+      `  "  $bytes = [System.IO.File]::ReadAllBytes($f.FullName); " ^\r\n` +
+      `  "  $bc = New-Object System.Net.Http.ByteArrayContent(,$bytes); " ^\r\n` +
+      `  "  $mp.Add($bc, 'file', $f.Name); " ^\r\n` +
+      `  "  $u = $base + '/api/upload?path=' + [Uri]::EscapeDataString($rel); " ^\r\n` +
+      `  "  $resp = $hc.PostAsync($u, $mp).Result; " ^\r\n` +
+      `  "  Write-Host ('  Queued -> waiting for Vectrex to write SD:/' + $rel + '...'); " ^\r\n` +
+      `  "  for ($i=0; $i -lt 45; $i++) { Start-Sleep -Milliseconds 700; try { $st = Invoke-RestMethod ($base + '/api/status') -TimeoutSec 3; if ($st.status -match 'Saved|error') { Write-Host ('  ' + $st.status) -ForegroundColor Green; break } } catch {} } " ^\r\n` +
+      `  "}; Write-Host 'All done! Press RESET on your Vectrex to play.' -ForegroundColor Green"\r\n` +
+      `pause\r\n`;
+  }
+
+  function downloadAutoSenderBat() {
+    const content = buildAutoSenderBat(getWifiBase());
+    const blob = new Blob([content], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "SEND_PACK_VIA_WIFI.bat";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  renderQueue();
+</script>
+</body>
+</html>

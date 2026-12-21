@@ -1390,12 +1390,13 @@
         <div class="page-kicker">1-CLICK UVMC2 CART BUILDER</div>
         <div class="sheet-title">My UVMC2 SD Card Pack</div>
         <p style="font-size:0.84rem; color:var(--muted); margin-top:0.3rem; line-height:1.45;">
-          Queue games &amp; tools as you browse, or load a curated starter pack below. Download a pre-sorted <code>.ZIP</code> with UVMC2 folder structure &amp; interactive install guide, or send straight to your cart over USB-C.
+          Queue games &amp; tools as you browse, or load a curated starter pack below. Download a pre-sorted <code>.ZIP</code> with UVMC2 folder structure, auto-Wi-Fi sender, &amp; install guide — or send straight to your cart via <strong>Wi-Fi</strong> or <strong>USB-C</strong>.
         </p>
       </div>
 
       <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:0.4rem;">Curated 1-Click Starter Packs</div>
       <div class="pack-presets">
+        <button type="button" class="pack-preset-btn" onclick="loadStarterPack('wifi_suite')">📶 PC-Free Wi-Fi Suite</button>
         <button type="button" class="pack-preset-btn" onclick="loadStarterPack('usb_essentials')">⚡ UVMC2 Live &amp; USB Essentials</button>
         <button type="button" class="pack-preset-btn" onclick="loadStarterPack('standalone')">🕹️ Standalone UVMC2 (No PC)</button>
         <button type="button" class="pack-preset-btn" onclick="loadStarterPack('showcase_3d')">🏎️ 3D &amp; Arcade Showcase</button>
@@ -1405,6 +1406,7 @@
 
       <div class="sheet-btn-row" style="margin-top:0.85rem;">
         <button type="button" class="btn-install" id="packDownloadBtn" style="border:none; cursor:pointer;" onclick="downloadSdPackZip()">📥 Download SD Pack (.ZIP)</button>
+        <button type="button" class="btn-secondary" id="packWifiBtn" style="border:none; cursor:pointer;" onclick="openPackWifiTransfer()">📶 Send via Wi-Fi →</button>
         <button type="button" class="btn-secondary" id="packUsbBtn" style="border:none; cursor:pointer;" onclick="openPackUsbTransfer()">🔌 Batch USB-C Transfer →</button>
         <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="sharePackLink()">🔗 Share Pack Link</button>
         <button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="clearPack()">🗑️ Clear</button>
@@ -2098,7 +2100,7 @@
     }
 
     function packFolderFor(item) {
-      if (item.category === "UVMC2" || item.ext === "UM2") return "PORTS/UM2";
+      if (item.category === "UVMC2" || item.category === "Wi-Fi Apps" || item.ext === "UM2") return "PORTS/UM2";
       if (item.category === "Demos & Music") return "DEMOS";
       if (item.category === "Hacks & Patches") return "HACKS";
       if (item.category === "Tools & BIOS") return "TOOLS";
@@ -2152,6 +2154,11 @@
 
     function loadStarterPack(presetKey) {
       const presets = {
+        wifi_suite: [
+          "VecWiFi + VecStore",
+          "VecRadio (PC-Free Wireless AM/FM Radio Tuner)",
+          "VecRadar"
+        ],
         usb_essentials: [
           "UVMC2 Windows USB File Transfer Tool",
           "UVMC2 Return-to-Menu .UM2 Patcher",
@@ -2209,8 +2216,10 @@
       const items = getPackItems();
       const dlBtn = document.getElementById("packDownloadBtn");
       const usbBtn = document.getElementById("packUsbBtn");
+      const wifiBtn = document.getElementById("packWifiBtn");
       if (dlBtn) dlBtn.disabled = items.length === 0;
       if (usbBtn) usbBtn.disabled = items.length === 0;
+      if (wifiBtn) wifiBtn.disabled = items.length === 0;
 
       if (!items.length) {
         wrap.innerHTML = `<div class="pack-empty">Your SD Pack is empty. Tap <strong>＋ Pack</strong> on any game card, or pick a curated starter pack above!</div>`;
@@ -2282,6 +2291,19 @@
       }));
       try { localStorage.setItem("vectrex_usb_pack_queue", JSON.stringify(manifest)); } catch (e) {}
       window.location.href = "usb-transfer.html?pack=1";
+    }
+
+    function openPackWifiTransfer() {
+      const items = getPackItems();
+      if (!items.length) return;
+      const manifest = items.map(it => ({
+        title: it.title,
+        filename: it.filename || it.title,
+        folder: packFolderFor(it),
+        url: it.dl_url || it.url || ""
+      }));
+      try { localStorage.setItem("vectrex_wifi_pack_queue", JSON.stringify(manifest)); } catch (e) {}
+      window.location.href = "wifi-transfer.html?pack=1";
     }
 
     /* Minimal zero-dependency ZIP writer (STORE + CRC-32) */
@@ -2361,7 +2383,31 @@
       if (btn) btn.disabled = true;
       status.textContent = "Building your UVMC2 SD Card Pack ZIP...";
 
+      const wifiSenderBat =
+        "@echo off\r\n" +
+        "title VecWiFi Automatic SD Pack Sender\r\n" +
+        "echo ============================================================\r\n" +
+        "echo   VecWiFi Automatic SD Pack Sender (1982 Vectrex + UVMC2)\r\n" +
+        "echo ============================================================\r\n" +
+        "echo Launch vecwifi.um2 on your Vectrex (wait for Green LED)!\r\n" +
+        "set \"VECURL=http://vecwifi.local\"\r\n" +
+        "set /p \"VECURL=Vectrex Wi-Fi URL [Enter for http://vecwifi.local]: \"\r\n" +
+        "powershell -NoProfile -ExecutionPolicy Bypass -Command ^\r\n" +
+        "  \"$base='%VECURL%'.TrimEnd('/'); $root='%~dp0'; $exts=@('.um2','.bin','.vec','.v4e'); \" ^\r\n" +
+        "  \"$files=Get-ChildItem -Path $root -Recurse -File | Where-Object { $exts -contains $_.Extension.ToLower() }; \" ^\r\n" +
+        "  \"if(-not $files){ Write-Host 'Unzip any bundled game ZIPs into this folder first, then re-run!' -ForegroundColor Yellow; exit 0 }; \" ^\r\n" +
+        "  \"Add-Type -AssemblyName System.Net.Http; $hc=New-Object System.Net.Http.HttpClient; $hc.Timeout=[TimeSpan]::FromSeconds(60); \" ^\r\n" +
+        "  \"foreach($f in $files){ $rel=$f.FullName.Substring($root.Length).Replace('\\','/'); \" ^\r\n" +
+        "  \"if($rel -notmatch '^(PORTS|ROMS|DEMOS|HACKS|TOOLS)/'){ $rel=if($f.Extension -ieq '.um2'){'PORTS/UM2/'+$f.Name}else{'ROMS/'+$f.Name} }; \" ^\r\n" +
+        "  \"Write-Host ('Uploading '+$rel+'...') -ForegroundColor Cyan; $mp=New-Object System.Net.Http.MultipartFormDataContent; \" ^\r\n" +
+        "  \"$bc=New-Object System.Net.Http.ByteArrayContent(,([System.IO.File]::ReadAllBytes($f.FullName))); $mp.Add($bc,'file',$f.Name); \" ^\r\n" +
+        "  \"$null=$hc.PostAsync($base+'/api/upload?path='+[Uri]::EscapeDataString($rel),$mp).Result; \" ^\r\n" +
+        "  \"for($i=0;$i -lt 45;$i++){ Start-Sleep -Milliseconds 700; try{$st=Invoke-RestMethod ($base+'/api/status') -TimeoutSec 3; if($st.status -match 'Saved|error'){ Write-Host ('  '+$st.status) -ForegroundColor Green; break }}catch{} } }; \" ^\r\n" +
+        "  \"Write-Host 'All files sent! Press RESET on your Vectrex.' -ForegroundColor Green\"\r\n" +
+        "pause\r\n";
+
       const zipEntries = [
+        { name: "SEND_PACK_VIA_WIFI.bat", data: wifiSenderBat },
         { name: "PORTS/UM2/PUT_UM2_FILES_HERE.txt", data: "Copy .um2 files into SD:/PORTS/UM2/ on your UVMC2 microSD card.\n" },
         { name: "ROMS/PUT_NATIVE_ROMS_HERE.txt", data: "Copy .bin / .vec native Vectrex ROMs into SD:/ROMS/ on your UVMC2 microSD card.\n" }
       ];
