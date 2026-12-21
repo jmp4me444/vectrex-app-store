@@ -1837,6 +1837,9 @@
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
       btns += `<button type="button" class="btn-secondary" id="sPackBtn" style="border:none; cursor:pointer;" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In My SD Pack' : '📦 Add to SD Pack'}</button>`;
+      if (item.category === "Wi-Fi Apps") {
+        btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openSingleWifiTransfer(${idx})">📶 TRANSFER OVER WI-FI (VECWIFI) →</button>`;
+      }
       btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
       btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openEditModal(${idx})">✏️ Suggest Edit / Add Screenshot</button>`;
       document.getElementById("sBtns").innerHTML = btns;
@@ -1875,7 +1878,10 @@
       let installHtml = `<strong>File:</strong> <code>${esc(item.filename)}</code>`;
       if (item.crc) installHtml += ` &nbsp;•&nbsp; <strong>CRC:</strong> <code>${esc(item.crc)}</code>`;
       installHtml += `<br>`;
-      if (item.category === "UVMC2" || item.ext === "UM2") {
+      if (item.category === "Wi-Fi Apps") {
+        installHtml += `Copy the <code>.um2</code> file to <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card (or install it wirelessly right on your Vectrex from <strong>VecStore</strong>) and launch from <strong>PORTS → UM2</strong> with your flashed Waveshare ESP32-S3-Zero plugged in.`;
+        installHtml += `<br><br><strong>Direct Wi-Fi Transfer (VecWiFi):</strong> Send wirelessly from any phone, Mac, or PC to your UVMC2 at <code>http://vecwifi.local</code> — <a class="transfer-link" style="display:inline; padding:0; cursor:pointer;" href="wifi-transfer.html?pack=1" onclick="event.preventDefault(); openSingleWifiTransfer(${idx})">TRANSFER OVER WI-FI →</a>`;
+      } else if (item.category === "UVMC2" || item.ext === "UM2") {
         installHtml += `Copy the <code>.um2</code> file to <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card and launch it from <strong>PORTS → UM2</strong>.`;
       } else if (item.ext === "IPS" || item.ext === "BPS") {
         installHtml += `Apply this <code>.${esc(item.ext.toLowerCase())}</code> patch to the original base Vectrex ROM using Floating IPS (Flips) or an online patcher.`;
@@ -2291,6 +2297,19 @@
       }));
       try { localStorage.setItem("vectrex_usb_pack_queue", JSON.stringify(manifest)); } catch (e) {}
       window.location.href = "usb-transfer.html?pack=1";
+    }
+
+    function openSingleWifiTransfer(idx) {
+      const it = CATALOG[idx];
+      if (!it) return;
+      const manifest = [{
+        title: it.title,
+        filename: it.filename || it.title,
+        folder: packFolderFor(it),
+        url: it.dl_url || it.url || ""
+      }];
+      try { localStorage.setItem("vectrex_wifi_pack_queue", JSON.stringify(manifest)); } catch (e) {}
+      window.location.href = "wifi-transfer.html?pack=1";
     }
 
     function openPackWifiTransfer() {
