@@ -294,13 +294,82 @@
       return name;
     }
 
+    // Native browser ZIP extractor (supports Store=0 & Deflate=8 via DecompressionStream)
+    async function extractPlayableFromZip(zipBytes) {
+      if (zipBytes.length < 22 || zipBytes[0] !== 0x50 || zipBytes[1] !== 0x4B) return null;
+      const dv = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+      // Locate End of Central Directory (PK\x05\x06)
+      let eocd = -1;
+      for (let i = zipBytes.length - 22; i >= Math.max(0, zipBytes.length - 65558); i--) {
+        if (dv.getUint32(i, true) === 0x06054B50) { eocd = i; break; }
+      }
+      if (eocd < 0) return null;
+      const cdCount = dv.getUint16(eocd + 10, true);
+      let off = dv.getUint32(eocd + 16, true);
+      const prio = [".um2", ".bin", ".vec", ".v4e", ".nes"];
+      let best = null, bestRank = 999;
+      const td = new TextDecoder();
+      for (let i = 0; i < cdCount && off + 46 <= zipBytes.length; i++) {
+        if (dv.getUint32(off, true) !== 0x02014B50) break;
+        const method = dv.getUint16(off + 10, true);
+        const compSz = dv.getUint32(off + 20, true);
+        const nameLen = dv.getUint16(off + 28, true);
+        const extraLen = dv.getUint16(off + 30, true);
+        const cmtLen = dv.getUint16(off + 32, true);
+        const locOff = dv.getUint32(off + 42, true);
+        const fullName = td.decode(zipBytes.subarray(off + 46, off + 46 + nameLen));
+        off += 46 + nameLen + extraLen + cmtLen;
+        if (fullName.endsWith("/") || fullName.includes("__MACOSX/")) continue;
+        const base = fullName.split("/").pop();
+        const low = base.toLowerCase();
+        const rank = prio.findIndex(ext => low.endsWith(ext));
+        if (rank >= 0 && rank < bestRank && (method === 0 || method === 8)) {
+          bestRank = rank;
+          best = { base, method, compSz, locOff };
+        }
+      }
+      if (!best) return null;
+      if (best.locOff + 30 > zipBytes.length || dv.getUint32(best.locOff, true) !== 0x04034B50) return null;
+      const lNameLen = dv.getUint16(best.locOff + 26, true);
+      const lExtraLen = dv.getUint16(best.locOff + 28, true);
+      const dataStart = best.locOff + 30 + lNameLen + lExtraLen;
+      const compData = zipBytes.subarray(dataStart, dataStart + best.compSz);
+      if (best.method === 0) {
+        return { name: best.base, bytes: new Uint8Array(compData) };
+      }
+      if (typeof DecompressionStream === "undefined") return null;
+      const ds = new DecompressionStream("deflate-raw");
+      const outBuf = await new Response(new Blob([compData]).stream().pipeThrough(ds)).arrayBuffer();
+      return { name: best.base, bytes: new Uint8Array(outBuf) };
+    }
+
+    async function preparePayload(rawName, rawBytes) {
+      if (rawName.toLowerCase().endsWith(".zip")) {
+        try {
+          const ext = await extractPlayableFromZip(rawBytes);
+          if (ext) {
+            return { name: ext.name, bytes: ext.bytes, extractedFrom: rawName };
+          }
+        } catch (e) {}
+      }
+      return { name: rawName, bytes: rawBytes, extractedFrom: null };
+    }
+
     async function handleFile(file) {
       if (!file) return;
-      selectedFile = file;
-      selectedBytes = new Uint8Array(await file.arrayBuffer());
-      document.getElementById("fileChosen").textContent = `${file.name} (${(selectedBytes.length / 1024).toFixed(1)} KB)`;
-      document.getElementById("sdPath").value = autoSdPath(file.name);
-      log(`Selected: ${file.name} (${selectedBytes.length.toLocaleString()} bytes) -> SD:/${document.getElementById("sdPath").value}`);
+      const rawBytes = new Uint8Array(await file.arrayBuffer());
+      const res = await preparePayload(file.name, rawBytes);
+      selectedFile = { name: res.name };
+      selectedBytes = res.bytes;
+      const sdPath = autoSdPath(res.name);
+      document.getElementById("sdPath").value = sdPath;
+      if (res.extractedFrom) {
+        document.getElementById("fileChosen").textContent = `📦 Extracted ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) from ${res.extractedFrom}`;
+        log(`Auto-extracted ${res.name} (${res.bytes.length.toLocaleString()} bytes) from ${res.extractedFrom} -> SD:/${sdPath}`, "log-ok");
+      } else {
+        document.getElementById("fileChosen").textContent = `${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB)`;
+        log(`Selected: ${res.name} (${res.bytes.length.toLocaleString()} bytes) -> SD:/${sdPath}`);
+      }
     }
 
     const fileInput = document.getElementById("fileInput");
@@ -341,13 +410,22 @@
             pSub.textContent = "Auto-loading game file directly into memory...";
             const resp = await fetch(qUrl);
             if (resp.ok) {
-              const buf = new Uint8Array(await resp.arrayBuffer());
-              selectedBytes = buf;
-              selectedFile = { name: cleanName };
-              document.getElementById("fileChosen").textContent = `✓ Auto-loaded: ${cleanName} (${(buf.length / 1024).toFixed(1)} KB)`;
+              const rawBuf = new Uint8Array(await resp.arrayBuffer());
+              const res = await preparePayload(cleanName, rawBuf);
+              selectedBytes = res.bytes;
+              selectedFile = { name: res.name };
+              const sdPath = autoSdPath(res.name);
+              document.getElementById("sdPath").value = sdPath;
+              if (res.extractedFrom) {
+                document.getElementById("fileChosen").textContent = `✓ Auto-extracted: ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) from ${res.extractedFrom}`;
+                pSub.textContent = `Auto-extracted ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) -> SD:/${sdPath} — Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
+                log(`Auto-extracted ${res.name} (${res.bytes.length.toLocaleString()} bytes) from ${res.extractedFrom} -> SD:/${sdPath}`, "log-ok");
+              } else {
+                document.getElementById("fileChosen").textContent = `✓ Auto-loaded: ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB)`;
+                pSub.textContent = `Loaded ${(res.bytes.length / 1024).toFixed(1)} KB automatically—Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
+                log(`Auto-loaded ${res.name} (${res.bytes.length.toLocaleString()} bytes) -> SD:/${sdPath}`, "log-ok");
+              }
               document.getElementById("step1Badge").textContent = "Step 1 • ✓ Auto-Loaded (Skipped!)";
-              pSub.textContent = `Loaded ${(buf.length / 1024).toFixed(1)} KB automatically—Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
-              log(`Auto-loaded ${cleanName} (${buf.length.toLocaleString()} bytes) -> SD:/${document.getElementById("sdPath").value}`, "log-ok");
               autoLoaded = true;
             }
           } catch (e) {}
