@@ -185,9 +185,9 @@
       <p id="step1Desc">Download any game from the Vectrex App Store first, then pick the <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file here. The SD card folder is chosen automatically.</p>
       <label class="dropzone" id="dropzone">
         <input type="file" id="fileInput" />
-        <div style="font-size:1.5rem; margin-bottom:0.25rem;">📂</div>
-        <div><strong>Tap to choose file</strong> or drag &amp; drop here</div>
-        <div style="font-size:0.78rem; color:var(--muted); margin-top:0.2rem;">Supports .um2, .bin, .vec, .vvid, .nes, .wad</div>
+        <div id="dzIcon" style="font-size:1.5rem; margin-bottom:0.25rem;">📂</div>
+        <div id="dzMain"><strong>Tap to choose file</strong> or drag &amp; drop here</div>
+        <div id="dzSub" style="font-size:0.78rem; color:var(--muted); margin-top:0.2rem;">Supports .um2, .bin, .vec, .vvid, .nes, .wad, .zip</div>
         <div class="file-chosen" id="fileChosen"></div>
       </label>
       <div class="field-row">
@@ -448,7 +448,13 @@
                 pSub.textContent = `Loaded ${(res.bytes.length / 1024).toFixed(1)} KB automatically—Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
                 log(`Auto-loaded ${res.name} (${res.bytes.length.toLocaleString()} bytes) -> SD:/${sdPath}`, "log-ok");
               }
-              document.getElementById("step1Badge").textContent = "Step 1 • ✓ Auto-Loaded (Skipped!)";
+              document.getElementById("step1Badge").textContent = "Step 1 • ✓ Done (Auto-Loaded!)";
+              document.getElementById("step1Title").textContent = "File Ready for Transfer — Skip to Step 2!";
+              document.getElementById("step1Desc").style.display = "none";
+              document.getElementById("dzIcon").textContent = "✅";
+              document.getElementById("dzMain").innerHTML = "<strong>File already loaded — no need to choose a file!</strong>";
+              document.getElementById("dzSub").textContent = "Jump straight to Step 2 & Step 3 below (or click here only to pick a different file).";
+              document.getElementById("dropzone").style.borderColor = "#22c55e";
               autoLoaded = true;
             }
           } catch (e) {}
