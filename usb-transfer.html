@@ -227,8 +227,8 @@
 
     <div class="card">
       <div class="step-badge">Step 3 • Stream to UVMC2 SD Card</div>
-      <h2>Connect &amp; Upload File with CRC-32 Verification</h2>
-      <p>Connects to <strong>UVMC2-BRIDGE 2</strong> over USB, streams your file straight to the microSD card, and verifies its CRC-32 checksum.</p>
+      <h2 id="step3Title">Connect &amp; Upload File with CRC-32 Verification</h2>
+      <p id="step3Desc">Connects to <strong>UVMC2-BRIDGE</strong> over USB, streams your file straight to the microSD card, and verifies its CRC-32 checksum.</p>
       <div class="btn-row">
         <button class="btn success" id="btnUpload" onclick="uploadToBridge()">⚡ Connect &amp; Upload to UVMC2</button>
       </div>
@@ -368,6 +368,13 @@
       return { name: rawName, bytes: rawBytes, extractedFrom: null, pcFiles: [] };
     }
 
+    function updateStep3Labels(fileName, sdPath) {
+      if (!fileName) return;
+      document.getElementById("step3Title").textContent = `Connect & Upload ${fileName} with CRC-32 Verification`;
+      document.getElementById("step3Desc").innerHTML = `Connects to <strong>UVMC2-BRIDGE (VecUSB)</strong> over USB, streams <code>${fileName.replace(/</g,"&lt;")}</code> straight to <code>SD:/${(sdPath || fileName).replace(/</g,"&lt;")}</code>, and verifies its CRC-32 checksum.`;
+      document.getElementById("btnUpload").textContent = `⚡ Connect & Upload ${fileName} to UVMC2`;
+    }
+
     async function handleFile(file) {
       if (!file) return;
       const rawBytes = new Uint8Array(await file.arrayBuffer());
@@ -376,6 +383,7 @@
       selectedBytes = res.bytes;
       const sdPath = autoSdPath(res.name);
       document.getElementById("sdPath").value = sdPath;
+      updateStep3Labels(res.name, sdPath);
       if (res.extractedFrom) {
         document.getElementById("fileChosen").textContent = `📦 Extracted ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) from ${res.extractedFrom}`;
         log(`Auto-extracted ${res.name} (${res.bytes.length.toLocaleString()} bytes) from ${res.extractedFrom} -> SD:/${sdPath}`, "log-ok");
@@ -429,6 +437,7 @@
               selectedFile = { name: res.name };
               const sdPath = autoSdPath(res.name);
               document.getElementById("sdPath").value = sdPath;
+              updateStep3Labels(res.name, sdPath);
               if (res.extractedFrom) {
                 document.getElementById("fileChosen").textContent = `✓ Auto-extracted: ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) from ${res.extractedFrom}`;
                 if (res.pcFiles && res.pcFiles.length) {
