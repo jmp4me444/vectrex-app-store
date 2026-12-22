@@ -317,7 +317,9 @@
       const cdCount = dv.getUint16(eocd + 10, true);
       let off = dv.getUint32(eocd + 16, true);
       const prio = [".um2", ".bin", ".vec", ".v4e", ".nes"];
+      const pcExts = [".bat", ".py", ".html", ".exe", ".sh"];
       let best = null, bestRank = 999;
+      const pcFiles = [];
       const td = new TextDecoder();
       for (let i = 0; i < cdCount && off + 46 <= zipBytes.length; i++) {
         if (dv.getUint32(off, true) !== 0x02014B50) break;
@@ -332,6 +334,7 @@
         if (fullName.endsWith("/") || fullName.includes("__MACOSX/")) continue;
         const base = fullName.split("/").pop();
         const low = base.toLowerCase();
+        if (pcExts.some(ext => low.endsWith(ext))) pcFiles.push(base);
         const rank = prio.findIndex(ext => low.endsWith(ext));
         if (rank >= 0 && rank < bestRank && (method === 0 || method === 8)) {
           bestRank = rank;
@@ -345,12 +348,12 @@
       const dataStart = best.locOff + 30 + lNameLen + lExtraLen;
       const compData = zipBytes.subarray(dataStart, dataStart + best.compSz);
       if (best.method === 0) {
-        return { name: best.base, bytes: new Uint8Array(compData) };
+        return { name: best.base, bytes: new Uint8Array(compData), pcFiles };
       }
       if (typeof DecompressionStream === "undefined") return null;
       const ds = new DecompressionStream("deflate-raw");
       const outBuf = await new Response(new Blob([compData]).stream().pipeThrough(ds)).arrayBuffer();
-      return { name: best.base, bytes: new Uint8Array(outBuf) };
+      return { name: best.base, bytes: new Uint8Array(outBuf), pcFiles };
     }
 
     async function preparePayload(rawName, rawBytes) {
@@ -358,11 +361,11 @@
         try {
           const ext = await extractPlayableFromZip(rawBytes);
           if (ext) {
-            return { name: ext.name, bytes: ext.bytes, extractedFrom: rawName };
+            return { name: ext.name, bytes: ext.bytes, extractedFrom: rawName, pcFiles: ext.pcFiles || [] };
           }
         } catch (e) {}
       }
-      return { name: rawName, bytes: rawBytes, extractedFrom: null };
+      return { name: rawName, bytes: rawBytes, extractedFrom: null, pcFiles: [] };
     }
 
     async function handleFile(file) {
@@ -428,7 +431,17 @@
               document.getElementById("sdPath").value = sdPath;
               if (res.extractedFrom) {
                 document.getElementById("fileChosen").textContent = `✓ Auto-extracted: ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) from ${res.extractedFrom}`;
-                pSub.textContent = `Auto-extracted ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) -> SD:/${sdPath} — Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
+                if (res.pcFiles && res.pcFiles.length) {
+                  pSub.textContent = `Auto-extracted ${res.name} -> SD:/${sdPath} in browser memory for your UVMC2 cart. This package also includes PC files (${res.pcFiles.join(", ")}) — click below to save the full .zip to your PC!`;
+                  const dlBtn = document.createElement("a");
+                  dlBtn.className = "btn secondary";
+                  dlBtn.href = qUrl;
+                  dlBtn.setAttribute("download", res.extractedFrom);
+                  dlBtn.textContent = `⬇ Save Full ZIP to PC (${res.extractedFrom})`;
+                  pAct.appendChild(dlBtn);
+                } else {
+                  pSub.textContent = `Auto-extracted ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB) -> SD:/${sdPath} — Step 1 is done! Jump straight to Step 2 & Step 3 below.`;
+                }
                 log(`Auto-extracted ${res.name} (${res.bytes.length.toLocaleString()} bytes) from ${res.extractedFrom} -> SD:/${sdPath}`, "log-ok");
               } else {
                 document.getElementById("fileChosen").textContent = `✓ Auto-loaded: ${res.name} (${(res.bytes.length / 1024).toFixed(1)} KB)`;
