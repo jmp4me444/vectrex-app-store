@@ -1462,6 +1462,22 @@
 
     try { MY_VOTES = JSON.parse(localStorage.getItem("vectrex_my_votes") || "{}"); } catch (e) {}
 
+    let DL_VERSIONS = {};
+    try { DL_VERSIONS = JSON.parse(localStorage.getItem("vectrex_dl_versions") || "{}"); } catch (e) {}
+
+    function hasAppUpdate(item) {
+      return Boolean(item && item.app_ver && DL_VERSIONS[item.id] && DL_VERSIONS[item.id] !== item.app_ver);
+    }
+
+    function recordAppDownload(appId) {
+      const item = CATALOG.find(x => x.id === appId);
+      if (!item || !item.app_ver) return;
+      DL_VERSIONS[appId] = item.app_ver;
+      try { localStorage.setItem("vectrex_dl_versions", JSON.stringify(DL_VERSIONS)); } catch (e) {}
+      renderSidebar();
+      renderStore();
+    }
+
     function getVoterId() {
       let vid = "";
       try { vid = localStorage.getItem("vectrex_voter_id") || ""; } catch (e) {}
@@ -1560,7 +1576,9 @@
       { id: "Demos & Music", label: "Demos & Music", icon: "🎵" },
       { id: "VecFever (.v4e)", label: "VecFever", icon: "✨" },
       { id: "Tools & BIOS", label: "Tools & BIOS", icon: "🛠️" },
-      { id: "PiTrex & Packs", label: "PiTrex & Packs", icon: "📦" }
+      { id: "PiTrex & Packs", label: "PiTrex & Packs", icon: "📦" },
+      { id: "Recently Updated", label: "Recently Updated", icon: "🆕" },
+      { id: "Updates Available", label: "My Updates", icon: "⬆️" }
     ];
 
     const ICON_PALETTES = [
@@ -1619,6 +1637,8 @@
     function matchesNav(item, navId) {
       if (navId === "Discover") return true;
       if (navId === "Vectrex Studio Games") return item.source === "Vectrex Studio";
+      if (navId === "Recently Updated") return Boolean(item.updated_ts);
+      if (navId === "Updates Available") return hasAppUpdate(item);
       return item.category === navId;
     }
 
@@ -1759,7 +1779,9 @@
         );
       });
 
-      if (sort === "newest") list.sort((a, b) => b.sort_date.localeCompare(a.sort_date));
+      if (activeNav === "Recently Updated" || activeNav === "Updates Available") {
+        list.sort((a, b) => (b.updated_ts || 0) - (a.updated_ts || 0));
+      } else if (sort === "newest") list.sort((a, b) => b.sort_date.localeCompare(a.sort_date));
       else if (sort === "rated") list.sort((a, b) => {
         const ra = RATINGS_MAP[a.id], rb = RATINGS_MAP[b.id];
         const sa = ra ? ra.weighted_score : 0;
@@ -1786,6 +1808,7 @@
       grid.innerHTML = list.map(item => {
         const idx = CATALOG.indexOf(item);
         const isUm2 = item.category === "UVMC2" || item.ext === "UM2";
+        const isUpd = hasAppUpdate(item);
         const shotHtml = item.img
           ? `<div class="tile-shot-wrap"><img class="tile-shot" src="${esc(item.img)}" alt="${esc(item.title)}" loading="lazy" /></div>`
           : "";
@@ -1798,15 +1821,15 @@
                 <div class="row-title">${esc(item.title)}</div>
                 <div class="row-sub">${esc(item.author)}</div>
               </div>
-              <a class="get-pill" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation()">GET</a>
+              <a class="get-pill" style="${isUpd ? 'background:#10b981; color:#03140e; font-weight:800;' : ''}" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">${isUpd ? '⬆️ UPD' : 'GET'}</a>
             </div>
             <div class="tile-desc">${esc(item.desc)}</div>
             <div class="tile-tags">
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
-              <span>${starBadgeHtml(item) || esc(item.date_str)}</span>
+              <span>${isUpd ? '⬆️ Update Available' : (item.updated_str ? 'Upd ' + esc(item.updated_str) : (starBadgeHtml(item) || esc(item.date_str)))}</span>
             </div>
             ${item.hide_transfer_ui ? '' : `<div class="tile-actions-row">
-              <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation()">🔌 TRANSFER TO UVMC2 →</a>
+              <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">🔌 TRANSFER TO UVMC2 →</a>
               <button type="button" class="pack-pill ${MY_PACK.has(item.id) ? 'in-pack' : ''}" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In Pack' : '＋ Pack'}</button>
             </div>`}
           </div>`;
@@ -1825,7 +1848,8 @@
       devBtn.textContent = item.author;
       devBtn.onclick = () => filterByAuthor(item.author);
 
-      let btns = `<a class="btn-install" href="${esc(item.url)}" ${linkAttrs(item.url)}>GET</a>`;
+      const sheetUpd = hasAppUpdate(item);
+      let btns = `<a class="btn-install" style="${sheetUpd ? 'background:#10b981; color:#03140e;' : ''}" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="recordAppDownload('${esc(item.id)}')">${sheetUpd ? '⬆️ DOWNLOAD UPDATE' : 'GET'}</a>`;
       if (item.play_url) {
         btns += `<a class="btn-secondary" href="${esc(item.play_url)}" target="_blank" rel="noopener">🕹️ Play in Browser ↗</a>`;
       }
@@ -1856,7 +1880,7 @@
       document.getElementById("sMeta").innerHTML = `
         <div class="meta-cell"><div class="meta-k">Format</div><div class="meta-v">${esc(item.ext)}</div></div>
         <div class="meta-cell"><div class="meta-k">Category</div><div class="meta-v">${esc(item.category)}</div></div>
-        <div class="meta-cell"><div class="meta-k">Released</div><div class="meta-v">${esc(item.date_str)}</div></div>
+        <div class="meta-cell"><div class="meta-k">${item.updated_str ? 'Updated' : 'Released'}</div><div class="meta-v">${esc(item.updated_str || item.date_str)}</div></div>
         <div class="meta-cell"><div class="meta-k">${item.crc ? 'CRC-32' : 'Source'}</div><div class="meta-v">${esc(item.crc || item.source)}</div></div>
       `;
 
