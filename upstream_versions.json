@@ -1,0 +1,880 @@
+{
+  "last_scan_ts": 1798057858,
+  "last_scan_str": "2026-12-23 15:30:58",
+  "monitored_count": 136,
+  "apps": {
+    "vertex-racing-john-emmer": {
+      "title": "Vertex Racing",
+      "fp": "v1.1.1|2026-12-15T07:36:57Z",
+      "label": "v1.1.1",
+      "kind": "github_release"
+    },
+    "talker09-c-speech-synth-graham-toal": {
+      "title": "talker09.c Speech Synth",
+      "fp": "e=59c1-66239a954c2e3|m=Wed, 09 Dec 2026 20:54:13 GMT|l=22977",
+      "label": "Wed, 09 Dec 2026 20:54:13 GMT",
+      "kind": "http_head"
+    },
+    "vector-pinball-oliver-henry-jones": {
+      "title": "Vector Pinball",
+      "fp": "e=|m=Sat, 10 Oct 2026 15:39:48 GMT|l=44771524",
+      "label": "Sat, 10 Oct 2026 15:39:48 GMT",
+      "kind": "http_head"
+    },
+    "star-wars-native-uvmc2-oliver-henry-jones": {
+      "title": "Star Wars (Native UVMC2)",
+      "fp": "e=|m=Fri, 06 Nov 2026 00:09:04 GMT|l=217656",
+      "label": "Fri, 06 Nov 2026 00:09:04 GMT",
+      "kind": "http_head"
+    },
+    "red-alarm-daniel-ferrer": {
+      "title": "Red Alarm",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:01:29 GMT|l=369203",
+      "label": "Sun, 22 Nov 2026 01:01:29 GMT",
+      "kind": "http_head"
+    },
+    "abisal-daniel-ferrer": {
+      "title": "Abisal",
+      "fp": "e=|m=Thu, 17 Dec 2026 22:36:50 GMT|l=5662175",
+      "label": "Thu, 17 Dec 2026 22:36:50 GMT",
+      "kind": "http_head"
+    },
+    "kuroishi-daniel-ferrer": {
+      "title": "Kuroishi",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:59:47 GMT|l=191679",
+      "label": "Sun, 22 Nov 2026 00:59:47 GMT",
+      "kind": "http_head"
+    },
+    "war-of-the-worlds-daniel-ferrer": {
+      "title": "War of the Worlds",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:04:44 GMT|l=220658",
+      "label": "Sun, 22 Nov 2026 01:04:44 GMT",
+      "kind": "http_head"
+    },
+    "warrior-daniel-ferrer": {
+      "title": "Warrior",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:04:39 GMT|l=166061",
+      "label": "Sun, 22 Nov 2026 01:04:39 GMT",
+      "kind": "http_head"
+    },
+    "vector-kong-daniel-ferrer": {
+      "title": "Vector Kong",
+      "fp": "e=|m=Thu, 03 Dec 2026 07:46:00 GMT|l=1116417",
+      "label": "Thu, 03 Dec 2026 07:46:00 GMT",
+      "kind": "http_head"
+    },
+    "tempest-daniel-ferrer": {
+      "title": "Tempest",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:45 GMT|l=150038",
+      "label": "Sun, 22 Nov 2026 01:03:45 GMT",
+      "kind": "http_head"
+    },
+    "zektor-daniel-ferrer": {
+      "title": "Zektor",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:04:49 GMT|l=190220",
+      "label": "Sun, 22 Nov 2026 01:04:49 GMT",
+      "kind": "http_head"
+    },
+    "bad-apple-daniel-ferrer": {
+      "title": "Bad Apple!!",
+      "fp": "e=|m=Sun, 29 Nov 2026 23:22:10 GMT|l=5719532",
+      "label": "Sun, 29 Nov 2026 23:22:10 GMT",
+      "kind": "http_head"
+    },
+    "star-trek-arcade-daniel-ferrer": {
+      "title": "Star Trek (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:26 GMT|l=187012",
+      "label": "Sun, 22 Nov 2026 01:03:26 GMT",
+      "kind": "http_head"
+    },
+    "tail-gunner-daniel-ferrer": {
+      "title": "Tail Gunner",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:40 GMT|l=188762",
+      "label": "Sun, 22 Nov 2026 01:03:40 GMT",
+      "kind": "http_head"
+    },
+    "top-gunner-daniel-ferrer": {
+      "title": "Top Gunner",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:04:34 GMT|l=274972",
+      "label": "Sun, 22 Nov 2026 01:04:34 GMT",
+      "kind": "http_head"
+    },
+    "tomcat-daniel-ferrer": {
+      "title": "TomCat",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:50 GMT|l=149692",
+      "label": "Sun, 22 Nov 2026 01:03:50 GMT",
+      "kind": "http_head"
+    },
+    "sundance-daniel-ferrer": {
+      "title": "Sundance",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:31 GMT|l=166826",
+      "label": "Sun, 22 Nov 2026 01:03:31 GMT",
+      "kind": "http_head"
+    },
+    "dracula-1982-remake-oliver-henry-jones": {
+      "title": "Dracula (1982 Remake)",
+      "fp": "e=|m=Thu, 05 Nov 2026 23:57:58 GMT|l=3457271",
+      "label": "Thu, 05 Nov 2026 23:57:58 GMT",
+      "kind": "http_head"
+    },
+    "the-empire-strikes-back-daniel-ferrer": {
+      "title": "The Empire Strikes Back",
+      "fp": "e=|m=Sat, 28 Nov 2026 22:36:56 GMT|l=4858405",
+      "label": "Sat, 28 Nov 2026 22:36:56 GMT",
+      "kind": "http_head"
+    },
+    "tac-scan-daniel-ferrer": {
+      "title": "Tac/Scan",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:03:35 GMT|l=178377",
+      "label": "Sun, 22 Nov 2026 01:03:35 GMT",
+      "kind": "http_head"
+    },
+    "stellartrex-7-jon-velasco": {
+      "title": "Stellartrex 7",
+      "fp": "e=|m=Mon, 05 Oct 2026 16:54:18 GMT|l=71944",
+      "label": "Mon, 05 Oct 2026 16:54:18 GMT",
+      "kind": "http_head"
+    },
+    "uvmc2-windows-usb-file-transfer-tool-jonathan-michael-pincus": {
+      "title": "UVMC2 Windows USB File Transfer Tool",
+      "fp": "e=|m=Mon, 14 Dec 2026 00:12:19 GMT|l=1768702",
+      "label": "Mon, 14 Dec 2026 00:12:19 GMT",
+      "kind": "http_head"
+    },
+    "star-hawk-arcade-daniel-ferrer": {
+      "title": "Star Hawk (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:02:49 GMT|l=161068",
+      "label": "Sun, 22 Nov 2026 01:02:49 GMT",
+      "kind": "http_head"
+    },
+    "space-wars-arcade-daniel-ferrer": {
+      "title": "Space Wars (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:02:34 GMT|l=146292",
+      "label": "Sun, 22 Nov 2026 01:02:34 GMT",
+      "kind": "http_head"
+    },
+    "space-duel-daniel-ferrer": {
+      "title": "Space Duel",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:01:49 GMT|l=149367",
+      "label": "Sun, 22 Nov 2026 01:01:49 GMT",
+      "kind": "http_head"
+    },
+    "star-castle-arcade-daniel-ferrer": {
+      "title": "Star Castle (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:02:44 GMT|l=186311",
+      "label": "Sun, 22 Nov 2026 01:02:44 GMT",
+      "kind": "http_head"
+    },
+    "solar-quest-arcade-daniel-ferrer": {
+      "title": "Solar Quest (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:01:44 GMT|l=194454",
+      "label": "Sun, 22 Nov 2026 01:01:44 GMT",
+      "kind": "http_head"
+    },
+    "hidden-zoo-daniel-ferrer": {
+      "title": "Hidden Zoo",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:59:43 GMT|l=15207251",
+      "label": "Sun, 22 Nov 2026 00:59:43 GMT",
+      "kind": "http_head"
+    },
+    "quantum-daniel-ferrer": {
+      "title": "Quantum",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:00:50 GMT|l=208930",
+      "label": "Sun, 22 Nov 2026 01:00:50 GMT",
+      "kind": "http_head"
+    },
+    "space-fury-daniel-ferrer": {
+      "title": "Space Fury",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:02:29 GMT|l=173570",
+      "label": "Sun, 22 Nov 2026 01:02:29 GMT",
+      "kind": "http_head"
+    },
+    "omega-race-daniel-ferrer": {
+      "title": "Omega Race",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:00:41 GMT|l=145951",
+      "label": "Sun, 22 Nov 2026 01:00:41 GMT",
+      "kind": "http_head"
+    },
+    "lunar-lander-daniel-ferrer": {
+      "title": "Lunar Lander",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:59:52 GMT|l=148277",
+      "label": "Sun, 22 Nov 2026 00:59:52 GMT",
+      "kind": "http_head"
+    },
+    "rip-off-daniel-ferrer": {
+      "title": "Rip-Off",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:01:39 GMT|l=159388",
+      "label": "Sun, 22 Nov 2026 01:01:39 GMT",
+      "kind": "http_head"
+    },
+    "speed-freak-arcade-daniel-ferrer": {
+      "title": "Speed Freak (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:02:39 GMT|l=118006",
+      "label": "Sun, 22 Nov 2026 01:02:39 GMT",
+      "kind": "http_head"
+    },
+    "red-baron-daniel-ferrer": {
+      "title": "Red Baron",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:01:34 GMT|l=151568",
+      "label": "Sun, 22 Nov 2026 01:01:34 GMT",
+      "kind": "http_head"
+    },
+    "picnic-panic-daniel-ferrer": {
+      "title": "Picnic Panic",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:08:36 GMT|l=20456034",
+      "label": "Sun, 22 Nov 2026 01:08:36 GMT",
+      "kind": "http_head"
+    },
+    "pooyan-uvmc2-jon-velasco": {
+      "title": "Pooyan (UVMC2)",
+      "fp": "e=|m=Sun, 29 Nov 2026 10:47:00 GMT|l=297448",
+      "label": "Sun, 29 Nov 2026 10:47:00 GMT",
+      "kind": "http_head"
+    },
+    "lunar-battle-daniel-ferrer": {
+      "title": "Lunar Battle",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:00:31 GMT|l=175103",
+      "label": "Sun, 22 Nov 2026 01:00:31 GMT",
+      "kind": "http_head"
+    },
+    "gravitar-daniel-ferrer": {
+      "title": "Gravitar",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:59:37 GMT|l=154976",
+      "label": "Sun, 22 Nov 2026 00:59:37 GMT",
+      "kind": "http_head"
+    },
+    "demon-daniel-ferrer": {
+      "title": "Demon",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:58:44 GMT|l=152877",
+      "label": "Sun, 22 Nov 2026 00:58:44 GMT",
+      "kind": "http_head"
+    },
+    "major-havoc-daniel-ferrer": {
+      "title": "Major Havoc",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:00:36 GMT|l=203480",
+      "label": "Sun, 22 Nov 2026 01:00:36 GMT",
+      "kind": "http_head"
+    },
+    "qb-3-arcade-daniel-ferrer": {
+      "title": "QB-3 (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:00:46 GMT|l=163497",
+      "label": "Sun, 22 Nov 2026 01:00:46 GMT",
+      "kind": "http_head"
+    },
+    "eliminator-daniel-ferrer": {
+      "title": "Eliminator",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:58:53 GMT|l=267498",
+      "label": "Sun, 22 Nov 2026 00:58:53 GMT",
+      "kind": "http_head"
+    },
+    "barrier-daniel-ferrer": {
+      "title": "Barrier",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:55:37 GMT|l=135164",
+      "label": "Sun, 22 Nov 2026 00:55:37 GMT",
+      "kind": "http_head"
+    },
+    "cosmic-chasm-arcade-daniel-ferrer": {
+      "title": "Cosmic Chasm (Arcade)",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:58:39 GMT|l=211956",
+      "label": "Sun, 22 Nov 2026 00:58:39 GMT",
+      "kind": "http_head"
+    },
+    "centipede-uvmc2-ralf-kornmann": {
+      "title": "Centipede (UVMC2)",
+      "fp": "e=|m=Sat, 03 Oct 2026 22:37:56 GMT|l=147860",
+      "label": "Sat, 03 Oct 2026 22:37:56 GMT",
+      "kind": "http_head"
+    },
+    "black-widow-daniel-ferrer": {
+      "title": "Black Widow",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:57:56 GMT|l=155916",
+      "label": "Sun, 22 Nov 2026 00:57:56 GMT",
+      "kind": "http_head"
+    },
+    "boxing-bugs-daniel-ferrer": {
+      "title": "Boxing Bugs",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:57:46 GMT|l=225126",
+      "label": "Sun, 22 Nov 2026 00:57:46 GMT",
+      "kind": "http_head"
+    },
+    "last-human-v1-3-7-hugo-bokhorst": {
+      "title": "Last Human v1.3.7",
+      "fp": "v1.5.0|2026-11-17T20:37:45Z",
+      "label": "v1.5.0",
+      "kind": "github_release"
+    },
+    "e-srg-for-vectrex-john-emmer": {
+      "title": "E-SRG for Vectrex",
+      "fp": "v1.1.1|2026-10-23T04:31:49Z",
+      "label": "v1.1.1",
+      "kind": "github_release"
+    },
+    "vectrex-emu-retroarch-hugo-bokhorst": {
+      "title": "Vectrex_EMU (+ RetroArch)",
+      "fp": "v2.0.7|2026-12-23T20:16:16Z",
+      "label": "v2.0.7",
+      "kind": "github_release"
+    },
+    "asteroids-vectrex-studio-daniel-ferrer": {
+      "title": "Asteroids (Vectrex Studio)",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:56:53 GMT|l=207397",
+      "label": "Sun, 22 Nov 2026 00:56:53 GMT",
+      "kind": "http_head"
+    },
+    "pitrex-baremetal-menu-john-emmer": {
+      "title": "PiTrex Baremetal Menu",
+      "fp": "v0.2.3|2026-11-06T04:31:16Z",
+      "label": "v0.2.3",
+      "kind": "github_release"
+    },
+    "gtv-grand-theft-vectrex-jason-kopp": {
+      "title": "GTV \u2014 Grand Theft Vectrex",
+      "fp": "e=|m=Wed, 23 Sep 2026 12:25:11 GMT|l=134012",
+      "label": "Wed, 23 Sep 2026 12:25:11 GMT",
+      "kind": "http_head"
+    },
+    "bradley-trainer-daniel-ferrer": {
+      "title": "Bradley Trainer",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:57:51 GMT|l=174670",
+      "label": "Sun, 22 Nov 2026 00:57:51 GMT",
+      "kind": "http_head"
+    },
+    "asterock-daniel-ferrer": {
+      "title": "Asterock",
+      "fp": "e=|m=Sun, 22 Nov 2026 01:16:28 GMT|l=160147",
+      "label": "Sun, 22 Nov 2026 01:16:28 GMT",
+      "kind": "http_head"
+    },
+    "alpha-one-daniel-ferrer": {
+      "title": "Alpha One",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:56:38 GMT|l=255351",
+      "label": "Sun, 22 Nov 2026 00:56:38 GMT",
+      "kind": "http_head"
+    },
+    "dr-snuggles-online-vectrex-emulator-dr-snuggles": {
+      "title": "Dr. Snuggles Online Vectrex Emulator",
+      "fp": "e=64186692-1146d|m=Mon, 20 Mar 2023 13:58:42 GMT|l=70765",
+      "label": "Mon, 20 Mar 2023 13:58:42 GMT",
+      "kind": "http_head"
+    },
+    "battlezone-daniel-ferrer": {
+      "title": "Battlezone",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:58:34 GMT|l=198512",
+      "label": "Sun, 22 Nov 2026 00:58:34 GMT",
+      "kind": "http_head"
+    },
+    "armor-attack-daniel-ferrer": {
+      "title": "Armor Attack",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:56:43 GMT|l=233878",
+      "label": "Sun, 22 Nov 2026 00:56:43 GMT",
+      "kind": "http_head"
+    },
+    "revival-studios-vectrex-releases-revival-studios": {
+      "title": "Revival Studios Vectrex Releases",
+      "fp": "e=|m=|l=665",
+      "label": "665B",
+      "kind": "http_head"
+    },
+    "handy-pick-hank-john-reder": {
+      "title": "HANDY PICK HANK",
+      "fp": "e=|m=Fri, 18 Dec 2026 21:52:12 GMT|l=",
+      "label": "Fri, 18 Dec 2026 21:52:12 GMT",
+      "kind": "http_head"
+    },
+    "deadline2019-rabenauge": {
+      "title": "DEADLINE2019",
+      "fp": "e=5d358000-24431|m=Mon, 22 Jul 2019 09:21:04 GMT|l=148529",
+      "label": "Mon, 22 Jul 2019 09:21:04 GMT",
+      "kind": "http_head"
+    },
+    "asteroids-deluxe-daniel-ferrer": {
+      "title": "Asteroids Deluxe",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:56:48 GMT|l=168872",
+      "label": "Sun, 22 Nov 2026 00:56:48 GMT",
+      "kind": "http_head"
+    },
+    "oregon-trail-rolf-kornmann": {
+      "title": "Oregon Trail",
+      "fp": "e=|m=Sat, 08 Feb 2020 08:20:57 GMT|l=17046",
+      "label": "Sat, 08 Feb 2020 08:20:57 GMT",
+      "kind": "http_head"
+    },
+    "23-matches-rolf-kornmann": {
+      "title": "23 Matches",
+      "fp": "e=|m=Sun, 09 Feb 2020 16:30:31 GMT|l=4683",
+      "label": "Sun, 09 Feb 2020 16:30:31 GMT",
+      "kind": "http_head"
+    },
+    "aztarac-daniel-ferrer": {
+      "title": "Aztarac",
+      "fp": "e=|m=Sun, 22 Nov 2026 00:57:42 GMT|l=204515",
+      "label": "Sun, 22 Nov 2026 00:57:42 GMT",
+      "kind": "http_head"
+    },
+    "pyoro-chan-swagger": {
+      "title": "PYORO-CHAN",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "treasure-diver-falrahch": {
+      "title": "TREASURE DIVER",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "portal-fight-j3w3l5": {
+      "title": "PORTAL FIGHT",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "thirsty-astronaut-firemedic": {
+      "title": "THIRSTY ASTRONAUT",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "split-personality-m-s": {
+      "title": "SPLIT PERSONALITY",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "yarg-germanke": {
+      "title": "YARG!",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "keyboard-hero-w-l": {
+      "title": "KEYBOARD HERO",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "alley-anxiety-gauze": {
+      "title": "Alley anxiety",
+      "fp": "e=18e7-594a3ea72d0ba|m=Fri, 11 Oct 2019 15:10:17 GMT|l=6375",
+      "label": "Fri, 11 Oct 2019 15:10:17 GMT",
+      "kind": "http_head"
+    },
+    "floor-is-lava-volcanus": {
+      "title": "FLOOR IS LAVA",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "asteroids-l-d": {
+      "title": "ASTEROIDS",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "asteroid-cowboy-a-b": {
+      "title": "ASTEROID COWBOY",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "springs-frog": {
+      "title": "Springs",
+      "fp": "a3b9363850|2019-09-07T01:15:52Z",
+      "label": "a3b9363850",
+      "kind": "github_commit"
+    },
+    "star-war-marco-schewa": {
+      "title": "Star War",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "star-fuel-andreas-bauer": {
+      "title": "Star Fuel",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "spaceship-centauri-christoph-bechtle": {
+      "title": "Spaceship Centauri",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "spaceball-tim-stiesch": {
+      "title": "Spaceball",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "space-patrol-andreas-barth": {
+      "title": "Space Patrol",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "shark-attack-maximilian-kellner": {
+      "title": "Shark Attack",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "pipe-race-ralph-gerath": {
+      "title": "Pipe Race",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "pac-men-manuel-debic": {
+      "title": "Pac Men",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "knight-rider-blondie": {
+      "title": "Knight Rider",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "springs-are-going-to-the-party-realm-of-illusion": {
+      "title": "Springs are going to the party",
+      "fp": "e=22a36-557add5792b80|m=Sat, 26 Aug 2017 20:23:26 GMT|l=141878",
+      "label": "Sat, 26 Aug 2017 20:23:26 GMT",
+      "kind": "http_head"
+    },
+    "lost-souls-gunterson": {
+      "title": "Lost Souls",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "kindom-of-heaven-jan-david-kurfi": {
+      "title": "Kindom of Heaven",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "hover-race-simeon-sch-ller": {
+      "title": "Hover Race",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "eating-fish-kiricreamcheese": {
+      "title": "Eating Fish",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "block-bomb-marvin-berstecher": {
+      "title": "Block Bomb",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "doodle-jump-robin-schelling": {
+      "title": "Doodle Jump",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "curling-manuel-rettig": {
+      "title": "Curling",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "the-snake-matthias-schneider": {
+      "title": "THE SNAKE",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "traffic-race-dominic": {
+      "title": "TRAFFIC RACE",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "vecz-la1n": {
+      "title": "vecZ",
+      "fp": "e=581e76f5-8cd8|m=Sun, 06 Nov 2016 00:19:01 GMT|l=36056",
+      "label": "Sun, 06 Nov 2016 00:19:01 GMT",
+      "kind": "http_head"
+    },
+    "the-hungry-python-maximilian-schiller": {
+      "title": "THE HUNGRY PYTHON",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "spikes-emanuel-blindow": {
+      "title": "SPIKES",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "robhop-miss-lissi": {
+      "title": "ROBHOP",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "space-assault-fabian-pfeifroth": {
+      "title": "SPACE ASSAULT",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "space-attack-abdalla-ifen": {
+      "title": "SPACE ATTACK",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "hurdles-marcel-krause": {
+      "title": "HURDLES",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "last-battle-jonas-krause": {
+      "title": "LAST BATTLE",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "hextrex-michael-tiran": {
+      "title": "HEXTREX",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "headlessrunner-timo-barth": {
+      "title": "HeadlessRunner",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "spudster-s-revenge-gauze": {
+      "title": "Spudster's Revenge",
+      "fp": "e=9d2-54a93b7273040|m=Mon, 13 Mar 2017 02:46:17 GMT|l=2514",
+      "label": "Mon, 13 Mar 2017 02:46:17 GMT",
+      "kind": "http_head"
+    },
+    "brick-crusher-tugce-nsal-ersin-dogan": {
+      "title": "BRICK CRUSHER",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "blox-breaker-matthias-tiran": {
+      "title": "BLOX BREAKER",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "baseloot-jan-hoffmann": {
+      "title": "BASELOOT",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "batman-vs-superman-laserwars-florian-krause": {
+      "title": "BATMAN VS SUPERMAN - LASERWARS",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "bacteria-matthias-bach": {
+      "title": "BACTERIA",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "artillery-strike-jan-langer": {
+      "title": "ARTILLERY STRIKE",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "absorbtex-ana-bressel": {
+      "title": "ABSORBTEX",
+      "fp": "e=|m=|l=191307",
+      "label": "191307B",
+      "kind": "http_head"
+    },
+    "marine-fox-mountain-goat-entertainment": {
+      "title": "Marine Fox",
+      "fp": "26bb1c738b|2016-04-17T13:38:46Z",
+      "label": "26bb1c738b",
+      "kind": "github_commit"
+    },
+    "sub-wars-mountain-goat-entertainment": {
+      "title": "Sub Wars",
+      "fp": "26bb1c738b|2016-04-17T13:38:46Z",
+      "label": "26bb1c738b",
+      "kind": "github_commit"
+    },
+    "dance-dance-phillip-riscombe-burton": {
+      "title": "Dance Dance",
+      "fp": "d4177a8c7e|2016-01-11T15:47:01Z",
+      "label": "d4177a8c7e",
+      "kind": "github_commit"
+    },
+    "circus-vectrex-garry-grierson": {
+      "title": "Circus Vectrex",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "rainy-realm-of-illusion": {
+      "title": "Rainy",
+      "fp": "e=b94b-5272130760c00|m=Fri, 18 Dec 2015 00:26:24 GMT|l=47435",
+      "label": "Fri, 18 Dec 2015 00:26:24 GMT",
+      "kind": "http_head"
+    },
+    "city-bomber-andrew-coleman": {
+      "title": "City Bomber",
+      "fp": "e=|m=Sat, 21 Jan 2023 00:27:34 GMT|l=3714",
+      "label": "Sat, 21 Jan 2023 00:27:34 GMT",
+      "kind": "http_head"
+    },
+    "invitron-realm-of-illusion": {
+      "title": "Invitron",
+      "fp": "e=bf49-51a71c7aa32c0|m=Thu, 09 Jul 2015 14:07:47 GMT|l=48969",
+      "label": "Thu, 09 Jul 2015 14:07:47 GMT",
+      "kind": "http_head"
+    },
+    "electric-force-realm-of-illusion": {
+      "title": "Electric Force",
+      "fp": "e=13097-51b8043deec00|m=Thu, 23 Jul 2015 00:49:52 GMT|l=77975",
+      "label": "Thu, 23 Jul 2015 00:49:52 GMT",
+      "kind": "http_head"
+    },
+    "very-vectight-mahoney": {
+      "title": "Very Vectight",
+      "fp": "e=1a74-4f6e8094ff1e9|m=Sun, 13 Apr 2014 08:05:55 GMT|l=6772",
+      "label": "Sun, 13 Apr 2014 08:05:55 GMT",
+      "kind": "http_head"
+    },
+    "floppy-fish-garry-grierson": {
+      "title": "Floppy Fish",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "trapped-garry-grierson": {
+      "title": "Trapped",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "spike-and-the-angry-vortex-garry-grierson": {
+      "title": "Spike and the Angry Vortex",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "heps-fit": {
+      "title": "Heps",
+      "fp": "e=3e0-498b5c35d0b40|m=Fri, 31 Dec 2010 14:39:01 GMT|l=992",
+      "label": "Fri, 31 Dec 2010 14:39:01 GMT",
+      "kind": "http_head"
+    },
+    "random-access-vector-fit": {
+      "title": "Random Access Vector",
+      "fp": "e=3e0-498b5c35d0b40|m=Fri, 31 Dec 2010 14:39:01 GMT|l=992",
+      "label": "Fri, 31 Dec 2010 14:39:01 GMT",
+      "kind": "http_head"
+    },
+    "vec-wars-retro-devolved-garry-grierson": {
+      "title": "Vec Wars Retro Devolved",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "bloxorz-frank-bu": {
+      "title": "Bloxorz",
+      "fp": "e=2754760216|m=Tue, 17 Nov 2026 19:55:16 GMT|l=19802",
+      "label": "Tue, 17 Nov 2026 19:55:16 GMT",
+      "kind": "http_head"
+    },
+    "climax-slideshow-revival-studios": {
+      "title": "Climax Slideshow",
+      "fp": "e=|m=|l=665",
+      "label": "665B",
+      "kind": "http_head"
+    },
+    "performance-vc-revival-studios": {
+      "title": "Performance VC",
+      "fp": "e=|m=|l=621",
+      "label": "621B",
+      "kind": "http_head"
+    },
+    "monster-house-garry-grierson": {
+      "title": "Monster House",
+      "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
+      "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    }
+  },
+  "vectrex_studio": {
+    "abisal": "Abisal",
+    "alphaone": "Alpha One",
+    "armora": "Armor Attack",
+    "asterock": "Asterock",
+    "asteroids": "Asteroids",
+    "astdelux": "Asteroids Deluxe",
+    "aztarac": "Aztarac",
+    "badapple": "Bad Apple!!",
+    "barrier": "Barrier",
+    "bzone": "Battlezone",
+    "bwidow": "Black Widow",
+    "boxingb": "Boxing Bugs",
+    "bradley": "Bradley Trainer",
+    "centipede": "Centipede",
+    "cchasm": "Cosmic Chasm",
+    "demon": "Demon",
+    "dracula": "Dracula",
+    "eliminator": "Eliminator",
+    "gravitar": "Gravitar",
+    "hiddenzoo": "Hidden Zoo",
+    "kuroishi": "Kuroishi",
+    "lunarbat": "Lunar Battle",
+    "llander": "Lunar Lander",
+    "mhavoc": "Major Havoc",
+    "omegrace": "Omega Race",
+    "picnicpanic": "Picnic Panic",
+    "pooyan": "Pooyan",
+    "qb3": "QB-3",
+    "quantum": "Quantum",
+    "redalarm": "Red Alarm",
+    "redbaron": "Red Baron",
+    "ripoff": "Rip-Off",
+    "santa": "Santa Tracker",
+    "solarq": "Solar Quest",
+    "spacduel": "Space Duel",
+    "spacefury": "Space Fury",
+    "spacewar": "Space Wars",
+    "speedfrk": "Speed Freak",
+    "starcas": "Star Castle",
+    "starhawk": "Star Hawk",
+    "startrek": "Star Trek",
+    "starwars": "Star Wars",
+    "stellartrex7": "Stellartrex 7",
+    "sundance": "Sundance",
+    "tacscan": "Tac/Scan",
+    "tailg": "Tail Gunner",
+    "tempest": "Tempest",
+    "esb": "The Empire Strikes Back",
+    "tomcatsw": "TomCat",
+    "topgunnr": "Top Gunner",
+    "dkong": "Vector Kong",
+    "pinball": "Vector Pinball",
+    "wotw": "War of the Worlds",
+    "warrior": "Warrior",
+    "zektor": "Zektor"
+  }
+}
