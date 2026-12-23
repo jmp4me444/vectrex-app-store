@@ -1940,14 +1940,18 @@
           installHtml += `Copy the <code>.um2</code> file to <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card and launch it from <strong>PORTS → UM2</strong>.`;
         } else if (item.ext === "IPS" || item.ext === "BPS") {
           installHtml += `Apply this <code>.${esc(item.ext.toLowerCase())}</code> patch to the original base Vectrex ROM using Floating IPS (Flips) or an online patcher.`;
-        } else if (item.ext === "V4E") {
-          installHtml += `Copy this extended <code>.v4e</code> binary onto your <strong>VecFever</strong> cartridge.`;
+        } else if (item.category === "VecFever (.v4e)" || item.ext === "V4E") {
+          installHtml += `For full instructions on downloading and installing software onto your <strong>VecFever</strong> cartridge, see the official VecFever FAQ — <a class="transfer-link" style="display:inline; padding:0;" href="https://www.vecfever.com/faq/" target="_blank" rel="noopener">📖 VecFever Install Guide ↗</a>`;
+        } else if (item.category === "PiTrex & Packs") {
+          installHtml += `For full instructions on downloading and installing software onto your <strong>PiTrex</strong>, see the official PiTrex Wiki — <a class="transfer-link" style="display:inline; padding:0;" href="https://www.ombertech.com/cnk/pitrex/wiki/index.php" target="_blank" rel="noopener">📖 PiTrex Install Guide ↗</a>`;
         } else if (item.ext === "WEB") {
           installHtml += `Opens directly in your web browser—no cartridge download required.`;
         } else {
           installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
         }
-        installHtml += `<br><br><strong>Direct USB Transfer (Android / Windows / Mac):</strong> Send downloaded files straight to your UVMC2 cart over a USB-C cable right in Chrome/Edge — <a class="transfer-link" style="display:inline; padding:0;" href="${esc(transferUrl(item))}">TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+        if (item.category !== "VecFever (.v4e)" && item.ext !== "V4E" && item.category !== "PiTrex & Packs" && item.ext !== "WEB") {
+          installHtml += `<br><br><strong>Direct USB Transfer (Android / Windows / Mac):</strong> Send downloaded files straight to your UVMC2 cart over a USB-C cable right in Chrome/Edge — <a class="transfer-link" style="display:inline; padding:0;" href="${esc(transferUrl(item))}">TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+        }
       }
       document.getElementById("sInstall").innerHTML = installHtml;
 
