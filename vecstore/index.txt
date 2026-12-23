@@ -2,6 +2,7 @@ VECRADIO FM|WIFI READY|137|PORTS/UM2/vecradio_wifi.um2|https://jmp4me444.github.
 VECSPACE WIFI|WIFI READY|152|PORTS/UM2/vecspace_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace_wifi.um2
 VECRADAR WIFI|WIFI READY|140|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
 VECEARTH WIFI|WIFI READY|132|PORTS/UM2/vecearth_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth_wifi.um2
+VECNET WIFI|WIFI READY|135|PORTS/UM2/vecnet_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet_wifi.um2
 VECSAVER 3D|PLAY READY|91|PORTS/UM2/vecsaver.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsaver.um2
 PSDRIVE 3D RACE|PLAY READY|80|PORTS/UM2/psdrive.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/psdrive.um2
 VECPAD USB TEST|TOOL|69|PORTS/UM2/vecpad_test.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecpad_test.um2
