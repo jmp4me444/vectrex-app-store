@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wi-Fi Firmware Update — Vectrex App Store</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f172a;
+    --border: rgba(56, 189, 248, 0.22);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #0f1d38 0%, var(--bg) 60%);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 28px 16px 64px;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  .top-nav {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    margin-bottom: 22px;
+  }
+  .back-link {
+    color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px;
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px;
+    background: rgba(15, 23, 42, 0.8);
+  }
+  .back-link:hover { background: rgba(56, 189, 248, 0.15); }
+  .hero {
+    background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(56,189,248,0.10));
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    border-radius: 18px;
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+  .badge {
+    display: inline-block;
+    background: var(--green-soft);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+  h1 { margin: 0 0 8px; font-size: 28px; color: #f8fafc; }
+  .meta { color: #a7f3d0; font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+  .hero p { margin: 0 0 20px; color: #cbd5e1; font-size: 15px; }
+  .dl-btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff; text-decoration: none; font-weight: 800; font-size: 16px;
+    padding: 14px 24px; border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.32);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .dl-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .dl-sub { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .card {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  h2 { margin: 0 0 12px; font-size: 19px; color: #7dd3fc; }
+  ul, ol { margin: 0; padding-left: 22px; }
+  li { margin-bottom: 9px; color: #cbd5e1; }
+  code {
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 2px 7px; border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 13px; color: #7dd3fc;
+  }
+  .note {
+    background: rgba(56, 189, 248, 0.08);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    margin-top: 14px;
+    font-size: 13.5px;
+    color: #cbd5e1;
+  }
+  pre {
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    color: #a7f3d0;
+    margin: 10px 0 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-nav">
+    <a class="back-link" href="index.html">← Back to Vectrex App Store</a>
+    <a class="back-link" href="wifi-setup-guide.html">📖 Full Wi-Fi Hardware &amp; Setup Guide</a>
+  </div>
+
+  <div class="hero">
+    <div class="badge">🔄 WI-FI FIRMWARE UPDATE AVAILABLE</div>
+    <h1>Waveshare ESP32-S3-Zero Firmware</h1>
+    <div class="meta">Last Updated: December 22, 2026 &nbsp;•&nbsp; Target: Waveshare ESP32-S3-Zero (UVMC2 Wi-Fi Dongle)</div>
+    <p>
+      Keep your Vectrex Wi-Fi dongle up to date to unlock all the latest features across
+      <strong>VecNET Wi-Fi</strong>, <strong>VecEarth Wi-Fi</strong>, <strong>VecSpace Wi-Fi</strong>,
+      <strong>VecRadio</strong>, and <strong>VecStore</strong>. Updating takes ~10 seconds and
+      <strong>keeps your saved Wi-Fi SSID and password intact</strong>.
+    </p>
+    <a class="dl-btn" href="downloads/VecWiFi_UVMC2_Package.zip" download>
+      ⬇ Download Latest Wi-Fi Firmware Package (.ZIP)
+    </a>
+    <div class="dl-sub">
+      File: <code>VecWiFi_UVMC2_Package.zip</code> (~1.5 MB) — includes pre-compiled <code>esp32_vecwifi.bin</code>,
+      1-click Windows flasher, full source code, and the latest Wi-Fi <code>.um2</code> apps.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>✨ What's New (Dec 22, 2026)</h2>
+    <ul>
+      <li><strong>VecNET Wi-Fi Clickable Links &amp; Cloud Reader:</strong> Browse modern websites (<code>CNN.COM</code>, <code>BBC.COM</code>, etc.) in clean Reader Mode with up to <strong>16 clickable links</strong> per page (<code>B4: LNK</code>) and 8-page Back history (<code>B2: BK</code>).</li>
+      <li><strong>Native ESPN Sports Live Feed:</strong> Fast direct ESPN RSS parsing with clickable links to <strong>ESPN Top News, NFL, NBA, MLB, NHL, and Live Scores</strong>.</li>
+      <li><strong>VecNET Stability Fix:</strong> Fixed an <code>HTTPClient</code> crash that caused timeouts after loading the first page, plus case-insensitive Wikipedia searches.</li>
+      <li><strong>VecEarth Wi-Fi Map Upgrades:</strong> Added 3-mirror Overpass API failover, real OSM 3D building heights for 3D Skyline mode, and live street/landmark labels.</li>
+      <li><strong>Lower Power Draw &amp; Diagnostics:</strong> Reduced peak Wi-Fi TX current for cleaner power on the UVMC2 USB-C port, plus added uptime &amp; heap telemetry to <code>/api/status</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>⚡ How to Install the Firmware Update (Windows — 1-Click)</h2>
+    <ol>
+      <li>Click <strong>Download Latest Wi-Fi Firmware Package (.ZIP)</strong> above and extract the ZIP file on your PC.</li>
+      <li>Unplug your <strong>Waveshare ESP32-S3-Zero</strong> dongle from your UVMC2 cartridge and plug it directly into a USB port on your Windows PC.</li>
+      <li>Open the extracted <code>ESP32_Firmware</code> folder and double-click <code>1_Flash_ESP32_S3_Zero.bat</code>.</li>
+      <li>The flasher automatically detects the dongle's COM port and flashes the new firmware in ~10 seconds (if prompted, you do <em>not</em> need to erase flash).</li>
+      <li>Unplug the dongle from your PC, plug it back into your UVMC2 cartridge, and power on your Vectrex — wait ~4 seconds for the <strong>Green LED</strong>!</li>
+    </ol>
+    <div class="note">
+      <strong>Your Wi-Fi credentials are preserved!</strong> Flashing only updates the app partition — your saved home Wi-Fi network and password remain stored in NVS flash, so it reconnects automatically.
+      <br><br>
+      <strong>Tip:</strong> After updating the dongle firmware, open <strong>VecStore</strong> on your Vectrex (or copy the <code>.um2</code> files from <code>PORTS_UM2/</code> inside the ZIP) to make sure you also have the latest <code>vecnet_wifi.um2</code> and <code>vecearth_wifi.um2</code>.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🍎 Mac / Linux Manual Flash (Optional)</h2>
+    <p style="margin:0 0 8px; color:#cbd5e1; font-size:14px;">
+      From inside the extracted <code>ESP32_Firmware</code> folder, install <code>esptool</code> (<code>pip install esptool</code>) and run:
+    </p>
+    <pre>python3 -m esptool --chip esp32s3 --baud 921600 write_flash -z \
+  0x0000 bootloader.bin \
+  0x8000 partitions.bin \
+  0xe000 boot_app0.bin \
+  0x10000 esp32_vecwifi.bin</pre>
+  </div>
+</div>
+</body>
+</html>
