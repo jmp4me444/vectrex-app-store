@@ -19,7 +19,7 @@ VECTOR PINBALL|PLAY READY|250|PORTS/UM2/pinball.um2|https://drive.usercontent.go
 VECRADAR LIVE|USB APP|92|PORTS/UM2/vecradar.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar.um2
 VECSPACE ISS 3D|USB APP|90|PORTS/UM2/vecspace.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace.um2
 VECEARTH MAPS|USB APP|90|PORTS/UM2/vecearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth.um2
-VECNET BROWSER|USB APP|78|PORTS/UM2/vecnet.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet.um2
+VECNET BROWSER|USB APP|80|PORTS/UM2/vecnet.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet.um2
 VECGPT LIVE AI|USB APP|78|PORTS/UM2/vecgpt.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecgpt.um2
 VECDRAW STUDIO|USB APP|88|PORTS/UM2/vecdraw.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdraw.um2
 VECTRIVIA QUIZ|USB APP|77|PORTS/UM2/vectrivia.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vectrivia.um2
