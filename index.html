@@ -1808,10 +1808,23 @@
       grid.innerHTML = list.map(item => {
         const idx = CATALOG.indexOf(item);
         const isUm2 = item.category === "UVMC2" || item.ext === "UM2";
+        const isVecFever = item.category === "VecFever (.v4e)";
+        const isPiTrex = item.category === "PiTrex & Packs";
         const isUpd = hasAppUpdate(item);
         const shotHtml = item.img
           ? `<div class="tile-shot-wrap"><img class="tile-shot" src="${esc(item.img)}" alt="${esc(item.title)}" loading="lazy" /></div>`
           : "";
+        let actionRowHtml = "";
+        if (isVecFever) {
+          actionRowHtml = `<div class="tile-actions-row"><a class="transfer-link" style="margin-top:0;" href="https://www.vecfever.com/faq/" target="_blank" rel="noopener" onclick="event.stopPropagation()">📖 VECFEVER INSTALL GUIDE ↗</a></div>`;
+        } else if (isPiTrex) {
+          actionRowHtml = `<div class="tile-actions-row"><a class="transfer-link" style="margin-top:0;" href="https://www.ombertech.com/cnk/pitrex/wiki/index.php" target="_blank" rel="noopener" onclick="event.stopPropagation()">📖 PITREX INSTALL GUIDE ↗</a></div>`;
+        } else if (!item.hide_transfer_ui) {
+          actionRowHtml = `<div class="tile-actions-row">
+              <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">🔌 TRANSFER TO UVMC2 →</a>
+              <button type="button" class="pack-pill ${MY_PACK.has(item.id) ? 'in-pack' : ''}" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In Pack' : '＋ Pack'}</button>
+            </div>`;
+        }
         return `
           <div class="app-tile" onclick="openSheet(${idx})">
             ${shotHtml}
@@ -1828,10 +1841,7 @@
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
               <span>${isUpd ? '⬆️ Update Available' : (item.updated_str ? 'Updated ' + esc(item.updated_str) : (starBadgeHtml(item) || esc(item.date_str)))}</span>
             </div>
-            ${item.hide_transfer_ui ? '' : `<div class="tile-actions-row">
-              <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">🔌 TRANSFER TO UVMC2 →</a>
-              <button type="button" class="pack-pill ${MY_PACK.has(item.id) ? 'in-pack' : ''}" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In Pack' : '＋ Pack'}</button>
-            </div>`}
+            ${actionRowHtml}
           </div>`;
       }).join("");
     }
@@ -1865,14 +1875,22 @@
       if (item.post_url) {
         btns += `<a class="btn-secondary" href="${esc(item.post_url)}" target="_blank" rel="noopener">Facebook Post ↗</a>`;
       }
-      if (!item.hide_transfer_ui) {
-        btns += `<button type="button" class="btn-secondary" id="sPackBtn" style="border:none; cursor:pointer;" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In My SD Pack' : '📦 Add to SD Pack'}</button>`;
-      }
-      if (item.category === "Wi-Fi Apps") {
-        btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openSingleWifiTransfer(${idx})">📶 TRANSFER OVER WI-FI (VECWIFI) →</button>`;
-      }
-      if (!item.hide_transfer_ui) {
-        btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+      const isVecFeverSheet = item.category === "VecFever (.v4e)";
+      const isPiTrexSheet = item.category === "PiTrex & Packs";
+      if (isVecFeverSheet) {
+        btns += `<a class="btn-secondary" href="https://www.vecfever.com/faq/" target="_blank" rel="noopener">📖 VecFever Download &amp; Install Guide ↗</a>`;
+      } else if (isPiTrexSheet) {
+        btns += `<a class="btn-secondary" href="https://www.ombertech.com/cnk/pitrex/wiki/index.php" target="_blank" rel="noopener">📖 PiTrex Download &amp; Install Guide ↗</a>`;
+      } else {
+        if (!item.hide_transfer_ui) {
+          btns += `<button type="button" class="btn-secondary" id="sPackBtn" style="border:none; cursor:pointer;" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In My SD Pack' : '📦 Add to SD Pack'}</button>`;
+        }
+        if (item.category === "Wi-Fi Apps") {
+          btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openSingleWifiTransfer(${idx})">📶 TRANSFER OVER WI-FI (VECWIFI) →</button>`;
+        }
+        if (!item.hide_transfer_ui) {
+          btns += `<a class="btn-secondary" href="${esc(transferUrl(item))}">🔌 TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
+        }
       }
       btns += `<button type="button" class="btn-secondary" style="border:none; cursor:pointer;" onclick="openEditModal(${idx})">✏️ Suggest Edit / Add Screenshot</button>`;
       document.getElementById("sBtns").innerHTML = btns;
