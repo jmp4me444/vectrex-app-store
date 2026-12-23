@@ -1821,12 +1821,12 @@
                 <div class="row-title">${esc(item.title)}</div>
                 <div class="row-sub">${esc(item.author)}</div>
               </div>
-              <a class="get-pill" style="${isUpd ? 'background:#10b981; color:#03140e; font-weight:800;' : ''}" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">${isUpd ? '⬆️ UPD' : 'GET'}</a>
+              <a class="get-pill" style="${isUpd ? 'background:#10b981; color:#03140e; font-weight:800;' : ''}" href="${esc(item.url)}" ${linkAttrs(item.url)} onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">${isUpd ? '⬆️ UPDATE' : 'GET'}</a>
             </div>
             <div class="tile-desc">${esc(item.desc)}</div>
             <div class="tile-tags">
               <span class="tag-chip ${isUm2 ? 'um2' : ''}">${esc(item.ext)} • ${esc(item.category)}</span>
-              <span>${isUpd ? '⬆️ Update Available' : (item.updated_str ? 'Upd ' + esc(item.updated_str) : (starBadgeHtml(item) || esc(item.date_str)))}</span>
+              <span>${isUpd ? '⬆️ Update Available' : (item.updated_str ? 'Updated ' + esc(item.updated_str) : (starBadgeHtml(item) || esc(item.date_str)))}</span>
             </div>
             ${item.hide_transfer_ui ? '' : `<div class="tile-actions-row">
               <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">🔌 TRANSFER TO UVMC2 →</a>
