@@ -1180,6 +1180,7 @@
       <a class="side-btn" href="https://www.facebook.com/groups/104852679725118/" target="_blank" rel="noopener">
         Vectrex Fans Unite! ↗
       </a>
+      <button type="button" class="side-btn" onclick="openAuthorModal()">✍️ For Authors</button>
       <a class="side-btn" href="https://buymeacoffee.com/jmp4me444" target="_blank" rel="noopener" style="background:#FFDD00; color:#111111; border-color:#e5c300; font-weight:700;">
         ☕ Buy Me a Coffee ↗
       </a>
@@ -1301,6 +1302,64 @@
         <h4 id="sMoreTitle">More by Developer</h4>
         <div class="more-by-list" id="sMoreList"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- For Authors / Request Removal Modal -->
+  <div class="modal-bg" id="authorBg" onclick="if(event.target===this) closeAuthorModal()">
+    <div class="sheet">
+      <button class="sheet-close" onclick="closeAuthorModal()">✕</button>
+      <div style="margin-bottom:1.1rem; padding-right:2rem;">
+        <div class="page-kicker">FOR AUTHORS &amp; RIGHTS HOLDERS</div>
+        <div class="sheet-title">REQUEST REMOVAL</div>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;">
+          Are you the creator or rights holder of a listed Vectrex game or app? Submit a verified removal or credit-update request below. All requests are manually verified before any changes are made.
+        </p>
+      </div>
+
+      <form id="authorForm" onsubmit="submitRemovalViaGitHub(event)">
+        <div class="form-grid">
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="remTitle">Game / App Title *</label>
+            <input id="remTitle" type="text" required placeholder="Exact listing title" />
+          </div>
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="remAuthor">Author / Rights Holder *</label>
+            <input id="remAuthor" type="text" required placeholder="Your name or handle" />
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:0.75rem;">
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="remEmail">Contact Email *</label>
+            <input id="remEmail" type="email" required placeholder="you@yourdomain.com" />
+          </div>
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="remType">Request Type</label>
+            <select id="remType">
+              <option value="Remove Listing">Remove Listing</option>
+              <option value="Update Download Link">Update Download Link</option>
+              <option value="Update Author Credit">Update Author Credit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field" style="margin-top:0.75rem;">
+          <label for="remProof">Proof of Ownership Link *</label>
+          <input id="remProof" type="url" required placeholder="https://github.com/..., itch.io, Facebook profile, or official site" />
+        </div>
+
+        <div class="form-field">
+          <label for="remNotes">Additional Notes (Optional)</label>
+          <textarea id="remNotes" rows="3" placeholder="Any details to help us verify and process your request quickly..."></textarea>
+        </div>
+
+        <div style="display:flex; gap:0.55rem; flex-wrap:wrap; margin-top:0.9rem;">
+          <button type="submit" class="btn-primary" style="flex:1; min-width:190px;">Submit Removal Ticket (GitHub)</button>
+          <button type="button" class="side-btn" style="flex:0 0 auto; width:auto; padding:0.55rem 0.9rem;" onclick="copyRemovalRequest()">📋 Copy Request Text</button>
+        </div>
+        <div id="authorToast" style="font-size:0.8rem; color:var(--accent); margin-top:0.55rem; min-height:1.1rem;"></div>
+      </form>
     </div>
   </div>
 
@@ -2029,6 +2088,55 @@
     }
 
     function closeSubmitModal() { document.getElementById("submitBg").classList.remove("open"); }
+
+    function openAuthorModal() {
+      const form = document.getElementById("authorForm");
+      if (form) form.reset();
+      const toast = document.getElementById("authorToast");
+      if (toast) toast.textContent = "";
+      document.getElementById("authorBg").classList.add("open");
+    }
+
+    function closeAuthorModal() { document.getElementById("authorBg").classList.remove("open"); }
+
+    function buildRemovalText() {
+      const title  = document.getElementById("remTitle").value.trim();
+      const author = document.getElementById("remAuthor").value.trim();
+      const email  = document.getElementById("remEmail").value.trim();
+      const rtype  = document.getElementById("remType").value;
+      const proof  = document.getElementById("remProof").value.trim();
+      const notes  = document.getElementById("remNotes").value.trim() || "(none)";
+      const body = `### REQUEST REMOVAL\n\n`
+        + `- **Request Type:** ${rtype}\n`
+        + `- **Game / App Title:** ${title}\n`
+        + `- **Author / Rights Holder:** ${author}\n`
+        + `- **Contact Email:** ${email}\n`
+        + `- **Proof of Ownership:** ${proof}\n`
+        + `- **Notes:** ${notes}`;
+      return { title, rtype, body };
+    }
+
+    function submitRemovalViaGitHub(e) {
+      e.preventDefault();
+      const { title, rtype, body } = buildRemovalText();
+      const ghUrl = `https://github.com/jmp4me444/vectrex-app-store/issues/new?title=${encodeURIComponent(`[REQUEST REMOVAL] ${title} (${rtype})`)}&body=${encodeURIComponent(body)}`;
+      window.open(ghUrl, "_blank", "noopener");
+      const toast = document.getElementById("authorToast");
+      if (toast) toast.textContent = "Opened pre-filled GitHub removal ticket in a new tab!";
+    }
+
+    async function copyRemovalRequest() {
+      const form = document.getElementById("authorForm");
+      if (!form.reportValidity()) return;
+      const { body } = buildRemovalText();
+      const toast = document.getElementById("authorToast");
+      try {
+        await navigator.clipboard.writeText(body);
+        if (toast) toast.textContent = "Copied! You can paste and send this to Jonathan via Facebook or email.";
+      } catch (e) {
+        if (toast) toast.textContent = "Copy failed — please use Submit Removal Ticket (GitHub).";
+      }
+    }
 
     function previewSubShot(e) {
       const file = e.target.files && e.target.files[0];
