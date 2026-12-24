@@ -248,8 +248,10 @@
         With <strong><code>vecusb.um2</code> (v1.1+)</strong> running on your Vectrex (Step 2 above), click below to safely back up every folder and file on your microSD card into a single <code>.zip</code> download — <strong>100% read-only</strong> with CRC-32 verification on every file.
       </p>
       <div class="btn-row">
+        <button class="btn secondary" id="btnChooseBackupLoc" onclick="chooseBackupSaveLocation()" style="display:none;">📁 Choose Save Location</button>
         <button class="btn" id="btnBackupSd" onclick="backupSdCardToZip()">💾 Connect &amp; Backup Entire SD Card (.ZIP)</button>
       </div>
+      <div id="backupLocNote" style="font-size:0.8rem; color:var(--muted); margin-top:0.45rem;">Save location: Browser Downloads folder (default)</div>
       <div class="progress-wrap" id="backupProgWrap">
         <div class="progress-bar-bg"><div class="progress-bar-fill" id="backupProgFill"></div></div>
         <div class="progress-label">
@@ -902,9 +904,37 @@
       return new Blob(parts, { type: "application/zip" });
     }
 
+    // Optional Save As file picker for SD Card Backup (Chrome/Edge Desktop)
+    let backupSaveHandle = null;
+    function defaultBackupZipName() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `UVMC2_SD_Backup_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
+    }
+    if (typeof window.showSaveFilePicker === "function") {
+      const locBtn = document.getElementById("btnChooseBackupLoc");
+      if (locBtn) locBtn.style.display = "inline-flex";
+    }
+    async function chooseBackupSaveLocation() {
+      try {
+        backupSaveHandle = await window.showSaveFilePicker({
+          suggestedName: defaultBackupZipName(),
+          types: [{ description: "ZIP Archive", accept: { "application/zip": [".zip"] } }]
+        });
+        const note = document.getElementById("backupLocNote");
+        if (note) note.textContent = `✓ Save location selected: ${backupSaveHandle.name}`;
+        log(`Backup destination set to: ${backupSaveHandle.name}`, "log-ok");
+      } catch (e) {
+        if (e && e.name !== "AbortError") {
+          log("Could not open Save As dialog: " + e.message, "log-err");
+        }
+      }
+    }
+
     // Read-only full UVMC2 microSD Card Backup -> .ZIP download
     async function backupSdCardToZip() {
       const btn = document.getElementById("btnBackupSd");
+      const locBtn = document.getElementById("btnChooseBackupLoc");
       const progWrap = document.getElementById("backupProgWrap");
       const progFill = document.getElementById("backupProgFill");
       const progPct = document.getElementById("backupProgPct");
@@ -913,6 +943,7 @@
       let port = null;
 
       btn.disabled = true;
+      if (locBtn) locBtn.disabled = true;
       try {
         port = await openBridgeTransport();
         await port.write(enc.encode("v\n"));
@@ -1009,17 +1040,26 @@
         progInfo.textContent = "Packaging .ZIP archive...";
 
         const blob = buildZipBlob(zipEntries);
-        const now = new Date();
-        const pad = n => String(n).padStart(2, "0");
-        const zipName = `UVMC2_SD_Backup_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = zipName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        let zipName = defaultBackupZipName();
+        if (backupSaveHandle) {
+          zipName = backupSaveHandle.name || zipName;
+          progInfo.textContent = `Writing ${zipName} to chosen folder...`;
+          const writable = await backupSaveHandle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          backupSaveHandle = null;
+          const note = document.getElementById("backupLocNote");
+          if (note) note.textContent = "Save location: Browser Downloads folder (default)";
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = zipName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
 
         const sec = Math.max(0.1, (performance.now() - t0) / 1000);
         const kbps = ((doneBytes / 1024) / sec).toFixed(0);
@@ -1029,6 +1069,7 @@
         log("SD Backup error: " + e.message, "log-err");
       } finally {
         btn.disabled = false;
+        if (locBtn) locBtn.disabled = false;
         if (port) await port.close();
       }
     }
