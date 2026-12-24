@@ -248,10 +248,23 @@
         With <strong><code>vecusb.um2</code> (v1.1+)</strong> running on your Vectrex (Step 2 above), click below to safely back up every folder and file on your microSD card into a single <code>.zip</code> download — <strong>100% read-only</strong> with CRC-32 verification on every file.
       </p>
       <div class="btn-row">
-        <button class="btn secondary" id="btnChooseBackupLoc" onclick="chooseBackupSaveLocation()" style="display:none;">📁 Choose Save Location</button>
-        <button class="btn" id="btnBackupSd" onclick="backupSdCardToZip()">💾 Connect &amp; Backup Entire SD Card (.ZIP)</button>
+        <button class="btn secondary" id="btnChooseBackupLoc" onclick="chooseBackupSaveLocation()" style="display:none;">📁 Choose .ZIP Save Location</button>
+        <button class="btn" id="btnBackupSd" onclick="backupSdCardToZip()">💾 Connect &amp; Full Backup (.ZIP)</button>
       </div>
-      <div id="backupLocNote" style="font-size:0.8rem; color:var(--muted); margin-top:0.45rem;">Save location: Browser Downloads folder (default)</div>
+      <div id="backupLocNote" style="font-size:0.8rem; color:var(--muted); margin-top:0.45rem;">.ZIP save location: Browser Downloads folder (default)</div>
+
+      <div id="incrBackupWrap" style="display:none; margin-top:1rem; padding-top:0.9rem; border-top:1px solid var(--border);">
+        <div style="font-weight:700; font-size:0.92rem; margin-bottom:0.3rem;">⚡ Incremental Backup to Folder (Skips Unchanged Files)</div>
+        <p style="font-size:0.84rem; margin-bottom:0.6rem;">
+          Pick a folder on your PC or network drive once. Future runs compare file sizes and <strong>only download new or updated files</strong> (with CRC-32 verification).
+        </p>
+        <div class="btn-row">
+          <button class="btn secondary" id="btnChooseIncrDir" onclick="chooseIncrementalFolder()">📂 Choose Backup Folder</button>
+          <button class="btn success" id="btnIncrSync" onclick="syncSdCardToFolder()">⚡ Connect &amp; Incremental Sync</button>
+        </div>
+        <div id="incrDirNote" style="font-size:0.8rem; color:var(--muted); margin-top:0.45rem;">Sync folder: Not selected yet</div>
+      </div>
+
       <div class="progress-wrap" id="backupProgWrap">
         <div class="progress-bar-bg"><div class="progress-bar-fill" id="backupProgFill"></div></div>
         <div class="progress-label">
@@ -904,8 +917,9 @@
       return new Blob(parts, { type: "application/zip" });
     }
 
-    // Optional Save As file picker for SD Card Backup (Chrome/Edge Desktop)
+    // Optional Save As file picker & Incremental Folder Sync (Chrome/Edge Desktop)
     let backupSaveHandle = null;
+    let backupDirHandle = null;
     function defaultBackupZipName() {
       const now = new Date();
       const pad = n => String(n).padStart(2, "0");
@@ -915,6 +929,16 @@
       const locBtn = document.getElementById("btnChooseBackupLoc");
       if (locBtn) locBtn.style.display = "inline-flex";
     }
+    if (typeof window.showDirectoryPicker === "function") {
+      const incrWrap = document.getElementById("incrBackupWrap");
+      if (incrWrap) incrWrap.style.display = "block";
+    }
+    function setBackupButtonsDisabled(disabled) {
+      ["btnBackupSd", "btnChooseBackupLoc", "btnChooseIncrDir", "btnIncrSync"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = disabled;
+      });
+    }
     async function chooseBackupSaveLocation() {
       try {
         backupSaveHandle = await window.showSaveFilePicker({
@@ -922,30 +946,31 @@
           types: [{ description: "ZIP Archive", accept: { "application/zip": [".zip"] } }]
         });
         const note = document.getElementById("backupLocNote");
-        if (note) note.textContent = `✓ Save location selected: ${backupSaveHandle.name}`;
-        log(`Backup destination set to: ${backupSaveHandle.name}`, "log-ok");
+        if (note) note.textContent = `✓ .ZIP save location selected: ${backupSaveHandle.name}`;
+        log(`Backup .ZIP destination set to: ${backupSaveHandle.name}`, "log-ok");
       } catch (e) {
         if (e && e.name !== "AbortError") {
           log("Could not open Save As dialog: " + e.message, "log-err");
         }
       }
     }
-
-    // Read-only full UVMC2 microSD Card Backup -> .ZIP download
-    async function backupSdCardToZip() {
-      const btn = document.getElementById("btnBackupSd");
-      const locBtn = document.getElementById("btnChooseBackupLoc");
-      const progWrap = document.getElementById("backupProgWrap");
-      const progFill = document.getElementById("backupProgFill");
-      const progPct = document.getElementById("backupProgPct");
-      const progInfo = document.getElementById("backupProgInfo");
-      const enc = new TextEncoder();
-      let port = null;
-
-      btn.disabled = true;
-      if (locBtn) locBtn.disabled = true;
+    async function chooseIncrementalFolder() {
       try {
-        port = await openBridgeTransport();
+        backupDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const note = document.getElementById("incrDirNote");
+        if (note) note.textContent = `✓ Sync folder selected: ${backupDirHandle.name}/`;
+        log(`Incremental sync folder set to: ${backupDirHandle.name}/`, "log-ok");
+      } catch (e) {
+        if (e && e.name !== "AbortError") {
+          log("Could not open folder picker: " + e.message, "log-err");
+        }
+      }
+    }
+
+    // Shared helper: connect to VecUSB v1.1+ and recursively list all files on the SD card
+    async function connectAndScanSd(enc, progWrap, progFill, progPct, progInfo) {
+      const port = await openBridgeTransport();
+      try {
         await port.write(enc.encode("v\n"));
         const ver = await port.readLine(4000);
         if (!ver || !ver.startsWith("UVMC2-")) {
@@ -999,6 +1024,27 @@
         if (!files.length) {
           throw new Error("No files found on the UVMC2 microSD card.");
         }
+        return { port, files };
+      } catch (e) {
+        await port.close();
+        throw e;
+      }
+    }
+
+    // Read-only full UVMC2 microSD Card Backup -> .ZIP download
+    async function backupSdCardToZip() {
+      const progWrap = document.getElementById("backupProgWrap");
+      const progFill = document.getElementById("backupProgFill");
+      const progPct = document.getElementById("backupProgPct");
+      const progInfo = document.getElementById("backupProgInfo");
+      const enc = new TextEncoder();
+      let port = null;
+
+      setBackupButtonsDisabled(true);
+      try {
+        const res = await connectAndScanSd(enc, progWrap, progFill, progPct, progInfo);
+        port = res.port;
+        const files = res.files;
 
         const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
         log(`Found ${files.length} files (${(totalBytes / (1024 * 1024)).toFixed(2)} MB total). Starting CRC-32 verified backup...`, "log-ok");
@@ -1049,7 +1095,7 @@
           await writable.close();
           backupSaveHandle = null;
           const note = document.getElementById("backupLocNote");
-          if (note) note.textContent = "Save location: Browser Downloads folder (default)";
+          if (note) note.textContent = ".ZIP save location: Browser Downloads folder (default)";
         } else {
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
@@ -1068,8 +1114,130 @@
       } catch (e) {
         log("SD Backup error: " + e.message, "log-err");
       } finally {
-        btn.disabled = false;
-        if (locBtn) locBtn.disabled = false;
+        setBackupButtonsDisabled(false);
+        if (port) await port.close();
+      }
+    }
+
+    // Read-only Incremental UVMC2 SD Card Sync -> local folder (skips unchanged files by size)
+    async function syncSdCardToFolder() {
+      if (!backupDirHandle) {
+        log("Click '📂 Choose Backup Folder' first to pick your destination folder.", "log-err");
+        return;
+      }
+      const progWrap = document.getElementById("backupProgWrap");
+      const progFill = document.getElementById("backupProgFill");
+      const progPct = document.getElementById("backupProgPct");
+      const progInfo = document.getElementById("backupProgInfo");
+      const enc = new TextEncoder();
+      let port = null;
+
+      setBackupButtonsDisabled(true);
+      try {
+        const res = await connectAndScanSd(enc, progWrap, progFill, progPct, progInfo);
+        port = res.port;
+        const files = res.files;
+
+        // Check which files already exist with matching size
+        progPct.textContent = "Comparing...";
+        progInfo.textContent = `Checking ${files.length} files against ${backupDirHandle.name}/...`;
+
+        const dirCache = new Map();
+        dirCache.set("", backupDirHandle);
+        async function getFolderHandle(relDir, create) {
+          if (!relDir) return backupDirHandle;
+          if (dirCache.has(relDir)) return dirCache.get(relDir);
+          const parts = relDir.split("/").filter(Boolean);
+          let cur = backupDirHandle;
+          let acc = "";
+          for (const part of parts) {
+            acc = acc ? `${acc}/${part}` : part;
+            if (dirCache.has(acc)) {
+              cur = dirCache.get(acc);
+            } else {
+              cur = await cur.getDirectoryHandle(part, { create });
+              dirCache.set(acc, cur);
+            }
+          }
+          return cur;
+        }
+
+        const toDownload = [];
+        let skippedCount = 0;
+        for (const f of files) {
+          const slash = f.path.lastIndexOf("/");
+          const relDir = slash >= 0 ? f.path.slice(0, slash) : "";
+          const fileName = slash >= 0 ? f.path.slice(slash + 1) : f.path;
+          let same = false;
+          try {
+            const dh = await getFolderHandle(relDir, false);
+            const fh = await dh.getFileHandle(fileName, { create: false });
+            const existing = await fh.getFile();
+            if (existing.size === f.size) same = true;
+          } catch (e) {}
+          if (same) skippedCount++;
+          else toDownload.push({ ...f, relDir, fileName });
+        }
+
+        if (!toDownload.length) {
+          progFill.style.width = "100%";
+          progPct.textContent = "100%";
+          progInfo.textContent = `Already up to date! (${skippedCount} files unchanged)`;
+          log(`SYNC COMPLETE! Your folder '${backupDirHandle.name}/' is already 100% up to date (${skippedCount} files verified, 0 needed).`, "log-ok");
+          return;
+        }
+
+        const dlBytesTotal = toDownload.reduce((acc, f) => acc + f.size, 0);
+        log(`Incremental sync: ${toDownload.length} new/updated files (${(dlBytesTotal / (1024 * 1024)).toFixed(2)} MB) to download, skipping ${skippedCount} unchanged files.`, "log-ok");
+
+        let doneBytes = 0;
+        let savedCount = 0;
+        const t0 = performance.now();
+
+        for (let i = 0; i < toDownload.length; i++) {
+          const f = toDownload[i];
+          await port.write(enc.encode(`g ${f.path}\n`));
+          const hdr = await port.readLine(10000);
+          if (!hdr || !hdr.startsWith("OK ")) {
+            log(`Skipped SD:/${f.path} (${hdr || "no response"})`, "log-err");
+            continue;
+          }
+          const expectedSize = parseInt(hdr.slice(3), 10);
+          const data = await port.readExact(expectedSize, 20000, (fileDone) => {
+            const cur = doneBytes + fileDone;
+            const pct = Math.min(100, Math.round((cur / Math.max(1, dlBytesTotal)) * 100));
+            progFill.style.width = pct + "%";
+            progPct.textContent = `${pct}% (${i + 1}/${toDownload.length})`;
+            progInfo.textContent = `${f.path} • ${(cur / (1024 * 1024)).toFixed(2)} / ${(dlBytesTotal / (1024 * 1024)).toFixed(2)} MB`;
+          });
+
+          const doneLine = await port.readLine(10000);
+          const gotCrcHex = crc32(data);
+          const wantDone = `DONE ${expectedSize} ${gotCrcHex}`;
+          if (doneLine !== wantDone) {
+            throw new Error(`CRC-32 mismatch on SD:/${f.path}! Got '${doneLine}', expected '${wantDone}'`);
+          }
+
+          const dh = await getFolderHandle(f.relDir, true);
+          const fh = await dh.getFileHandle(f.fileName, { create: true });
+          const writable = await fh.createWritable();
+          await writable.write(data);
+          await writable.close();
+
+          doneBytes += expectedSize;
+          savedCount++;
+        }
+
+        const sec = Math.max(0.1, (performance.now() - t0) / 1000);
+        const kbps = ((doneBytes / 1024) / sec).toFixed(0);
+        progFill.style.width = "100%";
+        progPct.textContent = "100%";
+        progInfo.textContent = `Synced ${savedCount} new/updated, skipped ${skippedCount} unchanged`;
+        log(`INCREMENTAL SYNC COMPLETE! Downloaded ${savedCount} files (${(doneBytes / (1024 * 1024)).toFixed(2)} MB, ${kbps} KB/s, CRC-32 verified), skipped ${skippedCount} unchanged files in '${backupDirHandle.name}/'.`, "log-ok");
+      } catch (e) {
+        log("Incremental sync error: " + e.message, "log-err");
+      } finally {
+        setBackupButtonsDisabled(false);
         if (port) await port.close();
       }
     }
