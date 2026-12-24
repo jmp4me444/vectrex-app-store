@@ -1242,7 +1242,7 @@
       While this directory is free to use and most listings are free community releases, some independent authors charge a small fee or offer paid/name-your-own-price ROMs and cartridges directly on their own pages (all proceeds go solely to those creators).<br />
       <em>Vectrex</em> is a registered trademark of Smith Engineering. This site is an independent fan project and is not affiliated with or endorsed by Smith Engineering, GCE, or Milton Bradley.
       All games, ROMs, screenshots, and trademarks remain the property of their respective authors and copyright holders.
-      Most links point directly to the creators' own pages or public community archives. If you are a developer or rights holder and would like a listing updated, credited differently, or removed, please use <strong>Suggest Edit</strong> on the listing or open a request on
+      Most links point directly to the creators' own pages or public community archives. If you are a developer or rights holder and would like a listing updated, credited differently, or removed, please use <strong>For Authors</strong> in the sidebar, email <a href="mailto:VectrexAppStore@gmail.com">VectrexAppStore@gmail.com</a>, or open a request on
       <a href="https://github.com/jmp4me444/vectrex-app-store/issues" target="_blank" rel="noopener">GitHub</a>.
     </footer>
   </main>
@@ -1313,7 +1313,7 @@
         <div class="page-kicker">FOR AUTHORS &amp; RIGHTS HOLDERS</div>
         <div class="sheet-title">REQUEST REMOVAL</div>
         <p style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;">
-          Are you the creator or rights holder of a listed Vectrex game or app? Submit a verified removal or credit-update request below. All requests are manually verified before any changes are made.
+          Are you the creator or rights holder of a listed Vectrex game or app? Submit a verified removal or credit-update request below, or email us directly at <a href="mailto:VectrexAppStore@gmail.com" style="color:var(--accent); font-weight:600;">VectrexAppStore@gmail.com</a>. All requests are manually verified before any changes are made.
         </p>
       </div>
 
@@ -1355,8 +1355,9 @@
         </div>
 
         <div style="display:flex; gap:0.55rem; flex-wrap:wrap; margin-top:0.9rem;">
-          <button type="submit" class="btn-primary" style="flex:1; min-width:190px;">Submit Removal Ticket (GitHub)</button>
-          <button type="button" class="side-btn" style="flex:0 0 auto; width:auto; padding:0.55rem 0.9rem;" onclick="copyRemovalRequest()">📋 Copy Request Text</button>
+          <button type="submit" class="btn-primary" style="flex:1; min-width:170px;">Submit via GitHub</button>
+          <button type="button" class="side-btn" style="flex:1; min-width:170px; width:auto; padding:0.55rem 0.9rem; border-color:var(--accent); color:var(--accent); font-weight:700;" onclick="emailRemovalRequest()">✉️ Email Request</button>
+          <button type="button" class="side-btn" style="flex:0 0 auto; width:auto; padding:0.55rem 0.9rem;" onclick="copyRemovalRequest()">📋 Copy Text</button>
         </div>
         <div id="authorToast" style="font-size:0.8rem; color:var(--accent); margin-top:0.55rem; min-height:1.1rem;"></div>
       </form>
@@ -2125,6 +2126,16 @@
       if (toast) toast.textContent = "Opened pre-filled GitHub removal ticket in a new tab!";
     }
 
+    function emailRemovalRequest() {
+      const form = document.getElementById("authorForm");
+      if (!form.reportValidity()) return;
+      const { title, rtype, body } = buildRemovalText();
+      const subj = `[REQUEST REMOVAL] ${title} (${rtype})`;
+      window.location.href = `mailto:VectrexAppStore@gmail.com?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+      const toast = document.getElementById("authorToast");
+      if (toast) toast.textContent = "Opening email draft to VectrexAppStore@gmail.com...";
+    }
+
     async function copyRemovalRequest() {
       const form = document.getElementById("authorForm");
       if (!form.reportValidity()) return;
@@ -2132,9 +2143,9 @@
       const toast = document.getElementById("authorToast");
       try {
         await navigator.clipboard.writeText(body);
-        if (toast) toast.textContent = "Copied! You can paste and send this to Jonathan via Facebook or email.";
+        if (toast) toast.textContent = "Copied! Paste and email it to VectrexAppStore@gmail.com.";
       } catch (e) {
-        if (toast) toast.textContent = "Copy failed — please use Submit Removal Ticket (GitHub).";
+        if (toast) toast.textContent = "Copy failed — please email VectrexAppStore@gmail.com directly.";
       }
     }
 
