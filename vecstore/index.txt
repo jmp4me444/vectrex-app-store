@@ -1,7 +1,7 @@
 VECRADIO FM|WIFI READY|137|PORTS/UM2/vecradio_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradio_wifi.um2
 VECSPACE WIFI|WIFI READY|152|PORTS/UM2/vecspace_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace_wifi.um2
 VECRADAR WIFI|WIFI READY|140|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
-VECEARTH WIFI|WIFI READY|132|PORTS/UM2/vecearth_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth_wifi.um2
+VECEARTH WIFI|WIFI READY|144|PORTS/UM2/vecearth_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth_wifi.um2
 VECNET WIFI|WIFI READY|135|PORTS/UM2/vecnet_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet_wifi.um2
 VECGPT WIFI|WIFI READY|131|PORTS/UM2/vecgpt_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecgpt_wifi.um2
 VECTRIVIA WIFI|WIFI READY|131|PORTS/UM2/vectrivia_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vectrivia_wifi.um2
@@ -20,7 +20,7 @@ ABISAL|PLAY READY|250|PORTS/UM2/abisal.um2|https://drive.usercontent.google.com/
 VECTOR PINBALL|PLAY READY|250|PORTS/UM2/pinball.um2|https://drive.usercontent.google.com/download?id=1flvrQe56IADl1WWmr_hlUcbDo_PfGiMr&export=download&confirm=t
 VECRADAR LIVE|USB APP|92|PORTS/UM2/vecradar.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar.um2
 VECSPACE ISS 3D|USB APP|113|PORTS/UM2/vecspace.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace.um2
-VECEARTH MAPS|USB APP|90|PORTS/UM2/vecearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth.um2
+VECEARTH MAPS|USB APP|151|PORTS/UM2/vecearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth.um2
 VECNET BROWSER|USB APP|80|PORTS/UM2/vecnet.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecnet.um2
 VECGPT LIVE AI|USB APP|78|PORTS/UM2/vecgpt.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecgpt.um2
 VECDRAW STUDIO|USB APP|88|PORTS/UM2/vecdraw.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdraw.um2
