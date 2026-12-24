@@ -1820,7 +1820,7 @@
 
       document.getElementById("pageTitle").textContent = authorFilter
         ? authorFilter
-        : (q ? `Search: "${q}"` : activeNav);
+        : (q ? `Search: "${q}"` : (activeNav === "Wi-Fi Apps" ? "Wi-Fi Apps for UVMC2" : activeNav));
       document.getElementById("pageKicker").textContent = authorFilter
         ? "DEVELOPER CATALOG"
         : (activeNav === "Discover" ? `VECTREX APP STORE • ${CATALOG.length} TITLES (1982–2026)` : "CATEGORY");
@@ -1958,7 +1958,7 @@
 
       document.getElementById("sMeta").innerHTML = `
         <div class="meta-cell"><div class="meta-k">Format</div><div class="meta-v">${esc(item.ext)}</div></div>
-        <div class="meta-cell"><div class="meta-k">Category</div><div class="meta-v">${esc(item.category)}</div></div>
+        <div class="meta-cell"><div class="meta-k">Category</div><div class="meta-v">${esc(item.category === "Wi-Fi Apps" ? "Wi-Fi Apps for UVMC2" : item.category)}</div></div>
         <div class="meta-cell"><div class="meta-k">${item.updated_str ? 'Updated' : 'Released'}</div><div class="meta-v">${esc(item.updated_str || item.date_str)}</div></div>
         <div class="meta-cell"><div class="meta-k">${item.crc ? 'CRC-32' : 'Source'}</div><div class="meta-v">${esc(item.crc || item.source)}</div></div>
       `;
