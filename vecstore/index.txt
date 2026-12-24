@@ -9,7 +9,7 @@ VECSAVER 3D|PLAY READY|91|PORTS/UM2/vecsaver.um2|https://jmp4me444.github.io/vec
 PSDRIVE 3D RACE|PLAY READY|80|PORTS/UM2/psdrive.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/psdrive.um2
 VECPAD USB TEST|TOOL|69|PORTS/UM2/vecpad_test.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecpad_test.um2
 VECWIFI UPLOAD|WIFI|129|PORTS/UM2/vecwifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecwifi.um2
-VECUSB RECEIVER|TOOL|137|PORTS/UM2/vecusb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecusb.um2
+VECUSB RECEIVER|TOOL|135|PORTS/UM2/vecusb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecusb.um2
 RED ALARM|PLAY READY|250|PORTS/UM2/redalarm.um2|https://drive.usercontent.google.com/download?id=1L5VDaKRqX6DZljQ_p8qG5PtzC434T-Gl&export=download&confirm=t
 PICNIC PANIC|PLAY READY|250|PORTS/UM2/picnicpanic.um2|https://drive.usercontent.google.com/download?id=1qxDdwpvoB2XRJ0Nmi726SvXV9DySzGHa&export=download&confirm=t
 KUROISHI|PLAY READY|250|PORTS/UM2/kuroishi.um2|https://drive.usercontent.google.com/download?id=15W0yWXODFAP5iGS8sTLpTeDCPnzsFM46&export=download&confirm=t
