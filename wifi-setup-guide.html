@@ -57,7 +57,7 @@
 <div style="max-width:920px;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:sans-serif;font-size:14px;"><a href="index.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">&larr; Back to Vectrex App Store</a><a href="downloads/VecWiFi_UVMC2_Package.zip" download style="background:#38bdf8;color:#03121a;padding:7px 14px;border-radius:8px;text-decoration:none;font-weight:700;">&#11015; Download VecWiFi Package (.ZIP)</a></div>
   <div class="hero">
     <h1>⚡ VecWiFi + VecStore — PC-Free Wi-Fi for 1982 Vectrex + UVMC2</h1>
-    <p>Add 2.4 GHz Wi-Fi to your Vectrex UVMC2 cartridge using a tiny $6–$9 Waveshare ESP32-S3-Zero dongle. Upload games wirelessly from any iPhone, Android, Mac, or PC — or browse &amp; install apps directly on your Vectrex CRT with <strong>VecStore</strong>!</p>
+    <p>Add 2.4 GHz Wi-Fi to your Vectrex UVMC2 cartridge using a tiny $6–$9 Waveshare ESP32-S3 Mini (Zero) dongle. Upload games wirelessly from any iPhone, Android, Mac, or PC — or browse &amp; install apps directly on your Vectrex CRT with <strong>VecStore</strong>!</p>
   </div>
 
   <div class="card">
@@ -67,18 +67,18 @@
       <tbody>
         <tr>
           <td><strong>Wi-Fi Dongle</strong></td>
-          <td><strong>Waveshare ESP32-S3-Zero</strong><br><small>(ESP32-S3FH4R2, Dual-Core 240 MHz, 4 MB Flash, 2 MB PSRAM, 2.4 GHz Wi-Fi, USB-C)</small></td>
+          <td><strong>Waveshare ESP32-S3 Mini (Zero)</strong><br><small>(ESP32-S3FH4R2, Dual-Core 240 MHz, 4 MB Flash, 2 MB PSRAM, 2.4 GHz Wi-Fi, USB-C)</small></td>
           <td>Buy the <strong>unsoldered</strong> (no header pins) version — it stays super flat and compact. ~$6–$9 on Amazon or Waveshare.</td>
         </tr>
         <tr>
           <td><strong>Cable for Vectrex UVMC2</strong></td>
           <td><strong>Short USB-C to USB-C Data Cable</strong> (6 in / 15 cm)<br><small>OR a USB-C OTG adapter + USB-A-to-C data cable</small></td>
-          <td><strong>Must be a DATA cable</strong> (carries D+/D- data wires, not charge-only). Connects the ESP32-S3-Zero directly to the UVMC2's USB-C port.</td>
+          <td><strong>Must be a DATA cable</strong> (carries D+/D- data wires, not charge-only). Connects the ESP32-S3 Mini (Zero) directly to the UVMC2's USB-C port.</td>
         </tr>
         <tr>
           <td><strong>Cable for PC Flashing (One-Time)</strong></td>
           <td>Standard USB-A to USB-C or USB-C to USB-C <strong>data cable</strong></td>
-          <td>Used once on Windows/Mac/Linux to flash the VecWiFi firmware onto the ESP32-S3-Zero.</td>
+          <td>Used once on Windows/Mac/Linux to flash the VecWiFi firmware onto the ESP32-S3 Mini (Zero).</td>
         </tr>
       </tbody>
     </table>
@@ -101,9 +101,9 @@
   <div class="card">
     <h2>3. Step-by-Step Setup (Takes ~3 Minutes)</h2>
 
-    <h3>Step A — Flash the Waveshare ESP32-S3-Zero (One-Time Only)</h3>
+    <h3>Step A — Flash the Waveshare ESP32-S3 Mini (Zero) (One-Time Only)</h3>
     <ol>
-      <li>Plug your <strong>Waveshare ESP32-S3-Zero</strong> into your Windows PC using a USB-C data cable.</li>
+      <li>Plug your <strong>Waveshare ESP32-S3 Mini (Zero)</strong> into your Windows PC using a USB-C data cable.</li>
       <li>Open the <code>ESP32_Firmware</code> folder and double-click <strong><code>1_Flash_ESP32_S3_Zero.bat</code></strong>.</li>
       <li>The script auto-detects the ESP32-S3 COM port (<code>VID 303A</code>), installs <code>esptool</code> if needed, flashes the VecWiFi v1.0 firmware, and verifies the flash hash.</li>
       <li>When finished, the tiny onboard RGB LED glows <strong>Blue</strong> (ready for Wi-Fi setup).</li>
@@ -115,7 +115,7 @@
 
     <h3>Step B — Connect to Your Home Wi-Fi (One-Time Only)</h3>
     <ol>
-      <li>While the ESP32-S3-Zero is powered (still plugged into your PC or a USB power brick) and glowing <strong>Blue</strong>:</li>
+      <li>While the ESP32-S3 Mini (Zero) is powered (still plugged into your PC or a USB power brick) and glowing <strong>Blue</strong>:</li>
       <li>On your phone or computer, join the Wi-Fi network named <strong><code>VecWiFi-Setup</code></strong> (no password).</li>
       <li>Open <strong><code>http://192.168.4.1</code></strong> in your browser.</li>
       <li>Under <strong>2. Home Wi-Fi Setup</strong>, type your <strong>2.4 GHz Wi-Fi network name &amp; password</strong> and click <strong>Save Wi-Fi &amp; Reconnect</strong>.</li>
@@ -125,8 +125,8 @@
     <h3>Step C — Copy the Two <code>.um2</code> Apps to Your UVMC2 microSD Card</h3>
     <ol>
       <li>Copy <code>vecwifi.um2</code> and <code>vecstore.um2</code> from <code>PORTS_UM2/</code> into <code>SD:/PORTS/UM2/</code> on your UVMC2 microSD card (or use the Vectrex App Store's WebUSB Transfer tool).</li>
-      <li>Unplug any PC cable from your UVMC2, and plug your flashed <strong>Waveshare ESP32-S3-Zero</strong> directly into the <strong>UVMC2's USB-C port</strong> using your short USB-C to USB-C data cable.</li>
-      <li>Power on (or RESET) your Vectrex! The UVMC2 powers the ESP32-S3-Zero automatically and its LED turns <strong>Green</strong> within a few seconds.</li>
+      <li>Unplug any PC cable from your UVMC2, and plug your flashed <strong>Waveshare ESP32-S3 Mini (Zero)</strong> directly into the <strong>UVMC2's USB-C port</strong> using your short USB-C to USB-C data cable.</li>
+      <li>Power on (or RESET) your Vectrex! The UVMC2 powers the ESP32-S3 Mini (Zero) automatically and its LED turns <strong>Green</strong> within a few seconds.</li>
     </ol>
   </div>
 
