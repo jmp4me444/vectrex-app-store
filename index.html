@@ -2010,7 +2010,7 @@
         } else {
           installHtml += `Copy the ROM onto your <strong>UVMC2</strong>, <strong>VecMulti</strong>, <strong>VecFever</strong>, <strong>PiTrex</strong>, or Vectrex emulator.`;
         }
-        if (item.category !== "VecFever (.v4e)" && item.ext !== "V4E" && item.category !== "PiTrex & Packs" && item.ext !== "WEB") {
+        if (!item.hide_transfer_ui && item.category !== "VecFever (.v4e)" && item.ext !== "V4E" && item.category !== "PiTrex & Packs" && item.ext !== "WEB") {
           installHtml += `<br><br><strong>Direct USB Transfer (Android / Windows / Mac):</strong> Send downloaded files straight to your UVMC2 cart over a USB-C cable right in Chrome/Edge — <a class="transfer-link" style="display:inline; padding:0;" href="${esc(transferUrl(item))}">TRANSFER DIRECTLY TO UVMC2 CART →</a>`;
         }
       }
