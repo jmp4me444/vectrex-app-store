@@ -1118,50 +1118,12 @@
         height: 66vh;
       }
     }
-  
-    .top-banner-wrap { position: relative; overflow: hidden; }
-    .hero-ship-fly {
-      position: absolute;
-      left: -12%;
-      top: 38%;
-      width: 96px;
-      height: auto;
-      pointer-events: none;
-      filter: drop-shadow(0 0 8px #38f59a) drop-shadow(0 0 18px rgba(56,245,154,0.65));
-      animation: shipFlyThrough 8.5s cubic-bezier(.35,.05,.45,.95) infinite;
-      z-index: 4;
-    }
-    @keyframes shipFlyThrough {
-      0%   { left: -14%; top: 58%; transform: rotate(-10deg) scale(0.55); opacity: 0; }
-      10%  { opacity: 1; }
-      45%  { left: 42%;  top: 40%; transform: rotate(-4deg)  scale(1.18); opacity: 1; }
-      55%  { left: 53%;  top: 36%; transform: rotate(2deg)   scale(1.25); opacity: 1; }
-      90%  { opacity: 1; }
-      100% { left: 112%; top: 22%; transform: rotate(8deg)   scale(0.55); opacity: 0; }
-    }
-    @media (max-width: 640px) {
-      .hero-ship-fly { width: 58px; }
-    }
-
   </style>
 </head>
 <body>
   <aside class="sidebar">
     <div class="mobile-top-banner">
       <img class="top-banner-img" src="images/vectrex_app_store_header.webp?v=7" alt="Vectrex App Store" />
-      <svg class="hero-ship-fly" viewBox="0 0 120 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="thrusterG" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#38f59a" stop-opacity="0"/>
-            <stop offset="100%" stop-color="#a8ffda" stop-opacity="1"/>
-          </linearGradient>
-        </defs>
-        <polygon points="0,24 44,17 44,31" fill="url(#thrusterG)"/>
-        <polygon points="40,14 114,24 40,34 52,24" fill="rgba(16,42,36,0.72)" stroke="#5cffb0" stroke-width="2.4" stroke-linejoin="round"/>
-        <line x1="52" y1="24" x2="112" y2="24" stroke="#d8fff0" stroke-width="1.6"/>
-        <polygon points="58,18 82,24 58,30" fill="none" stroke="#9dffd0" stroke-width="1.5"/>
-        <circle cx="90" cy="24" r="2.2" fill="#ffffff"/>
-      </svg>
     </div>
     <div class="sidebar-top-row">
       <div class="store-brand">
@@ -1233,19 +1195,6 @@
   <main class="main">
     <div class="top-banner-wrap">
       <img class="top-banner-img" src="images/vectrex_app_store_header.webp?v=7" alt="Vectrex App Store" />
-      <svg class="hero-ship-fly" viewBox="0 0 120 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="thrusterG" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#38f59a" stop-opacity="0"/>
-            <stop offset="100%" stop-color="#a8ffda" stop-opacity="1"/>
-          </linearGradient>
-        </defs>
-        <polygon points="0,24 44,17 44,31" fill="url(#thrusterG)"/>
-        <polygon points="40,14 114,24 40,34 52,24" fill="rgba(16,42,36,0.72)" stroke="#5cffb0" stroke-width="2.4" stroke-linejoin="round"/>
-        <line x1="52" y1="24" x2="112" y2="24" stroke="#d8fff0" stroke-width="1.6"/>
-        <polygon points="58,18 82,24 58,30" fill="none" stroke="#9dffd0" stroke-width="1.5"/>
-        <circle cx="90" cy="24" r="2.2" fill="#ffffff"/>
-      </svg>
     </div>
     <div class="page-header">
       <div>
