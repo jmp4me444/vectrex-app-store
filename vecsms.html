@@ -33,8 +33,15 @@
     <label for="senderIn">Your Name (Optional)</label>
     <input id="senderIn" type="text" maxlength="16" placeholder="USER">
 
-    <label for="msgIn">Message (<span id="charCnt">0</span>/140)</label>
-    <textarea id="msgIn" rows="3" maxlength="140" placeholder="HEY! WANT TO PLAY VECTREX?" oninput="document.getElementById('charCnt').textContent=this.value.length"></textarea>
+    <label for="msgIn">Standard Message (HTTPS in transit, easy 4-digit room code) (<span id="charCnt">0</span>/140)</label>
+    <textarea id="msgIn" rows="2" maxlength="140" placeholder="HEY! WANT TO PLAY VECTREX?" oninput="document.getElementById('charCnt').textContent=this.value.length"></textarea>
+
+    <div style="margin-top:.85rem;padding:.75rem;border-radius:10px;border:1px solid #1e3a52;background:#07121e;">
+      <label for="e2eePass" style="margin-top:0;color:#6ee7b7;">Optional: End-to-End Encrypted Message (AES-256-GCM)</label>
+      <div style="font-size:.74rem;color:var(--muted);margin-bottom:.45rem;">Note: It can be cumbersome to type a strong passphrase on a 1982 Vectrex using the joystick. If used, the message is encrypted in your browser before leaving your device.</div>
+      <input id="e2eePass" type="text" maxlength="64" placeholder="Shared secret passphrase">
+      <textarea id="e2eeMsgIn" rows="2" maxlength="140" placeholder="Optional encrypted message..." style="margin-top:.45rem;"></textarea>
+    </div>
 
     <div class="cf-turnstile" data-sitekey="0x4AAAAAAHEaJZ0NLAZB-RBy" data-theme="dark" style="margin-top:.85rem;display:flex;justify-content:center;"></div>
     <button id="sendBtn" class="btn" onclick="sendSms()">Send SMS to Vectrex</button>
@@ -76,12 +83,28 @@ async function sendSms() {
 
   const code = document.getElementById('codeIn').value.trim();
   const sender = document.getElementById('senderIn').value.trim() || 'USER';
-  const body = document.getElementById('msgIn').value.trim();
+  const plainBody = document.getElementById('msgIn').value.trim();
+  const e2eePass = document.getElementById('e2eePass').value;
+  const e2eeBody = document.getElementById('e2eeMsgIn').value.trim();
   const tsEl = document.querySelector('[name="cf-turnstile-response"]');
   const turnstile_token = tsEl ? tsEl.value : '';
 
   if (!/^\d{4}$/.test(code)) { st.textContent = 'Enter a valid 4-digit room code.'; return; }
-  if (!body) { st.textContent = 'Type a message first.'; return; }
+  if (!plainBody && !e2eeBody) { st.textContent = 'Type a message in either box first.'; return; }
+  if (e2eeBody && !e2eePass) { st.textContent = 'Enter a shared passphrase for the encrypted message.'; return; }
+
+  let body = plainBody;
+  if (e2eeBody) {
+    const enc = new TextEncoder();
+    const keyMat = await crypto.subtle.importKey('raw', enc.encode(e2eePass), 'PBKDF2', false, ['deriveKey']);
+    const salt = crypto.getRandomValues(new Uint8Array(8));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 50000, hash: 'SHA-256' }, keyMat, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(e2eeBody)));
+    const packed = new Uint8Array(salt.length + iv.length + ct.length);
+    packed.set(salt, 0); packed.set(iv, 8); packed.set(ct, 20);
+    body = 'E2E:' + btoa(String.fromCharCode(...packed)).slice(0, 136);
+  }
 
   btn.disabled = true;
   st.textContent = 'Sending message...';
@@ -95,6 +118,7 @@ async function sendSms() {
     if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
     lastMs = Date.now();
     document.getElementById('msgIn').value = '';
+    document.getElementById('e2eeMsgIn').value = '';
     document.getElementById('charCnt').textContent = '0';
     if (window.turnstile) turnstile.reset();
     st.textContent = `Sent to room ${code}! Tell the user to press B3 (Check) on their Vectrex.`;
