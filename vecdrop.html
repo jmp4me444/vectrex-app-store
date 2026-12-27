@@ -18,6 +18,8 @@
   .btn{margin-top:1rem;width:100%;padding:.72rem 1rem;border-radius:999px;border:none;background:var(--accent);color:#021018;font-weight:800;font-size:.95rem;cursor:pointer}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .status{margin-top:.85rem;padding:.7rem .85rem;border-radius:10px;background:#07121e;border:1px solid var(--border);font-size:.86rem;word-break:break-word}
+  .prog{height:10px;background:#07121e;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:.75rem;display:none}
+  .prog div{height:100%;width:0;background:var(--accent);transition:width .12s}
 </style>
 </head>
 <body>
@@ -37,6 +39,7 @@
     <input id="fileIn" type="file" accept=".um2,.bin,.vec,.v4e">
 
     <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
+    <div id="progWrap" class="prog"><div id="progBar"></div></div>
     <div id="status" class="status">Ready. Enter the user's 4-digit room code and choose a file to drop.</div>
   </div>
 
@@ -61,20 +64,32 @@ async function sendDrop() {
   }
 
   btn.disabled = true;
+  const progWrap = document.getElementById('progWrap');
+  const progBar  = document.getElementById('progBar');
+  progWrap.style.display = 'block';
+  progBar.style.width = '0%';
   st.textContent = `Uploading ${file.name} (${file.size} bytes)...`;
   try {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const objPath = `${code}/${Date.now()}_${safeName}`;
-    const up = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objPath}`, {
-      method: 'POST',
-      headers: {
-        'apikey': SUPABASE_ANON,
-        'Authorization': `Bearer ${SUPABASE_ANON}`,
-        'Content-Type': 'application/octet-stream'
-      },
-      body: file
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objPath}`);
+      xhr.setRequestHeader('apikey', SUPABASE_ANON);
+      xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          progBar.style.width = pct + '%';
+          st.textContent = `Uploading ${file.name}... ${pct}%`;
+        }
+      };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(`Storage upload failed (${xhr.status})`));
+      xhr.onerror = () => reject(new Error('Network error during upload'));
+      xhr.send(file);
     });
-    if (!up.ok) throw new Error(`Storage upload failed (${up.status})`);
+    progBar.style.width = '100%';
 
     const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objPath}`;
     const ins = await fetch(`${SUPABASE_URL}/rest/v1/vecdrop_files`, {
