@@ -23,11 +23,11 @@
 <body>
   <div class="hero">
     <h1>VecDrop — Remote File Drop</h1>
-    <div class="sub">Enter your buddy's 4-digit room code from <strong>vecdrop.um2</strong> to drop a <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file onto their Vectrex SD card over the internet.</div>
+    <div class="sub">Enter your user's 4-digit room code from <strong>vecdrop.um2</strong> to drop a <code>.um2</code>, <code>.bin</code>, or <code>.vec</code> file onto their Vectrex SD card over the internet.</div>
   </div>
 
   <div class="card">
-    <label for="codeIn">Buddy's 4-Digit Room Code</label>
+    <label for="codeIn">User's 4-Digit Room Code</label>
     <input id="codeIn" class="code-in" type="text" maxlength="4" placeholder="4829">
 
     <label for="destIn">Destination Folder on SD Card</label>
@@ -36,8 +36,8 @@
     <label for="fileIn">Choose Game / App (.um2, .bin, .vec)</label>
     <input id="fileIn" type="file" accept=".um2,.bin,.vec,.v4e">
 
-    <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to Buddy's Vectrex</button>
-    <div id="status" class="status">Ready. Enter your buddy's 4-digit room code and choose a file to drop.</div>
+    <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
+    <div id="status" class="status">Ready. Enter the user's 4-digit room code and choose a file to drop.</div>
   </div>
 
 <script>
@@ -90,7 +90,7 @@ async function sendDrop() {
       })
     });
     if (!ins.ok) throw new Error(`Queue insert failed (${ins.status})`);
-    st.textContent = `Dropped ${safeName} into room ${code}! Tell your buddy to press B3 (Check Drop) on their Vectrex.`;
+    st.textContent = `Dropped ${safeName} into room ${code}! Tell the user to press B3 (Check Drop) on their Vectrex.`;
   } catch (e) {
     st.textContent = 'Error: ' + e.message;
   } finally {
