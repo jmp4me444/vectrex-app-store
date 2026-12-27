@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VecDrop — Remote File Drop for Vectrex UVMC2</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
   :root{--bg:#060c14;--card:#0c1622;--border:#1e3a52;--accent:#38e8ff;--text:#e6fbff;--muted:#7ea8bc;--ok:#22c55e;--err:#ef4444;}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -46,6 +47,7 @@
       <span id="folderLabel" style="font-size:.84rem;color:var(--muted);">No folder chosen</span>
     </div>
 
+    <div class="cf-turnstile" data-sitekey="0x4AAAAAAHEaJZ0NLAZB-RBy" data-theme="dark" style="margin-top:.85rem;display:flex;justify-content:center;"></div>
     <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
     <div id="progWrap" class="prog"><div id="progBar"></div></div>
     <div id="status" class="status">Ready. Enter the user's 4-digit room code and choose a file to drop.</div>
@@ -128,6 +130,8 @@ async function sendDrop() {
         fd.append('code', code);
         fd.append('dest_path', dest);
         fd.append('file', file, safeName);
+        const tsEl = document.querySelector('[name="cf-turnstile-response"]');
+        if (tsEl && tsEl.value) fd.append('turnstile_token', tsEl.value);
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${SUPABASE_URL}/functions/v1/vecdrop-upload`);
         xhr.upload.onprogress = (ev) => {
@@ -153,6 +157,7 @@ async function sendDrop() {
     }
     progBar.style.width = '100%';
     lastDropMs = Date.now();
+    if (window.turnstile) turnstile.reset();
     st.textContent = `Dropped ${done} file(s) into room ${code}! Tell the user to press B3 (Check File Status) on their Vectrex.`;
   } catch (e) {
     st.textContent = 'Error: ' + e.message;
