@@ -90,7 +90,15 @@ async function validateHeader(file) {
   }
 }
 
+let lastDropMs = 0;
+
 async function sendDrop() {
+  const now = Date.now();
+  if (now - lastDropMs < 10000) {
+    const wait = Math.ceil((10000 - (now - lastDropMs)) / 1000);
+    document.getElementById('status').textContent = `Please wait ${wait}s before dropping again.`;
+    return;
+  }
   const code   = document.getElementById('codeIn').value.trim();
   const dest   = document.getElementById('destIn').value.trim() || 'PORTS/UM2';
   const picked = Array.from(document.getElementById('fileIn').files || []);
@@ -150,6 +158,7 @@ async function sendDrop() {
       done++;
     }
     progBar.style.width = '100%';
+    lastDropMs = Date.now();
     st.textContent = `Dropped ${done} file(s) into room ${code}! Tell the user to press B3 (Check File Status) on their Vectrex.`;
   } catch (e) {
     st.textContent = 'Error: ' + e.message;
