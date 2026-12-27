@@ -40,7 +40,11 @@
     <div style="font-size:.78rem;color:var(--muted);margin-top:.3rem;">You can select multiple files, or pick an entire folder below:</div>
 
     <label for="folderIn">Or Choose a Folder (auto-extracts .um2/.bin/.vec)</label>
-    <input id="folderIn" type="file" webkitdirectory directory multiple>
+    <input id="folderIn" type="file" webkitdirectory directory multiple style="display:none;" onchange="updateFolderLabel()">
+    <div style="display:flex;align-items:center;gap:.65rem;margin-top:.25rem;">
+      <button type="button" onclick="document.getElementById('folderIn').click()" style="padding:.52rem .95rem;border-radius:10px;border:1px solid var(--border);background:#122538;color:var(--text);font-weight:700;cursor:pointer;">Choose Folder</button>
+      <span id="folderLabel" style="font-size:.84rem;color:var(--muted);">No folder chosen</span>
+    </div>
 
     <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
     <div id="progWrap" class="prog"><div id="progBar"></div></div>
@@ -52,6 +56,15 @@
 const SUPABASE_URL  = "https://muoxvnlutshbqbxemnmj.supabase.co";
 const SUPABASE_ANON = "sb_publishable_IjfSPIf4zLiJ9Rkg2lKEdg__PN02J-3";
 const BUCKET        = "vecdrop";
+
+function updateFolderLabel() {
+  const files = Array.from(document.getElementById('folderIn').files || []);
+  const lbl = document.getElementById('folderLabel');
+  if (!files.length) { lbl.textContent = 'No folder chosen'; return; }
+  const rel = files[0].webkitRelativePath || '';
+  const name = rel.split('/')[0] || 'Selected folder';
+  lbl.textContent = `${name} (${files.length} file${files.length === 1 ? '' : 's'})`;
+}
 
 async function sendDrop() {
   const code   = document.getElementById('codeIn').value.trim();
