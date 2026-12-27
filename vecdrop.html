@@ -66,6 +66,30 @@ function updateFolderLabel() {
   lbl.textContent = `${name} (${files.length} file${files.length === 1 ? '' : 's'})`;
 }
 
+async function validateHeader(file) {
+  const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const ascii = (start, len) => String.fromCharCode(...buf.slice(start, start + len));
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (ext === 'um2') {
+    if (ascii(0, 4) !== '2CMU') {
+      throw new Error(`Rejected ${file.name}: not a valid UVMC2 .um2 file (missing 2CMU header).`);
+    }
+  } else if (ext === 'bin' || ext === 'vec') {
+    if (ascii(0, 5) !== 'g GCE') {
+      throw new Error(`Rejected ${file.name}: not a valid Vectrex .${ext} ROM (missing "g GCE" header).`);
+    }
+  } else if (ext === 'v4e') {
+    if (buf.length < 16) {
+      throw new Error(`Rejected ${file.name}: file too small to be a valid .v4e ROM.`);
+    }
+    const h2 = ascii(0, 2), h4 = ascii(0, 4);
+    if (h2 === 'MZ' || h2 === 'PK' || h4 === '%PDF' || h4 === 'GIF8' ||
+        (buf[0] === 0xFF && buf[1] === 0xD8) || (buf[0] === 0x89 && buf[1] === 0x50)) {
+      throw new Error(`Rejected ${file.name}: file contents do not match a Vectrex .v4e ROM.`);
+    }
+  }
+}
+
 async function sendDrop() {
   const code   = document.getElementById('codeIn').value.trim();
   const dest   = document.getElementById('destIn').value.trim() || 'PORTS/UM2';
@@ -87,6 +111,7 @@ async function sendDrop() {
   try {
     let done = 0;
     for (const file of files) {
+      await validateHeader(file);
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const objPath = `${code}/${Date.now()}_${done}_${safeName}`;
       st.textContent = `Uploading (${done + 1}/${files.length}): ${safeName}...`;
