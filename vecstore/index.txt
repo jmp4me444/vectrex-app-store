@@ -1,3 +1,4 @@
+VECSMS WIFI|WIFI APP|78|PORTS/UM2/vecsms.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsms.um2
 VECDROP WIFI|WIFI APP|78|PORTS/UM2/vecdrop.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdrop.um2
 VECCAM WIFI|WIFI APP|126|PORTS/UM2/veccam_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/veccam_wifi.um2
 VECSTOCKS WIFI|WIFI APP|94|PORTS/UM2/vecstocks_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecstocks_wifi.um2

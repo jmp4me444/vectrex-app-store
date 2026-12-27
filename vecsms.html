@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VecSMS — Text a Vectrex from Any Browser</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<style>
+  :root{--bg:#060c14;--card:#0c1622;--border:#1e3a52;--accent:#38e8ff;--text:#e6fbff;--muted:#7ea8bc;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:1.5rem;max-width:520px;margin:0 auto;line-height:1.5}
+  .hero{border:1px solid var(--accent);background:linear-gradient(145deg,#081829,#0c263d);border-radius:16px;padding:1.2rem 1.3rem;margin-bottom:1rem;box-shadow:0 0 22px rgba(56,232,255,.15)}
+  h1{font-size:1.45rem;color:#fff}
+  .sub{font-size:.86rem;color:var(--muted);margin-top:.25rem}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.2rem}
+  label{display:block;font-size:.76rem;text-transform:uppercase;color:var(--muted);font-weight:700;margin:.7rem 0 .25rem}
+  input[type=text],textarea{width:100%;padding:.6rem .75rem;border-radius:10px;border:1px solid var(--border);background:#07101a;color:var(--text);font-size:.95rem;font-family:inherit}
+  .code-in{font-family:Consolas,monospace;font-size:1.6rem;letter-spacing:8px;text-align:center;color:var(--accent);font-weight:700;border:2px solid var(--accent)!important;background:#091a2b!important}
+  .btn{margin-top:1rem;width:100%;padding:.72rem 1rem;border-radius:999px;border:none;background:var(--accent);color:#021018;font-weight:800;font-size:.95rem;cursor:pointer}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .status{margin-top:.85rem;padding:.7rem .85rem;border-radius:10px;background:#07121e;border:1px solid var(--border);font-size:.86rem}
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>VecSMS — Text a Vectrex</h1>
+    <div class="sub">Send a short text message straight to a powered-on Vectrex CRT! <strong>Note:</strong> The receiving user must have <strong>VecSMS</strong> (<code>vecsms.um2</code>) running on their Vectrex.</div>
+  </div>
+  <div class="card">
+    <label for="codeIn">User's 4-Digit Room Code</label>
+    <input id="codeIn" class="code-in" type="text" maxlength="4" placeholder="4829">
+
+    <label for="senderIn">Your Name (Optional)</label>
+    <input id="senderIn" type="text" maxlength="16" placeholder="USER">
+
+    <label for="msgIn">Message (<span id="charCnt">0</span>/140)</label>
+    <textarea id="msgIn" rows="3" maxlength="140" placeholder="HEY! WANT TO PLAY VECTREX?" oninput="document.getElementById('charCnt').textContent=this.value.length"></textarea>
+
+    <div class="cf-turnstile" data-sitekey="0x4AAAAAAHEaJZ0NLAZB-RBy" data-theme="dark" style="margin-top:.85rem;display:flex;justify-content:center;"></div>
+    <button id="sendBtn" class="btn" onclick="sendSms()">Send SMS to Vectrex</button>
+    <div id="status" class="status">Ready. Enter the 4-digit room code and your message.</div>
+    <div style="margin-top:.8rem;font-size:.74rem;color:var(--muted);line-height:1.45;text-align:center;">
+      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any messages sent through VecSMS.
+    </div>
+  </div>
+<script>
+const SUPABASE_URL = "https://muoxvnlutshbqbxemnmj.supabase.co";
+let lastMs = 0;
+
+async function sendSms() {
+  const now = Date.now();
+  const st = document.getElementById('status');
+  const btn = document.getElementById('sendBtn');
+  if (now - lastMs < 5000) { st.textContent = 'Wait a few seconds before sending again.'; return; }
+
+  const code = document.getElementById('codeIn').value.trim();
+  const sender = document.getElementById('senderIn').value.trim() || 'USER';
+  const body = document.getElementById('msgIn').value.trim();
+  const tsEl = document.querySelector('[name="cf-turnstile-response"]');
+  const turnstile_token = tsEl ? tsEl.value : '';
+
+  if (!/^\d{4}$/.test(code)) { st.textContent = 'Enter a valid 4-digit room code.'; return; }
+  if (!body) { st.textContent = 'Type a message first.'; return; }
+
+  btn.disabled = true;
+  st.textContent = 'Sending message...';
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/vecsms-send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, sender, body, turnstile_token })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    lastMs = Date.now();
+    document.getElementById('msgIn').value = '';
+    document.getElementById('charCnt').textContent = '0';
+    if (window.turnstile) turnstile.reset();
+    st.textContent = `Sent to room ${code}! Tell the user to press B3 (Check) on their Vectrex.`;
+  } catch (e) {
+    st.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
