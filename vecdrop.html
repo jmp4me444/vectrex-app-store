@@ -36,8 +36,11 @@
     <input id="destIn" type="text" value="PORTS/UM2">
 
     <label for="fileIn">Choose Game / App (.um2, .bin, .vec)</label>
-    <input id="fileIn" type="file" accept=".um2,.bin,.vec,.v4e">
-    <div style="font-size:.78rem;color:var(--muted);margin-top:.3rem;">You can add multiple files</div>
+    <input id="fileIn" type="file" accept=".um2,.bin,.vec,.v4e" multiple>
+    <div style="font-size:.78rem;color:var(--muted);margin-top:.3rem;">You can select multiple files, or pick an entire folder below:</div>
+
+    <label for="folderIn">Or Choose a Folder (auto-extracts .um2/.bin/.vec)</label>
+    <input id="folderIn" type="file" webkitdirectory directory multiple>
 
     <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
     <div id="progWrap" class="prog"><div id="progBar"></div></div>
@@ -51,62 +54,65 @@ const SUPABASE_ANON = "sb_publishable_IjfSPIf4zLiJ9Rkg2lKEdg__PN02J-3";
 const BUCKET        = "vecdrop";
 
 async function sendDrop() {
-  const code = document.getElementById('codeIn').value.trim();
-  const dest = document.getElementById('destIn').value.trim() || 'PORTS/UM2';
-  const file = document.getElementById('fileIn').files[0];
-  const st   = document.getElementById('status');
-  const btn  = document.getElementById('sendBtn');
+  const code   = document.getElementById('codeIn').value.trim();
+  const dest   = document.getElementById('destIn').value.trim() || 'PORTS/UM2';
+  const picked = Array.from(document.getElementById('fileIn').files || []);
+  const folder = Array.from(document.getElementById('folderIn').files || []);
+  const allowed = /\.(um2|bin|vec|v4e)$/i;
+  const files  = [...picked, ...folder].filter(f => allowed.test(f.name));
+  const st     = document.getElementById('status');
+  const btn    = document.getElementById('sendBtn');
 
   if (!/^\d{4}$/.test(code)) { st.textContent = 'Enter a valid 4-digit room code.'; return; }
-  if (!file) { st.textContent = 'Choose a .um2, .bin, or .vec file first.'; return; }
-  if (SUPABASE_URL.includes('YOUR_SUPABASE')) {
-    st.textContent = 'Set SUPABASE_URL and SUPABASE_ANON in vecdrop/index.html first.';
-    return;
-  }
+  if (files.length === 0) { st.textContent = 'Choose at least one .um2, .bin, or .vec file (or a folder containing them).'; return; }
 
   btn.disabled = true;
   const progWrap = document.getElementById('progWrap');
   const progBar  = document.getElementById('progBar');
   progWrap.style.display = 'block';
   progBar.style.width = '0%';
-  st.textContent = `Uploading ${file.name} (${file.size} bytes)...`;
   try {
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const objPath = `${code}/${Date.now()}_${safeName}`;
-    await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objPath}`);
-      xhr.setRequestHeader('apikey', SUPABASE_ANON);
-      xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON}`);
-      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const pct = Math.round((ev.loaded / ev.total) * 100);
-          progBar.style.width = pct + '%';
-          st.textContent = `Uploading ${file.name}... ${pct}%`;
-        }
-      };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(`Storage upload failed (${xhr.status})`));
-      xhr.onerror = () => reject(new Error('Network error during upload'));
-      xhr.send(file);
-    });
-    progBar.style.width = '100%';
+    let done = 0;
+    for (const file of files) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const objPath = `${code}/${Date.now()}_${done}_${safeName}`;
+      st.textContent = `Uploading (${done + 1}/${files.length}): ${safeName}...`;
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objPath}`);
+        xhr.setRequestHeader('apikey', SUPABASE_ANON);
+        xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON}`);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.round(((done + ev.loaded / ev.total) / files.length) * 100);
+            progBar.style.width = pct + '%';
+            st.textContent = `Uploading (${done + 1}/${files.length}): ${safeName}... ${pct}%`;
+          }
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(`Storage upload failed (${xhr.status})`));
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.send(file);
+      });
 
-    const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objPath}`;
-    const ins = await fetch(`${SUPABASE_URL}/rest/v1/vecdrop_files`, {
-      method: 'POST',
-      headers: {
-        'apikey': SUPABASE_ANON,
-        'Authorization': `Bearer ${SUPABASE_ANON}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      },
-      body: JSON.stringify({
-        code, filename: safeName, dest_path: dest, file_url: pubUrl, file_size: file.size
-      })
-    });
-    if (!ins.ok) throw new Error(`Queue insert failed (${ins.status})`);
-    st.textContent = `Dropped ${safeName} into room ${code}! Tell the user to press B3 (Check Drop) on their Vectrex.`;
+      const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objPath}`;
+      const ins = await fetch(`${SUPABASE_URL}/rest/v1/vecdrop_files`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON,
+          'Authorization': `Bearer ${SUPABASE_ANON}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          code, filename: safeName, dest_path: dest, file_url: pubUrl, file_size: file.size
+        })
+      });
+      if (!ins.ok) throw new Error(`Queue insert failed (${ins.status})`);
+      done++;
+    }
+    progBar.style.width = '100%';
+    st.textContent = `Dropped ${done} file(s) into room ${code}! Tell the user to press B3 (Check File Status) on their Vectrex.`;
   } catch (e) {
     st.textContent = 'Error: ' + e.message;
   } finally {
