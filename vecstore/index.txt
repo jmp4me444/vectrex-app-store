@@ -1,3 +1,4 @@
+VECCAM WIFI|WIFI APP|126|PORTS/UM2/veccam_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/veccam_wifi.um2
 VECSTOCKS WIFI|WIFI APP|94|PORTS/UM2/vecstocks_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecstocks_wifi.um2
 VECRADIO FM|WIFI READY|134|PORTS/UM2/vecradio_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradio_wifi.um2
 
