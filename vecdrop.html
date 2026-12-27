@@ -124,11 +124,12 @@ async function sendDrop() {
       const objPath = `${code}/${Date.now()}_${done}_${safeName}`;
       st.textContent = `Uploading (${done + 1}/${files.length}): ${safeName}...`;
       await new Promise((resolve, reject) => {
+        const fd = new FormData();
+        fd.append('code', code);
+        fd.append('dest_path', dest);
+        fd.append('file', file, safeName);
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${objPath}`);
-        xhr.setRequestHeader('apikey', SUPABASE_ANON);
-        xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON}`);
-        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.open('POST', `${SUPABASE_URL}/functions/v1/vecdrop-upload`);
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) {
             const pct = Math.round(((done + ev.loaded / ev.total) / files.length) * 100);
@@ -136,25 +137,18 @@ async function sendDrop() {
             st.textContent = `Uploading (${done + 1}/${files.length}): ${safeName}... ${pct}%`;
           }
         };
-        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(`Storage upload failed (${xhr.status})`));
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) return resolve();
+          try {
+            const err = JSON.parse(xhr.responseText);
+            reject(new Error(err.error || `Upload rejected (${xhr.status})`));
+          } catch {
+            reject(new Error(`Upload rejected (${xhr.status})`));
+          }
+        };
         xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.send(file);
+        xhr.send(fd);
       });
-
-      const pubUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objPath}`;
-      const ins = await fetch(`${SUPABASE_URL}/rest/v1/vecdrop_files`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_ANON,
-          'Authorization': `Bearer ${SUPABASE_ANON}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
-          code, filename: safeName, dest_path: dest, file_url: pubUrl, file_size: file.size
-        })
-      });
-      if (!ins.ok) throw new Error(`Queue insert failed (${ins.status})`);
       done++;
     }
     progBar.style.width = '100%';
