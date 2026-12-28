@@ -36,6 +36,7 @@
     <button onclick="resetGame()">New Game</button>
   </div>
   <div id="status">Enter room code and click Join / Sync.</div>
+  <div id="syncBadge" style="color:#4ade80;font-size:13px;margin:-8px 0 10px;min-height:18px;"></div>
   <div id="board" class="board"></div>
 
 <script>
@@ -109,6 +110,7 @@ async function joinGame() {
     await pushGame();
   }
   render();
+  document.getElementById("syncBadge").textContent = `✓ Now synced to room ${code} (Vectrex ready!)`;
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     const row = await fetchGame();
