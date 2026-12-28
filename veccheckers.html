@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VecCheckers Online — Play Against a Vectrex</title>
+<style>
+  body { background:#05080d; color:#e6f4ff; font-family:monospace; display:flex; flex-direction:column; align-items:center; padding:20px; margin:0; }
+  h1 { color:#c9f0ff; letter-spacing:3px; margin:4px 0 8px; text-shadow:0 0 10px rgba(150,220,255,.5); }
+  .sub { color:#88a8c0; font-size:13px; margin-bottom:14px; text-align:center; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:12px; }
+  input, button, select { background:#0e1724; color:#e6f4ff; border:1px solid #4d7ea8; padding:8px 12px; font-family:monospace; border-radius:4px; }
+  button { cursor:pointer; }
+  button:hover { background:#18304a; }
+  #status { margin:8px 0 14px; font-size:15px; color:#9de8ff; min-height:20px; }
+  .board { display:grid; grid-template-columns:repeat(8, 46px); grid-template-rows:repeat(8, 46px); border:2px solid #9de8ff; box-shadow:0 0 18px rgba(157,232,255,.25); }
+  .sq { width:46px; height:46px; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; }
+  .light { background:#0b121c; }
+  .dark { background:#162436; }
+  .sel { outline:2px solid #ffffff; outline-offset:-2px; }
+  .piece { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:14px; box-sizing:border-box; }
+  .pw { border:3px solid #e6f7ff; background:rgba(200,240,255,.15); color:#e6f7ff; }
+  .pb { border:3px solid #7cd0ff; background:#3a8ec4; color:#04101c; }
+</style>
+</head>
+<body>
+  <h1>VECCHECKERS</h1>
+  <div class="sub">Play online checkers against a 1982 Vectrex CRT (or another browser) using a 4-digit room code.</div>
+  <div class="controls">
+    <label>Room: <input id="code" value="1234" maxlength="4" style="width:64px;text-align:center"></label>
+    <select id="color">
+      <option value="B">Play as Black</option>
+      <option value="W">Play as White (1st)</option>
+    </select>
+    <button onclick="joinGame()">Join / Sync</button>
+    <button onclick="resetGame()">New Game</button>
+  </div>
+  <div id="status">Enter room code and click Join / Sync.</div>
+  <div id="board" class="board"></div>
+
+<script>
+const SUPA_URL = "https://muoxvnlutshbqbxemnmj.supabase.co";
+const SUPA_KEY = "sb_publishable_IjfSPIf4zLiJ9Rkg2lKEdg__PN02J-3";
+const INIT_BOARD =
+  "02020202" +
+  "20202020" +
+  "02020202" +
+  "00000000" +
+  "00000000" +
+  "10101010" +
+  "01010101" +
+  "10101010";
+
+let board = INIT_BOARD.split("");
+let turn = "W";
+let moveNum = 0;
+let myColor = "B";
+let sel = null;
+let pollTimer = null;
+
+function isMine(p) { return myColor === "W" ? (p === "1" || p === "3") : (p === "2" || p === "4"); }
+function isOpp(p)  { return myColor === "W" ? (p === "2" || p === "4") : (p === "1" || p === "3"); }
+function isKing(p) { return p === "3" || p === "4"; }
+
+function getCode() {
+  const c = document.getElementById("code").value.trim();
+  return /^\d{4}$/.test(c) ? c : null;
+}
+
+async function fetchGame() {
+  const code = getCode();
+  if (!code) return null;
+  const r = await fetch(`${SUPA_URL}/rest/v1/veccheckers_games?code=eq.${code}&select=board,turn,move_num`, {
+    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` }
+  });
+  const rows = await r.json();
+  return rows[0] || null;
+}
+
+async function pushGame() {
+  const code = getCode();
+  if (!code) return;
+  await fetch(`${SUPA_URL}/rest/v1/veccheckers_games?on_conflict=code`, {
+    method: "POST",
+    headers: {
+      apikey: SUPA_KEY,
+      Authorization: `Bearer ${SUPA_KEY}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates"
+    },
+    body: JSON.stringify({ code, board: board.join(""), turn, move_num: moveNum })
+  });
+}
+
+async function joinGame() {
+  const code = getCode();
+  if (!code) { setStatus("Enter a valid 4-digit room code."); return; }
+  myColor = document.getElementById("color").value;
+  sel = null;
+  const g = await fetchGame();
+  if (g) {
+    board = g.board.split("");
+    turn = g.turn;
+    moveNum = g.move_num;
+  } else {
+    board = INIT_BOARD.split("");
+    turn = "W";
+    moveNum = 0;
+    await pushGame();
+  }
+  render();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const row = await fetchGame();
+    if (row && (row.move_num !== moveNum || row.board !== board.join(""))) {
+      board = row.board.split("");
+      turn = row.turn;
+      moveNum = row.move_num;
+      render();
+    }
+  }, 1500);
+}
+
+async function resetGame() {
+  if (!getCode()) return;
+  board = INIT_BOARD.split("");
+  turn = "W";
+  moveNum = 0;
+  sel = null;
+  await pushGame();
+  render();
+}
+
+function tryMove(r0, c0, r1, c1) {
+  const p = board[r0 * 8 + c0];
+  if (!isMine(p) || board[r1 * 8 + c1] !== "0") return false;
+  const dr = r1 - r0, dc = c1 - c0, adc = Math.abs(dc);
+  const dir = myColor === "W" ? -1 : 1;
+  let ok = false;
+  if (adc === 1 && (dr === dir || (isKing(p) && dr === -dir))) ok = true;
+  else if (adc === 2 && (dr === 2 * dir || (isKing(p) && dr === -2 * dir))) {
+    const mr = (r0 + r1) / 2, mc = (c0 + c1) / 2;
+    if (isOpp(board[mr * 8 + mc])) { board[mr * 8 + mc] = "0"; ok = true; }
+  }
+  if (!ok) return false;
+  board[r0 * 8 + c0] = "0";
+  let np = p;
+  if (myColor === "W" && r1 === 0) np = "3";
+  if (myColor === "B" && r1 === 7) np = "4";
+  board[r1 * 8 + c1] = np;
+  turn = myColor === "W" ? "B" : "W";
+  moveNum++;
+  return true;
+}
+
+async function onSquare(r, c) {
+  if (turn !== myColor) return;
+  if (sel === null) {
+    if (isMine(board[r * 8 + c])) { sel = { r, c }; render(); }
+  } else {
+    if (tryMove(sel.r, sel.c, r, c)) {
+      sel = null;
+      render();
+      await pushGame();
+    } else {
+      sel = isMine(board[r * 8 + c]) ? { r, c } : null;
+      render();
+    }
+  }
+}
+
+function setStatus(s) { document.getElementById("status").textContent = s; }
+
+function render() {
+  const el = document.getElementById("board");
+  el.innerHTML = "";
+  let w = 0, b = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const sq = document.createElement("div");
+      sq.className = "sq " + ((r + c) % 2 === 0 ? "light" : "dark");
+      if (sel && sel.r === r && sel.c === c) sq.classList.add("sel");
+      const p = board[r * 8 + c];
+      if (p !== "0") {
+        if (p === "1" || p === "3") w++; else b++;
+        const pe = document.createElement("div");
+        pe.className = "piece " + ((p === "1" || p === "3") ? "pw" : "pb");
+        if (isKing(p)) pe.textContent = "K";
+        sq.appendChild(pe);
+      }
+      sq.onclick = () => onSquare(r, c);
+      el.appendChild(sq);
+    }
+  }
+  if (w === 0) setStatus("BLACK WINS!");
+  else if (b === 0) setStatus("WHITE WINS!");
+  else setStatus(turn === myColor ? `YOUR TURN (${myColor === "W" ? "White" : "Black"})` : `Waiting for opponent... (W:${w} B:${b})`);
+}
+
+render();
+</script>
+</body>
+</html>
