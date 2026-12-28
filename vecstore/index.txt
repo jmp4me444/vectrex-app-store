@@ -1,3 +1,6 @@
+VECCHECKERS WIFI|WIFI APP|78|PORTS/UM2/veccheckers.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/veccheckers.um2
+VECSMS USB|USB APP|83|PORTS/UM2/vecsms_usb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsms_usb.um2
+VECDROP USB|USB APP|82|PORTS/UM2/vecdrop_usb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdrop_usb.um2
 VECSMS WIFI|WIFI APP|78|PORTS/UM2/vecsms.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsms.um2
 VECDROP WIFI|WIFI APP|78|PORTS/UM2/vecdrop.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecdrop.um2
 VECCAM WIFI|WIFI APP|126|PORTS/UM2/veccam_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/veccam_wifi.um2
@@ -149,4 +152,3 @@ ASTEROCK|NEED ROM|250|PORTS/UM2/asterock.um2|https://drive.usercontent.google.co
 ARMOR ATTACK|NEED ROM|250|PORTS/UM2/armora.um2|https://drive.usercontent.google.com/download?id=10cESS3Td4eg6NoqheJrmHT1kj9LF4xCp&export=download&confirm=t
 
 ALPHA ONE|NEED ROM|250|PORTS/UM2/alphaone.um2|https://drive.usercontent.google.com/download?id=1O91q6wvObxSQLm9nXQfcz4KqXr0ZFFdW&export=download&confirm=t
-
