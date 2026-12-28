@@ -1,7 +1,7 @@
 {
-  "last_scan_ts": 1798057858,
-  "last_scan_str": "2026-12-23 15:30:58",
-  "monitored_count": 136,
+  "last_scan_ts": 1798501316,
+  "last_scan_str": "2026-12-28 23:41:56 UTC",
+  "monitored_count": 145,
   "apps": {
     "vertex-racing-john-emmer": {
       "title": "Vertex Racing",
@@ -299,9 +299,12 @@
     },
     "last-human-v1-3-7-hugo-bokhorst": {
       "title": "Last Human v1.3.7",
-      "fp": "v1.5.0|2026-11-17T20:37:45Z",
-      "label": "v1.5.0",
-      "kind": "github_release"
+      "fp": "v1.5.2|2026-12-23T23:25:02Z",
+      "label": "v1.5.2",
+      "kind": "github_release",
+      "updated_ts": 1798501302,
+      "updated_str": "Dec 28, 2026",
+      "app_ver": "up-1798501302"
     },
     "e-srg-for-vectrex-john-emmer": {
       "title": "E-SRG for Vectrex",
@@ -311,9 +314,12 @@
     },
     "vectrex-emu-retroarch-hugo-bokhorst": {
       "title": "Vectrex_EMU (+ RetroArch)",
-      "fp": "v2.0.7|2026-12-23T20:16:16Z",
-      "label": "v2.0.7",
-      "kind": "github_release"
+      "fp": "v2.1.0|2026-12-27T02:21:55Z",
+      "label": "v2.1.0",
+      "kind": "github_release",
+      "updated_ts": 1798501302,
+      "updated_str": "Dec 28, 2026",
+      "app_ver": "up-1798501302"
     },
     "asteroids-vectrex-studio-daniel-ferrer": {
       "title": "Asteroids (Vectrex Studio)",
@@ -817,6 +823,60 @@
       "title": "Monster House",
       "fp": "e=|m=Fri, 04 Dec 2026 21:18:17 GMT|l=",
       "label": "Fri, 04 Dec 2026 21:18:17 GMT",
+      "kind": "http_head"
+    },
+    "uvmc2-menu": {
+      "title": "uvmc2-menu (Custom UVMC2 Menu)",
+      "fp": "v1.1.2|2026-11-25T01:05:28Z",
+      "label": "v1.1.2",
+      "kind": "github_release"
+    },
+    "bishop-of-battle-uvmc2": {
+      "title": "Bishop of Battle (UVMC2)",
+      "fp": "e=|m=|l=0",
+      "label": "0B",
+      "kind": "http_head"
+    },
+    "dead-zone-uvmc2": {
+      "title": "Dead Zone (UVMC2)",
+      "fp": "e=|m=|l=0",
+      "label": "0B",
+      "kind": "http_head"
+    },
+    "norad-santa-tracker-v1-0": {
+      "title": "NORAD Santa Tracker v1.0",
+      "fp": "e=31db3cd94bb19c58a3b355af3ecee7f1|m=|l=60070",
+      "label": "60070B",
+      "kind": "http_head"
+    },
+    "vecmania-1998": {
+      "title": "Vecmania (1998)",
+      "fp": "e=|m=Wed, 11 Mar 2026 04:08:38 GMT|l=13073",
+      "label": "Wed, 11 Mar 2026 04:08:38 GMT",
+      "kind": "http_head"
+    },
+    "dead-vector-beta-2": {
+      "title": "Dead Vector Beta 2 (Bowling, Tennis & Barstool)",
+      "fp": "e=W/\"d79b7459db33c721ec0332d876d0eb7c--gzip|m=|l=",
+      "label": "W/\"d79b7459d",
+      "kind": "http_head"
+    },
+    "cave-racer": {
+      "title": "Cave Racer",
+      "fp": "e=48c9-5ec64bc9a75b3|m=Tue, 01 Nov 2022 08:44:48 GMT|l=18633",
+      "label": "Tue, 01 Nov 2022 08:44:48 GMT",
+      "kind": "http_head"
+    },
+    "number-counter": {
+      "title": "Number Counter",
+      "fp": "e=3bb8-5e814cd866c2e|m=Wed, 07 Sep 2022 11:42:08 GMT|l=15288",
+      "label": "Wed, 07 Sep 2022 11:42:08 GMT",
+      "kind": "http_head"
+    },
+    "v-frogger-chris-salomon": {
+      "title": "V-Frogger",
+      "fp": "e=|m=Mon, 28 Dec 2026 17:36:47 GMT|l=",
+      "label": "Mon, 28 Dec 2026 17:36:47 GMT",
       "kind": "http_head"
     }
   },
