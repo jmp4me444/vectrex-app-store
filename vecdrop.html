@@ -77,11 +77,11 @@ async function validateHeader(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   if (ext === 'um2') {
     if (ascii(0, 4) !== '2CMU') {
-      throw new Error(`Rejected ${file.name}: not a valid UVMC2 .um2 file (missing 2CMU header).`);
+      throw new Error("INVALID FILE");
     }
   } else if (ext === 'bin' || ext === 'vec') {
     if (ascii(0, 5) !== 'g GCE') {
-      throw new Error(`Rejected ${file.name}: not a valid Vectrex .${ext} ROM (missing "g GCE" header).`);
+      throw new Error("INVALID FILE");
     }
   } else if (ext === 'v4e') {
     if (buf.length < 16) {
