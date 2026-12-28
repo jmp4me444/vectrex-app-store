@@ -1839,7 +1839,8 @@
           item.date_str.toLowerCase().includes(q) ||
           item.category.toLowerCase().includes(q) ||
           (item.crc && item.crc.toLowerCase().includes(q)) ||
-          item.desc.toLowerCase().includes(q)
+          item.desc.toLowerCase().includes(q) ||
+          (function(s, p){ let i=0, j=0; while(i<s.length && j<p.length){ if(s[i]===p[j]) j++; i++; } return p.length>=3 && j===p.length; })(item.title.toLowerCase(), q)
         );
       });
 

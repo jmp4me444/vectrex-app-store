@@ -35,6 +35,7 @@
 
     <label for="msgIn">Standard Message (HTTPS in transit, easy 4-digit room code) (<span id="charCnt">0</span>/140)</label>
     <textarea id="msgIn" rows="2" maxlength="140" placeholder="HEY! WANT TO PLAY VECTREX?" oninput="document.getElementById('charCnt').textContent=this.value.length"></textarea>
+    <button type="button" id="micBtn" onclick="startVoiceDictation()" style="margin-top:.4rem;background:#122538;color:#38e8ff;border:1px solid #1e3a52;border-radius:8px;padding:.45rem .85rem;font-size:.85rem;cursor:pointer;">🎤 Speak Message</button>
 
     <div style="margin-top:.85rem;padding:.75rem;border-radius:10px;border:1px solid #1e3a52;background:#07121e;">
       <label for="e2eePass" style="margin-top:0;color:#6ee7b7;">Optional: End-to-End Encrypted Message (AES-256-GCM)</label>
@@ -75,6 +76,26 @@ async function refreshThread() {
 setInterval(refreshThread, 5000);
 document.getElementById('codeIn').addEventListener('input', refreshThread);
 
+function startVoiceDictation() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = document.getElementById('micBtn');
+  if (!SR) { mic.textContent = 'Voice not supported in this browser'; return; }
+  const rec = new SR();
+  rec.lang = 'en-US';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  mic.textContent = '🎤 Listening...';
+  rec.onresult = (e) => {
+    const text = (e.results[0][0].transcript || '').slice(0, 140);
+    const box = document.getElementById('msgIn');
+    box.value = text;
+    document.getElementById('charCnt').textContent = text.length;
+    mic.textContent = '🎤 Speak Message';
+  };
+  rec.onerror = () => { mic.textContent = '🎤 Speak Message'; };
+  rec.onend = () => { if (mic.textContent === '🎤 Listening...') mic.textContent = '🎤 Speak Message'; };
+  rec.start();
+}
 async function sendSms() {
   const now = Date.now();
   const st = document.getElementById('status');
