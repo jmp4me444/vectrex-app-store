@@ -1847,7 +1847,7 @@
         );
       });
 
-      if (activeNav === "AI Apps") { items = items.filter(item => item.ai_app === true); } else if (activeNav === "Recently Updated" || activeNav === "Updates Available") {
+      if (activeNav === "Recently Updated" || activeNav === "Updates Available") {
         list.sort((a, b) => (b.updated_ts || 0) - (a.updated_ts || 0));
       } else if (sort === "newest") list.sort((a, b) => b.sort_date.localeCompare(a.sort_date));
       else if (sort === "rated") list.sort((a, b) => {
