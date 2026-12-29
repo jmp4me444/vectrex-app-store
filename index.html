@@ -1888,7 +1888,7 @@
           actionRowHtml = `<div class="tile-actions-row">
               <a class="transfer-link" style="margin-top:0;" href="${esc(transferUrl(item))}" onclick="event.stopPropagation(); recordAppDownload('${esc(item.id)}')">🔌 TRANSFER TO UVMC2 →</a>
               <button type="button" class="pack-pill ${MY_PACK.has(item.id) ? 'in-pack' : ''}" onclick="togglePackItem('${esc(item.id)}', event)">${MY_PACK.has(item.id) ? '✓ In Pack' : '＋ Pack'}</button>
-            </div>`;
+            </div>` + (item.ai_app ? `<div style="margin-top:5px;font-size:0.72rem;font-weight:700;color:#38e8ff;letter-spacing:0.3px;">🤖 AI created app</div>` : ``);
         }
         return `
           <div class="app-tile" onclick="openSheet(${idx})">
