@@ -1702,6 +1702,7 @@
 
     function matchesNav(item, navId) {
       if (navId === "Discover") return true;
+      if (navId === "AI Apps") return item.ai_app === true;
       if (navId === "Vectrex Studio Games") return item.source === "Vectrex Studio";
       if (navId === "Recently Updated") return Boolean(item.updated_ts);
       if (navId === "Updates Available") return hasAppUpdate(item);
@@ -1715,7 +1716,7 @@
         return `
           <button class="nav-item ${activeNav === n.id ? 'active' : ''}" onclick="selectCategory('${n.id}')">
             <span class="nav-left"><span>${n.icon}</span><span>${n.label}</span></span>
-            <span class="nav-count">${cnt}</span>
+            <span class="nav-count" style="margin-left:8px;">${cnt}</span>
           </button>`;
       }).join("");
     }
