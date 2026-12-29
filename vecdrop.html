@@ -48,6 +48,10 @@
     </div>
 
     <div class="cf-turnstile" data-sitekey="0x4AAAAAAHEaJZ0NLAZB-RBy" data-theme="dark" style="margin-top:.85rem;display:flex;justify-content:center;"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-size:.86rem;cursor:pointer;">
+      <input type="checkbox" id="agreeBox">
+      <span>I agree to the disclaimer below</span>
+    </label>
     <button id="sendBtn" class="btn" onclick="sendDrop()">Drop File to User's Vectrex</button>
     <div id="progWrap" class="prog"><div id="progBar"></div></div>
     <div id="status" class="status">Ready. Enter the user's 4-digit room code and choose a file to drop.</div>
@@ -98,6 +102,10 @@ async function validateHeader(file) {
 let lastDropMs = 0;
 
 async function sendDrop() {
+  if (!document.getElementById('agreeBox')?.checked) {
+    document.getElementById('status').textContent = 'Please check "I agree to the disclaimer below" before sending.';
+    return;
+  }
   const now = Date.now();
   if (now - lastDropMs < 10000) {
     const wait = Math.ceil((10000 - (now - lastDropMs)) / 1000);
@@ -134,6 +142,7 @@ async function sendDrop() {
         fd.append('dest_path', dest);
         fd.append('file', file, safeName);
         const tsEl = document.querySelector('[name="cf-turnstile-response"]');
+        fd.append('agreed', 'true');
         if (tsEl && tsEl.value) fd.append('turnstile_token', tsEl.value);
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${SUPABASE_URL}/functions/v1/vecdrop-upload`);
