@@ -1396,6 +1396,7 @@
             <label for="subCat">Category</label>
             <select id="subCat">
               <option value="UVMC2">UVMC2 (.um2)</option>
+              <option value="AI Apps">AI Apps</option>
               <option value="Wi-Fi Apps">Wi-Fi Apps (ESP32-S3)</option>
               <option value="Vectrex Studio Games">Vectrex Studio Games</option>
               <option value="Native Games">Native Games (.bin / .vec)</option>
@@ -1633,6 +1634,7 @@
     const NAV_ITEMS = [
       { id: "Discover", label: "Discover", icon: "★" },
       { id: "UVMC2", label: "UVMC2 (.um2)", icon: "⚡" },
+      { id: "AI Apps", label: "AI Apps", icon: "🤖" },
       { id: "Wi-Fi Apps", label: "Wi-Fi Apps", icon: "📶" },
       { id: "Vectrex Studio Games", label: "Vectrex Studio Games", icon: "🖥️" },
       { id: "Native Games", label: "Native Games", icon: "🕹️" },
@@ -2290,7 +2292,7 @@
     }
 
     function packFolderFor(item) {
-      if (item.category === "UVMC2" || item.category === "Wi-Fi Apps" || item.ext === "UM2") return "PORTS/UM2";
+      if (item.category === "UVMC2" || item.category === "Wi-Fi Apps" || item.category === "AI Apps" || item.ext === "UM2") return "PORTS/UM2";
       if (item.category === "Demos & Music") return "DEMOS";
       if (item.category === "Hacks & Patches") return "HACKS";
       if (item.category === "Tools & BIOS") return "TOOLS";
