@@ -1,13 +1,16 @@
 {
-  "last_scan_ts": 1798501316,
-  "last_scan_str": "2026-12-28 23:41:56 UTC",
+  "last_scan_ts": 1798654297,
+  "last_scan_str": "2026-12-30 18:11:37 UTC",
   "monitored_count": 145,
   "apps": {
     "vertex-racing-john-emmer": {
       "title": "Vertex Racing",
-      "fp": "v1.1.1|2026-12-15T07:36:57Z",
-      "label": "v1.1.1",
-      "kind": "github_release"
+      "fp": "v1.2.0|2026-12-30T07:17:57Z",
+      "label": "v1.2.0",
+      "kind": "github_release",
+      "updated_ts": 1798654266,
+      "updated_str": "Dec 30, 2026",
+      "app_ver": "up-1798654266"
     },
     "talker09-c-speech-synth-graham-toal": {
       "title": "talker09.c Speech Synth",
@@ -857,9 +860,12 @@
     },
     "dead-vector-beta-2": {
       "title": "Dead Vector Beta 2 (Bowling, Tennis & Barstool)",
-      "fp": "e=W/\"d79b7459db33c721ec0332d876d0eb7c--gzip|m=|l=",
-      "label": "W/\"d79b7459d",
-      "kind": "http_head"
+      "fp": "e=W/\"b97b23c4f5c274355a0530ceba79a84c|m=|l=27149",
+      "label": "27149B",
+      "kind": "http_head",
+      "updated_ts": 1798654279,
+      "updated_str": "Dec 30, 2026",
+      "app_ver": "up-1798654279"
     },
     "cave-racer": {
       "title": "Cave Racer",
@@ -875,9 +881,12 @@
     },
     "v-frogger-chris-salomon": {
       "title": "V-Frogger",
-      "fp": "e=|m=Mon, 28 Dec 2026 17:36:47 GMT|l=",
-      "label": "Mon, 28 Dec 2026 17:36:47 GMT",
-      "kind": "http_head"
+      "fp": "e=|m=Tue, 29 Dec 2026 23:26:44 GMT|l=",
+      "label": "Tue, 29 Dec 2026 23:26:44 GMT",
+      "kind": "http_head",
+      "updated_ts": 1798654280,
+      "updated_str": "Dec 30, 2026",
+      "app_ver": "up-1798654280"
     }
   },
   "vectrex_studio": {
