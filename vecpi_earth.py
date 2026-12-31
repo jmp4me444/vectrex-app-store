@@ -493,14 +493,14 @@ def _render_street_mode():
                     segs.append((*cl, 36))
 
         if ways:
-            # Draw roads first, then 3D extruded buildings (base + bright roof + vertical pillars)
+            # Draw roads first, then 3D extruded buildings (cap at 145 segs for super snappy 24fps 3D orbit!)
             for kind, bldg_h, _name, pts in ways:
-                if len(segs) >= 192:
+                if len(segs) >= 145:
                     break
                 px = py = None
                 seg_idx = 0
                 for plat, plon in pts:
-                    if len(segs) >= 192:
+                    if len(segs) >= 145:
                         break
                     wx = ((plon - _cur_lon) / d_lon) * 96.0
                     wy = ((plat - _cur_lat) / span) * 86.0
@@ -509,7 +509,7 @@ def _render_street_mode():
                         continue
                     if px is not None:
                         dx, dy = wx - px, wy - py
-                        if dx * dx + dy * dy >= 14.0:
+                        if dx * dx + dy * dy >= 18.0:
                             a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
                             b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
                             if a and b:
@@ -522,17 +522,17 @@ def _render_street_mode():
                                         if cl0:
                                             segs.append((*cl0, 44))   # building base
                                         cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
-                                        if cl1 and len(segs) < 192:
-                                            segs.append((*cl1, 114))  # bright 3D roof
-                                        if (seg_idx & 1) == 0 and len(segs) < 192:
+                                        if cl1 and len(segs) < 145:
+                                            segs.append((*cl1, 116))  # bright 3D roof
+                                        if (seg_idx & 1) == 0 and len(segs) < 145:
                                             cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
                                             if cl2:
-                                                segs.append((*cl2, 74))  # vertical corner pillar
+                                                segs.append((*cl2, 76))  # vertical corner pillar
                                         seg_idx += 1
                                 else:
                                     cl = _clip_line(a[0], a[1], b[0], b[1])
                                     if cl:
-                                        segs.append((*cl, 115 if kind == "road" else 82))
+                                        segs.append((*cl, 118 if kind == "road" else 84))
                             px, py = wx, wy
                     else:
                         px, py = wx, wy
@@ -684,29 +684,35 @@ def _render_frame():
     in_3d = in_street and bool(earth_state["view_3d"])
 
     jx, jy = _vec_in["jx"], _vec_in["jy"]
-    if abs(jx) > 22 or abs(jy) > 22:
+    # Clean deadzone + smooth response curve so light nudges are precise and full stick is fast!
+    ax = (jx - 18) / 100.0 if jx > 18 else ((jx + 18) / 100.0 if jx < -18 else 0.0)
+    ay = (jy - 18) / 100.0 if jy > 18 else ((jy + 18) / 100.0 if jy < -18 else 0.0)
+    if ax != 0.0 or ay != 0.0:
         earth_state["auto_spin"] = False
+        # Gentle nonlinear curve: precise near center, quick at full stick
+        sx = math.copysign(abs(ax) ** 1.25, ax)
+        sy = math.copysign(abs(ay) ** 1.25, ay)
         if in_3d:
-            # 3D SKYLINE ORBIT: Left/Right rotates 360 deg, Up/Down tilts pitch!
-            _yaw = (_yaw + jx * 0.0012) % (2.0 * math.pi)
-            _pitch = max(0.22, min(1.32, _pitch + jy * 0.0008))
+            # 3D SKYLINE ORBIT: snappy 360-deg spin (L/R) + smooth pitch tilt (U/D)
+            _yaw = (_yaw + sx * 0.14) % (2.0 * math.pi)
+            _pitch = max(0.22, min(1.30, _pitch + sy * 0.085))
         elif in_street:
-            # 2D MAP ROAMING: Smoothly pan across streets!
+            # 2D MAP ROAMING: crisp, responsive panning across streets
             span = _zoom_to_span(_zoom)
             cos_lat = max(0.2, math.cos(math.radians(_cur_lat)))
-            _tgt_lon = ((_tgt_lon + (jx * span * 0.0014) / cos_lat + 180.0) % 360.0) - 180.0
-            _tgt_lat = max(-82.0, min(82.0, _tgt_lat + jy * span * 0.0014))
+            _tgt_lon = ((_tgt_lon + (sx * span * 0.16) / cos_lat + 180.0) % 360.0) - 180.0
+            _tgt_lat = max(-82.0, min(82.0, _tgt_lat + sy * span * 0.16))
             earth_state["target"] = "MANUAL"
         else:
             step = 1.0 / max(0.8, _zoom)
-            _tgt_lon = ((_tgt_lon + jx * 0.045 * step + 180.0) % 360.0) - 180.0
-            _tgt_lat = max(-75.0, min(75.0, _tgt_lat + jy * 0.035 * step))
+            _tgt_lon = ((_tgt_lon + sx * 3.8 * step + 180.0) % 360.0) - 180.0
+            _tgt_lat = max(-75.0, min(75.0, _tgt_lat + sy * 2.8 * step))
             earth_state["target"] = "MANUAL"
 
     if _vec_in["b1"]:
-        _zoom = min(ZOOM_MAX, _zoom + (0.065 if in_street else 0.045))
+        _zoom = min(ZOOM_MAX, _zoom + (0.055 if in_street else 0.038))
     if _vec_in["b2"]:
-        _zoom = max(ZOOM_MIN, _zoom - (0.065 if in_street else 0.045))
+        _zoom = max(ZOOM_MIN, _zoom - (0.055 if in_street else 0.038))
 
     in_street = _zoom >= STREET_ZOOM_THRESHOLD
     if not in_street:
@@ -768,7 +774,7 @@ def _render_worker():
                 _render_frame()
             except Exception:
                 pass
-            time.sleep(0.085)
+            time.sleep(0.042)  # ~22-24 fps for super snappy 3D orbit & street panning!
         else:
             earth_state["active"] = False
             time.sleep(0.4)
