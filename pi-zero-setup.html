@@ -194,5 +194,23 @@ quit</pre>
     </ul>
     <div class="warn"><strong>Wait ~10–15 seconds</strong> until the Pi's green LED stops blinking and stays completely off before unplugging power or turning off your Vectrex.</div>
   </div>
+
+  <div class="card">
+    <h2>Step 8 — Optional: 1080p HDMI TV &amp; Browser Live Mirror</h2>
+    <p>You can mirror supported Pi-powered apps (like <strong>PiEarth</strong> and <strong>PiDrive</strong>) in glowing Vectrex phosphor style to a second screen or TV:</p>
+    <ul>
+      <li><strong>Zero-Cable Browser Mirror (Built-In):</strong> Open <code>http://vecpi.local/mirror</code> on any PC, tablet, phone, or Smart TV browser — works immediately with no HDMI cable needed, and includes phosphor color switching, fullscreen mode, and a synced live map / telemetry panel.</li>
+      <li><strong>Direct Mini-HDMI TV Mirror (1080p Kiosk):</strong> Plug a <strong>Mini-HDMI &rarr; HDMI</strong> cable from your Pi Zero 2 W into any TV or monitor, and run this optional 1-line installer over SSH (uses ~25 MB RAM via direct <code>/dev/fb0</code> framebuffer — no heavy desktop needed):
+        <pre>curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi_hdmi.sh | bash</pre>
+      </li>
+      <li><strong>Pure CRT vs. Telemetry Sidebar Toggle:</strong> On <code>http://vecpi.local</code>, tap <strong>📺 TV Sidebar: ON / OFF</strong> anytime to switch between a centered pure Vectrex screen or a side-by-side telemetry/leaderboard HUD.</li>
+    </ul>
+    <div class="note">
+      <strong>Notes:</strong>
+      (1) Plug in your Mini-HDMI cable before powering on (or reboot once after plugging in) so the Pi detects your TV's resolution.
+      (2) Live mirroring works with Pi-powered / mirror-patched <code>.um2</code> apps (such as <strong>PiEarth</strong> and <strong>PiDrive</strong>), not classic standalone 1982 <code>.bin</code> ROMs.
+      (3) Clicking <strong>🔄 Update VecPi</strong> updates the Pi companion scripts (<code>vecpi_dash.py</code>, <code>vecpi_drive.py</code>, <code>vecpi_earth.py</code>, <code>vecpi_hdmi.py</code>); install each app's <code>.um2</code> onto your UVMC2 SD card once via <strong>VecStore</strong>, <code>\\vecpi.local\vectrex</code>, or <code>http://vecpi.local</code>.
+    </div>
+  </div>
 </body>
 </html>
