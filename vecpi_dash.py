@@ -639,6 +639,7 @@ DASH_HTML = """<!doctype html>
     <div class="row">
       <button class="btn sec" id="drvVoiceBtn" onclick="toggleDrvVoice()">Voice Callouts: ON</button>
       <button class="btn sec" id="drvMusicBtn" onclick="toggleDrvMusic()">Synthwave: OFF</button>
+      <button class="btn sec" id="drvAudioBtn" onclick="unlockBrowserAudio()">🔊 Enable PC Audio</button>
     </div>
     <div class="status" id="drvLb">Leaderboard loading...</div>
   </div>
@@ -674,6 +675,57 @@ DASH_HTML = """<!doctype html>
   </div>
 
 <script>
+let lastVoiceSeq = -1, webAudioCtx = null, synthTimer = null, synthStep = 0;
+function unlockBrowserAudio() {
+  if (!webAudioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) webAudioCtx = new AC();
+  }
+  if (webAudioCtx && webAudioCtx.state === 'suspended') webAudioCtx.resume();
+  document.getElementById('drvAudioBtn').textContent = '🔊 PC Audio ON';
+  browserSpeak('Vector Drive audio ready!');
+}
+function browserSpeak(txt) {
+  if (!txt || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.rate = 1.12; u.pitch = 0.92; u.volume = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function setBrowserSynth(on) {
+  if (on && !synthTimer) {
+    if (!webAudioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) webAudioCtx = new AC();
+    }
+    if (webAudioCtx && webAudioCtx.state === 'suspended') webAudioCtx.resume();
+    const bassNotes = [110,110,110,110, 87.31,87.31,87.31,87.31, 130.81,130.81,130.81,130.81, 98,98,98,98];
+    const arpNotes  = [220,261.63,329.63,440, 329.63,261.63,220,196];
+    synthTimer = setInterval(() => {
+      if (!webAudioCtx || webAudioCtx.state !== 'running') return;
+      const now = webAudioCtx.currentTime;
+      const bFreq = bassNotes[synthStep % bassNotes.length];
+      const aFreq = arpNotes[synthStep % arpNotes.length];
+      // OutRun bass pulse
+      const o1 = webAudioCtx.createOscillator(), g1 = webAudioCtx.createGain();
+      o1.type = 'sawtooth'; o1.frequency.setValueAtTime(bFreq, now);
+      g1.gain.setValueAtTime(0.11, now); g1.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+      o1.connect(g1); g1.connect(webAudioCtx.destination);
+      o1.start(now); o1.stop(now + 0.22);
+      // Shimmer arp lead
+      const o2 = webAudioCtx.createOscillator(), g2 = webAudioCtx.createGain();
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(aFreq, now);
+      g2.gain.setValueAtTime(0.07, now); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      o2.connect(g2); g2.connect(webAudioCtx.destination);
+      o2.start(now); o2.stop(now + 0.17);
+      synthStep++;
+    }, 125); // 120 BPM 16th/8th feel
+  } else if (!on && synthTimer) {
+    clearInterval(synthTimer); synthTimer = null;
+  }
+}
 let relayOn = false, txTestOn = false, drv2pOn = false, drvVoiceOn = true, drvMusicOn = false;
 async function refresh() {
   try {
@@ -702,6 +754,11 @@ async function refresh() {
       document.getElementById('drv2pBtn').className = drv2pOn ? 'btn danger' : 'btn ok';
       document.getElementById('drvVoiceBtn').textContent = 'Voice Callouts: ' + (drvVoiceOn ? 'ON' : 'OFF');
       document.getElementById('drvMusicBtn').textContent = 'Synthwave: ' + (drvMusicOn ? 'ON' : 'OFF');
+      setBrowserSynth(drvMusicOn);
+      if (d.drive.voice_seq != null) {
+        if (lastVoiceSeq >= 0 && d.drive.voice_seq > lastVoiceSeq && drvVoiceOn) browserSpeak(d.drive.voice_text);
+        lastVoiceSeq = d.drive.voice_seq;
+      }
       const lb = (d.drive.leaderboard || []).slice(0, 5).map((r, i) => `#${i+1} ${r.name} ${r.score} (S${r.stage})`).join(' | ');
       document.getElementById('drvLb').textContent = lb || 'Global leaderboard ready — finish a race to post #1!';
     }
@@ -726,10 +783,13 @@ async function toggleDrv2p() {
   refresh();
 }
 async function toggleDrvVoice() {
+  if (!webAudioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) webAudioCtx = new AC(); }
   await fetch('/api/drive', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({voice_on:!drvVoiceOn}) });
   refresh();
 }
 async function toggleDrvMusic() {
+  if (!webAudioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) webAudioCtx = new AC(); }
+  if (webAudioCtx && webAudioCtx.state === 'suspended') webAudioCtx.resume();
   await fetch('/api/drive', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({music_on:!drvMusicOn}) });
   refresh();
 }
@@ -772,7 +832,7 @@ async function doUpload() {
   document.getElementById('upSt').textContent = d.message || 'Done';
 }
 refresh();
-setInterval(refresh, 2000);
+setInterval(refresh, 600);
 </script>
 </body>
 </html>

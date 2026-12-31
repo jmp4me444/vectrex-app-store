@@ -37,6 +37,8 @@ drive_state = {
     "peers": 0,
     "player_name": "VECPI",
     "voice_on": True,
+    "voice_seq": 0,
+    "voice_text": "",
     "music_on": False,
     "top_score": 0,
     "top_name": "---",
@@ -68,6 +70,8 @@ _music_proc = None
 def speak_callout(text: str):
     if not drive_state.get("voice_on"):
         return
+    drive_state["voice_seq"] = int(drive_state.get("voice_seq", 0)) + 1
+    drive_state["voice_text"] = text
     def _run():
         for cmd in (["espeak-ng", "-s", "165", "-p", "45", text], ["espeak", "-s", "165", text]):
             try:
