@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-8"
+VECPI_VERSION = "2026.12.31-9"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -72,6 +72,45 @@ relay_state = {
     "status": "Disconnected",
 }
 hdmi_state = {"sidebar": True}
+vm_lock = threading.Lock()
+vm_front = {"segs": [], "texts": [], "ts": 0.0}
+_vm_b_segs = []
+_vm_b_texts = []
+
+def _hex_i8(h):
+    v = int(h, 16)
+    return v - 256 if v >= 128 else v
+
+def handle_vm_line(line: str) -> bool:
+    if line == "VM_CLR":
+        _vm_b_segs.clear()
+        _vm_b_texts.clear()
+        return True
+    if line.startswith("VMB "):
+        p = line[4:].strip()
+        n = len(p) // 10
+        for i in range(n):
+            s = p[i * 10 : i * 10 + 10]
+            try:
+                _vm_b_segs.append((_hex_i8(s[0:2]), _hex_i8(s[2:4]), _hex_i8(s[4:6]), _hex_i8(s[6:8]), int(s[8:10], 16)))
+            except Exception:
+                pass
+        return True
+    if line.startswith("VMT "):
+        parts = line[4:].split(" ", 2)
+        if len(parts) == 3:
+            try:
+                _vm_b_texts.append((int(parts[0]), int(parts[1]), parts[2][:28]))
+            except Exception:
+                pass
+        return True
+    if line == "VM_END":
+        with vm_lock:
+            vm_front["segs"] = list(_vm_b_segs)
+            vm_front["texts"] = list(_vm_b_texts)
+            vm_front["ts"] = time.monotonic()
+        return True
+    return False
 relay_cmd_ver = 0
 chat_out_q = []
 
@@ -188,6 +227,8 @@ def serial_worker():
                         continue
                     ser_state["rx_lines"] += 1
                     ser_state["last_rx"] = line
+                    if handle_vm_line(line):
+                        continue
                     if vecpi_drive and vecpi_drive.handle_vectrex_line(line):
                         continue
                     if vecpi_earth and vecpi_earth.handle_vectrex_line(line):
@@ -1445,6 +1486,31 @@ function drawDrive(d) {
   ctx.shadowBlur = 0;
 }
 
+function drawVM(vm) {
+  const ph = PHOSPHORS[phIdx];
+  ctx.fillStyle = 'rgba(2, 7, 13, 0.72)';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.lineCap = 'round';
+  ctx.shadowColor = ph.glow;
+  for (const s of (vm.segs || [])) {
+    const a = Math.max(0.18, Math.min(1.0, s[4] / 127));
+    ctx.strokeStyle = `rgba(${ph.rgb},${a.toFixed(2)})`;
+    ctx.lineWidth = s[4] > 100 ? 2.4 : 1.55;
+    ctx.shadowBlur = s[4] > 95 ? 10 : 4;
+    ctx.beginPath();
+    ctx.moveTo(vx(s[0]), vy(s[1]));
+    ctx.lineTo(vx(s[2]), vy(s[3]));
+    ctx.stroke();
+  }
+  ctx.font = 'bold 18px ui-monospace,monospace';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowBlur = 10;
+  for (const t of (vm.texts || [])) {
+    ctx.fillText(t[2], vx(t[0]), vy(t[1]) + 14);
+  }
+  ctx.shadowBlur = 0;
+}
+
 function drawIdle() {
   const ph = PHOSPHORS[phIdx];
   ctx.fillStyle = '#02060b'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -1498,6 +1564,7 @@ async function poll() {
 
 function anim() {
   if (lastState.app === 'earth') drawEarth(lastState.earth);
+  else if (lastState.vm && lastState.vm.active) drawVM(lastState.vm);
   else if (lastState.app === 'drive') drawDrive(lastState.drive);
   else drawIdle();
   requestAnimationFrame(anim);
@@ -1551,8 +1618,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/mirror":
             ef = vecpi_earth.get_mirror_frame() if (vecpi_earth and hasattr(vecpi_earth, "get_mirror_frame")) else {"active": False}
             df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
-            app = "earth" if ef.get("active") else ("drive" if df.get("active") else "idle")
-            self._json({"app": app, "earth": ef, "drive": df, "hdmi": hdmi_state})
+            with vm_lock:
+                vm_act = (time.monotonic() - vm_front["ts"]) < 2.2
+                vm = {"active": vm_act, "segs": list(vm_front["segs"]) if vm_act else [], "texts": list(vm_front["texts"]) if vm_act else []}
+            app = "earth" if ef.get("active") else ("drive" if df.get("active") else ("vm" if vm_act else "idle"))
+            self._json({"app": app, "earth": ef, "drive": df, "vm": vm, "hdmi": hdmi_state})
         elif self.path.startswith("/mirror"):
             self._html(MIRROR_HTML)
         elif self.path.startswith("/cam"):

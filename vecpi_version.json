@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-8",
+  "version": "2026.12.31-9",
   "date": "Dec 31, 2026",
-  "notes": "Added TV Sidebar ON/OFF toggle on http://vecpi.local for pure centered Vectrex CRT mirror vs companion sidebar on HDMI TV"
+  "notes": "Universal 1:1 Vectrex CRT Mirror protocol (VM_CLR/VMB/VMT/VM_END) + patched PiDrive for exact 1:1 TV & browser mirroring"
 }

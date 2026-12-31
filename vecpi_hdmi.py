@@ -27,7 +27,7 @@ ZONE_COLS = [
 ]
 
 _state_lock = threading.Lock()
-_state = {"app": "idle", "earth": {}, "drive": {}, "sidebar": True}
+_state = {"app": "idle", "earth": {}, "drive": {}, "vm": {}, "sidebar": True}
 
 
 def _poller():
@@ -39,8 +39,9 @@ def _poller():
                 _state["app"] = d.get("app", "idle")
                 _state["earth"] = d.get("earth", {})
                 _state["drive"] = d.get("drive", {})
+                _state["vm"] = d.get("vm", {})
                 _state["sidebar"] = bool((d.get("hdmi") or {}).get("sidebar", True))
-            time.sleep(0.05 if d.get("app") != "idle" else 0.45)
+            time.sleep(0.045 if d.get("app") != "idle" else 0.45)
         except Exception:
             time.sleep(0.6)
 
@@ -205,6 +206,54 @@ def _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm, show_side
         y += 24
 
 
+def _render_vm(screen, W, H, vm, d, f_xl, f_lg, f_md, f_sm, show_sidebar=True):
+    """Exact 1:1 Vectrex CRT vector mirror for any patched .um2 game (PiDrive, etc.)!"""
+    has_drv = bool(d and d.get("active"))
+    sb = show_sidebar and has_drv
+    screen.fill((2, 6, 12))
+    crt_h = int(H * (0.90 if sb else 0.94))
+    crt_w = int(crt_h * 0.80)
+    if sb and crt_w > int(W * 0.62):
+        crt_w = int(W * 0.62)
+        crt_h = int(crt_w * 1.25)
+    crt_x = int(W * 0.04) if sb else (W - crt_w) // 2
+    crt_y = (H - crt_h) // 2
+    crt_rect = pygame.Rect(crt_x, crt_y, crt_w, crt_h)
+
+    pygame.draw.rect(screen, (4, 11, 19), crt_rect, border_radius=22)
+    pygame.draw.rect(screen, (30, 58, 82), crt_rect, 2, border_radius=22)
+
+    def vx(x): return crt_x + int((x + 128) * (crt_w / 256.0))
+    def vy(y): return crt_y + int((128 - y) * (crt_h / 256.0))
+
+    for s in vm.get("segs", []):
+        _draw_glow_line(screen, vx(s[0]), vy(s[1]), vx(s[2]), vy(s[3]), s[4])
+    for t in vm.get("texts", []):
+        lbl = f_sm.render(str(t[2]), True, (235, 250, 255))
+        screen.blit(lbl, (vx(t[0]), vy(t[1])))
+
+    if sb:
+        stg = max(1, int(d.get("stage", 1)))
+        col = ZONE_COLS[(stg - 1) % 5]
+        sx = crt_x + crt_w + int(W * 0.03)
+        sw = W - sx - int(W * 0.03)
+        if sw >= 220:
+            panel = pygame.Rect(sx, crt_y, sw, crt_h)
+            pygame.draw.rect(screen, (9, 18, 32), panel, border_radius=16)
+            pygame.draw.rect(screen, col, panel, 2, border_radius=16)
+            y = crt_y + 24
+            screen.blit(f_lg.render("PIDRIVE 1:1", True, col), (sx + 20, y)); y += 46
+            screen.blit(f_xl.render(f"{int(d.get('speed', 0))}", True, (255, 255, 255)), (sx + 20, y))
+            screen.blit(f_md.render("MPH", True, (126, 168, 188)), (sx + 150, y + 28)); y += 84
+            screen.blit(f_sm.render("STAGE / ZONE", True, (126, 168, 188)), (sx + 20, y)); y += 22
+            screen.blit(f_md.render(f"S{stg} {d.get('zone', '')}"[:22], True, (255, 255, 255)), (sx + 20, y)); y += 42
+            screen.blit(f_sm.render("GLOBAL TOP 5", True, (56, 232, 255)), (sx + 20, y)); y += 26
+            for i, r in enumerate(d.get("leaderboard", [])[:5]):
+                line = f"#{i+1} {r.get('name','?'):8} {r.get('score',0)}"
+                screen.blit(f_sm.render(line, True, (220, 240, 255)), (sx + 20, y))
+                y += 26
+
+
 def _render_idle(screen, W, H, t, f_lg, f_md, f_sm):
     screen.fill((2, 6, 11))
     cx, cy = W // 2, H // 2
@@ -273,9 +322,12 @@ def main():
                     app = _state["app"]
                     e = dict(_state["earth"])
                     d = dict(_state["drive"])
+                    vm = dict(_state["vm"])
                     show_sb = bool(_state.get("sidebar", True))
                 if app == "earth":
                     _render_earth(screen, W, H, e, f_lg, f_md, f_sm, show_sb)
+                elif vm.get("active"):
+                    _render_vm(screen, W, H, vm, d, f_xl, f_lg, f_md, f_sm, show_sb)
                 elif app == "drive":
                     spd = int(d.get("speed", 0))
                     road_phase = (road_phase + 0.03 + spd * 0.0022) % 1.0
