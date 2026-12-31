@@ -58,7 +58,7 @@ TARGETS = [
 
 STREET_ZOOM_THRESHOLD = 2.40
 ZOOM_MIN = 0.70
-ZOOM_MAX = 6.00
+ZOOM_MAX = 8.20
 
 earth_state = {
     "active": False,
@@ -106,8 +106,8 @@ _osm_last_req = 0.0
 
 
 def _zoom_to_span(z: float) -> float:
-    sp = 0.011 * (0.48 ** max(0.0, z - STREET_ZOOM_THRESHOLD))
-    return max(0.0008, min(0.012, sp))
+    sp = 0.011 * (0.50 ** max(0.0, z - STREET_ZOOM_THRESHOLD))
+    return max(0.00022, min(0.012, sp))
 
 
 def _iss_poller():
@@ -233,8 +233,16 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
                         pass
                 parsed.append((2, "bldg", bldg_h, clean_name, pts))
 
-        parsed.sort(key=lambda w: w[0])
-        ways_clean = [(kind, bh, nm, pts) for (_, kind, bh, nm, pts) in parsed[:160]]
+        # Keep separate budgets for roads/water and buildings so dense roads NEVER crowd out buildings!
+        roads = [w for w in parsed if w[1] != "bldg"]
+        bldgs = [w for w in parsed if w[1] == "bldg"]
+        roads.sort(key=lambda w: w[0])
+        # Sort buildings closest to center first
+        bldgs.sort(key=lambda w: (w[4][0][0] - lat) ** 2 + (w[4][0][1] - lon) ** 2)
+        ways_clean = (
+            [(kind, bh, nm, pts) for (_, kind, bh, nm, pts) in roads[:110]]
+            + [(kind, bh, nm, pts) for (_, kind, bh, nm, pts) in bldgs[:150]]
+        )
 
         with _osm_lock:
             _osm_cache["lat"] = lat
@@ -495,46 +503,73 @@ def _render_street_mode():
                     segs.append((*cl, 36))
 
         if ways:
-            # Draw roads first, then 3D extruded buildings (cap at 145 segs for super snappy 24fps 3D orbit!)
-            for kind, bldg_h, _name, pts in ways:
-                if len(segs) >= 145:
+            # Separate roads (budget 60) & buildings (budget up to 148) sorted closest to center!
+            road_ways = [w for w in ways if w[0] != "bldg"]
+            bldg_ways = [w for w in ways if w[0] == "bldg"]
+            bldg_ways.sort(key=lambda w: (w[3][0][0] - _cur_lat) ** 2 + (w[3][0][1] - _cur_lon) ** 2)
+
+            # 1. Ground roads & rivers (up to 60 segs)
+            for kind, _bh, _name, pts in road_ways:
+                if len(segs) >= 64:
                     break
                 px = py = None
-                seg_idx = 0
                 for plat, plon in pts:
-                    if len(segs) >= 145:
+                    if len(segs) >= 64:
                         break
                     wx = ((plon - _cur_lon) / d_lon) * 96.0
                     wy = ((plat - _cur_lat) / span) * 86.0
-                    if abs(wx) > 125.0 or abs(wy) > 115.0:
+                    if abs(wx) > 135.0 or abs(wy) > 125.0:
                         px = py = None
                         continue
                     if px is not None:
                         dx, dy = wx - px, wy - py
-                        if dx * dx + dy * dy >= 18.0:
+                        if dx * dx + dy * dy >= 14.0:
                             a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
                             b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
                             if a and b:
-                                if kind == "bldg":
-                                    h = float(bldg_h)
-                                    ta = _proj3d(px, py, h, cy, sy_a, cp, sp)
-                                    tb = _proj3d(wx, wy, h, cy, sy_a, cp, sp)
-                                    if ta and tb:
-                                        cl0 = _clip_line(a[0], a[1], b[0], b[1])
-                                        if cl0:
-                                            segs.append((*cl0, 44))   # building base
-                                        cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
-                                        if cl1 and len(segs) < 145:
-                                            segs.append((*cl1, 116))  # bright 3D roof
-                                        if (seg_idx & 1) == 0 and len(segs) < 145:
-                                            cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
-                                            if cl2:
-                                                segs.append((*cl2, 76))  # vertical corner pillar
-                                        seg_idx += 1
-                                else:
-                                    cl = _clip_line(a[0], a[1], b[0], b[1])
-                                    if cl:
-                                        segs.append((*cl, 118 if kind == "road" else 84))
+                                cl = _clip_line(a[0], a[1], b[0], b[1])
+                                if cl:
+                                    segs.append((*cl, 118 if kind == "road" else 84))
+                            px, py = wx, wy
+                    else:
+                        px, py = wx, wy
+
+            # 2. Extruded 3D buildings closest to crosshair (fill remaining budget up to 148 segs!)
+            h_boost = min(1.8, max(1.0, 0.0014 / max(0.00022, span)))
+            for kind, bldg_h, _name, pts in bldg_ways:
+                if len(segs) >= 148:
+                    break
+                px = py = None
+                seg_idx = 0
+                for plat, plon in pts:
+                    if len(segs) >= 148:
+                        break
+                    wx = ((plon - _cur_lon) / d_lon) * 96.0
+                    wy = ((plat - _cur_lat) / span) * 86.0
+                    if abs(wx) > 135.0 or abs(wy) > 125.0:
+                        px = py = None
+                        continue
+                    if px is not None:
+                        dx, dy = wx - px, wy - py
+                        if dx * dx + dy * dy >= 10.0:
+                            a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
+                            b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
+                            if a and b:
+                                h = float(bldg_h) * h_boost
+                                ta = _proj3d(px, py, h, cy, sy_a, cp, sp)
+                                tb = _proj3d(wx, wy, h, cy, sy_a, cp, sp)
+                                if ta and tb:
+                                    cl0 = _clip_line(a[0], a[1], b[0], b[1])
+                                    if cl0:
+                                        segs.append((*cl0, 48))   # building base
+                                    cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
+                                    if cl1 and len(segs) < 148:
+                                        segs.append((*cl1, 118))  # bright 3D roof
+                                    if (seg_idx & 1) == 0 and len(segs) < 148:
+                                        cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
+                                        if cl2:
+                                            segs.append((*cl2, 78))  # vertical corner pillar
+                                    seg_idx += 1
                             px, py = wx, wy
                     else:
                         px, py = wx, wy
@@ -565,22 +600,46 @@ def _render_street_mode():
         segs.append((0, 3, 0, 13, 96))
 
         if ways:
-            for kind, _bldg_h, _name, pts in ways:
-                if len(segs) >= 192:
+            # Separate budgets: up to 75 road segs + up to 115 closest building segs!
+            road_ways = [w for w in ways if w[0] != "bldg"]
+            bldg_ways = [w for w in ways if w[0] == "bldg"]
+            bldg_ways.sort(key=lambda w: (w[3][0][0] - _cur_lat) ** 2 + (w[3][0][1] - _cur_lon) ** 2)
+
+            for kind, _bldg_h, _name, pts in road_ways:
+                if len(segs) >= 78:
                     break
-                inten = 120 if kind == "road" else (84 if kind == "water" else 64)
+                inten = 120 if kind == "road" else 84
                 px = py = None
                 for plat, plon in pts:
-                    if len(segs) >= 192:
+                    if len(segs) >= 78:
                         break
                     sx = ((plon - _cur_lon) / d_lon) * 106.0
                     sy = ((plat - _cur_lat) / span) * 82.0 + 8.0
                     if px is not None:
                         dx, dy = sx - px, sy - py
-                        if dx * dx + dy * dy >= 14.0:
+                        if dx * dx + dy * dy >= 12.0:
                             cl = _clip_line(px, py, sx, sy)
                             if cl:
                                 segs.append((*cl, inten))
+                            px, py = sx, sy
+                    else:
+                        px, py = sx, sy
+
+            for _kind, _bldg_h, _name, pts in bldg_ways:
+                if len(segs) >= 190:
+                    break
+                px = py = None
+                for plat, plon in pts:
+                    if len(segs) >= 190:
+                        break
+                    sx = ((plon - _cur_lon) / d_lon) * 106.0
+                    sy = ((plat - _cur_lat) / span) * 82.0 + 8.0
+                    if px is not None:
+                        dx, dy = sx - px, sy - py
+                        if dx * dx + dy * dy >= 9.0:
+                            cl = _clip_line(px, py, sx, sy)
+                            if cl:
+                                segs.append((*cl, 74))
                             px, py = sx, sy
                     else:
                         px, py = sx, sy
@@ -686,12 +745,11 @@ def _render_frame():
     in_3d = in_street and bool(earth_state["view_3d"])
 
     jx, jy = _vec_in["jx"], _vec_in["jy"]
-    # Clean deadzone + smooth response curve so light nudges are precise and full stick is fast!
-    ax = (jx - 18) / 100.0 if jx > 18 else ((jx + 18) / 100.0 if jx < -18 else 0.0)
-    ay = (jy - 18) / 100.0 if jy > 18 else ((jy + 18) / 100.0 if jy < -18 else 0.0)
+    # Wide deadzone (+/-28) eliminates analog stick drift on 1982 Vectrex controllers!
+    ax = (jx - 28) / 96.0 if jx > 28 else ((jx + 28) / 96.0 if jx < -28 else 0.0)
+    ay = (jy - 28) / 96.0 if jy > 28 else ((jy + 28) / 96.0 if jy < -28 else 0.0)
     if ax != 0.0 or ay != 0.0:
         earth_state["auto_spin"] = False
-        # Gentle nonlinear curve: precise near center, quick at full stick
         sx = math.copysign(abs(ax) ** 1.25, ax)
         sy = math.copysign(abs(ay) ** 1.25, ay)
         if in_3d:
@@ -710,6 +768,10 @@ def _render_frame():
             _tgt_lon = ((_tgt_lon + sx * 3.8 * step + 180.0) % 360.0) - 180.0
             _tgt_lat = max(-75.0, min(75.0, _tgt_lat + sy * 2.8 * step))
             earth_state["target"] = "MANUAL"
+    elif in_street and earth_state["target"] == "MANUAL":
+        # Stop dead with zero coasting/drift when stick is released!
+        _tgt_lat = _cur_lat
+        _tgt_lon = _cur_lon
 
     if _vec_in["b1"]:
         _zoom = min(ZOOM_MAX, _zoom + (0.055 if in_street else 0.038))
