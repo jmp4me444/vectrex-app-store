@@ -42,6 +42,14 @@
     <div class="card"><div class="ct"><span>OUTGOING (TO PEER / VECTREX)</span><span id="txFps">0 fps</span></div><canvas id="txCv" width="320" height="240"></canvas></div>
     <div class="card"><div class="ct"><span>INCOMING (FROM PEER / PI)</span><span id="rxFps">0 fps</span></div><canvas id="rxCv" width="320" height="240"></canvas></div>
   </div>
+  <div class="card" style="margin-top:14px">
+    <div class="ct"><span>LIVE CHAT (TO / FROM VECTREX CRT)</span><span id="chatSt">Ready</span></div>
+    <div class="bar" style="margin-bottom:8px">
+      <input id="chatIn" maxlength="24" placeholder="Type a message for the Vectrex CRT (max 24 chars)..." style="flex:1;min-width:180px" />
+      <button id="chatSend" class="primary">Send</button>
+    </div>
+    <div id="chatLog" style="font-size:12px;color:#cbd5e1;min-height:20px;line-height:1.6"></div>
+  </div>
   <video id="video" autoplay playsinline></video>
 <script>
 const txCv=document.getElementById('txCv'), txCtx=txCv.getContext('2d');
@@ -57,6 +65,24 @@ document.getElementById('resetBtn').onclick=()=>{
   zoomEl.value='1.0'; conEl.value='1.0'; ilEl.checked=false;
   zoomEl.oninput(); conEl.oninput();
 };
+const chatIn=document.getElementById('chatIn'), chatLog=document.getElementById('chatLog'), chatSt=document.getElementById('chatSt');
+function addChatLine(who, txt){
+  const row=document.createElement('div');
+  row.textContent=`[${who}] ${txt}`;
+  chatLog.prepend(row);
+  while(chatLog.children.length>5) chatLog.lastChild.remove();
+}
+function sendChat(){
+  const txt=chatIn.value.trim().slice(0,24);
+  if(!txt) return;
+  if(!ws||ws.readyState!==WebSocket.OPEN){ chatSt.textContent='Connect first'; return; }
+  ws.send(JSON.stringify({type:'chat',from:'WEB',text:txt}));
+  addChatLine('YOU', txt.toUpperCase());
+  chatIn.value='';
+  chatSt.textContent='Sent to Vectrex';
+}
+document.getElementById('chatSend').onclick=sendChat;
+chatIn.onkeydown=(e)=>{ if(e.key==='Enter') sendChat(); };
 let ws=null, stream=null, txC=0, rxC=0, frameParity=0;
 
 setInterval(()=>{ document.getElementById('txFps').textContent=txC+' fps'; document.getElementById('rxFps').textContent=rxC+' fps'; txC=0; rxC=0; },1000);
@@ -80,7 +106,11 @@ connBtn.onclick=async()=>{
   ws.onopen=()=>{ connBtn.textContent='Disconnect'; connBtn.classList.remove('primary'); st.textContent='Connected (room '+room+')'; };
   ws.onmessage=(ev)=>{
     if(typeof ev.data==='string'){
-      try{ const d=JSON.parse(ev.data); if(d.peers!=null) st.textContent='Room '+room+' • '+d.peers+' peer(s)'; }catch{}
+      try{
+        const d=JSON.parse(ev.data);
+        if(d.peers!=null) st.textContent='Room '+room+' • '+d.peers+' peer(s)';
+        if(d.type==='chat'&&d.text){ addChatLine(d.from||'VECTREX', d.text); chatSt.textContent='Message received'; }
+      }catch{}
       return;
     }
     const segs=unpackUdp4242(new Uint8Array(ev.data));
