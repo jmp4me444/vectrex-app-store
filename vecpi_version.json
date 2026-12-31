@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-4",
+  "version": "2026.12.31-5",
   "date": "Dec 31, 2026",
-  "notes": "PiEarth continuous zoom from 3D Globe down to live OpenStreetMap Streets & 3D Buildings + Any City/Address Search"
+  "notes": "PiEarth 2D Map <-> 3D Rotatable Skyline Orbit toggle (Button 4) + live street name readout under map"
 }

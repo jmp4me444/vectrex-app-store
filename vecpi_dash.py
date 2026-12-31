@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-4"
+VECPI_VERSION = "2026.12.31-5"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -700,6 +700,7 @@ DASH_HTML = """<!doctype html>
       <input type="text" id="earthSearch" placeholder="Fly to any city, landmark, or street address..." style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')earthFind()" />
       <button class="btn ok" onclick="earthFind()">📍 Fly To</button>
       <button class="btn sec" onclick="earthZoom(4.2)">🏙️ Street View</button>
+      <button class="btn sec" id="earth3dBtn" onclick="earthToggle3D()">🔄 3D Orbit: OFF</button>
       <button class="btn sec" onclick="earthZoom(1.1)">🌍 Globe</button>
     </div>
     <div class="status" id="earthSt">Launch piearth.um2 on Vectrex to start 3D globe.</div>
@@ -886,8 +887,15 @@ async function refresh() {
     if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
     if (d.earth) {
       const e = d.earth;
-      const modeInfo = e.mode === 'STREETS & 3D' ? (`🏙️ STREETS & 3D (${e.osm_status || 'ok'})`) : (`🌍 GLOBE • ISS: ${e.iss_lat}, ${e.iss_lon}`);
+      const modeInfo = e.mode === '3D SKYLINE' ? (`🏙️ 3D SKYLINE (${e.street || e.osm_status || 'ok'})`)
+                     : e.mode === '2D STREETS' ? (`🗺️ 2D STREETS (${e.street || e.osm_status || 'ok'})`)
+                     : (`🌍 GLOBE • ISS: ${e.iss_lat}, ${e.iss_lon}`);
       document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ' + modeInfo + ' • Zoom ' + e.zoom + 'x';
+      const b3d = document.getElementById('earth3dBtn');
+      if (b3d) {
+        b3d.textContent = e.view_3d ? '🔄 3D Orbit: ON' : '🔄 3D Orbit: OFF';
+        b3d.className = e.view_3d ? 'btn ok' : 'btn sec';
+      }
     }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
@@ -927,6 +935,10 @@ async function earthGo(target) {
 }
 async function earthZoom(zoom) {
   await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({zoom}) });
+  refresh();
+}
+async function earthToggle3D() {
+  await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({toggle_3d:true}) });
   refresh();
 }
 async function earthFind() {

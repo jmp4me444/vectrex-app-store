@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-vecpi_earth.py — 3D Wireframe Earth + Live ISS Tracker + Street & 3D Building Zoom for PiEarth
+vecpi_earth.py — 3D Wireframe Earth + Live ISS Tracker + 2D Streets & 3D Rotatable Skyline for PiEarth
 Runs on Raspberry Pi Zero 2 W and streams compact PEB grayscale vectors to piearth.um2.
-Zoom continuously from Space (3D Globe) all the way down to live OpenStreetMap Streets & 3D Buildings!
+  - Globe Mode (zoom < 2.4): 3D wireframe Earth + live ISS + world cities
+  - 2D Street Map (zoom >= 2.4, B4 toggles 2D/3D): Pan streets with live street name readout under map!
+  - 3D Rotatable Skyline (zoom >= 2.4, B4=3D): Orbit 360 deg (stick L/R) & tilt pitch (stick U/D) around 3D buildings!
 """
 import json
 import math
@@ -19,41 +21,28 @@ OVERPASS_MIRRORS = [
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
 
-# Compact real-world continent polylines: list of [(lat, lon), ...] in degrees
 CONTINENTS = [
-    # North America
     [(60,-165),(70,-155),(70,-130),(60,-95),(52,-56),(45,-65),(40,-74),(30,-81),(25,-80),
      (29,-90),(26,-97),(18,-95),(15,-84),(9,-79),(15,-92),(23,-106),(32,-117),(40,-124),
      (49,-125),(58,-136),(60,-150),(60,-165)],
-    # Greenland
     [(60,-44),(68,-53),(77,-68),(82,-35),(74,-20),(65,-38),(60,-44)],
-    # South America
     [(10,-75),(11,-62),(5,-52),(-5,-35),(-15,-39),(-23,-43),(-35,-56),(-53,-68),
      (-54,-73),(-40,-74),(-18,-71),(-5,-81),(4,-77),(10,-75)],
-    # Europe
     [(36,-9),(43,-9),(48,-4),(51,2),(54,8),(58,6),(64,10),(70,22),(68,38),(59,28),
      (54,20),(46,32),(41,28),(38,24),(40,18),(44,12),(43,5),(36,-5),(36,-9)],
-    # UK / Ireland
     [(50,-5),(58,-5),(58,-2),(51,1),(50,-5)],
-    # Africa
     [(35,-6),(37,10),(32,15),(31,32),(22,37),(12,44),(11,51),(2,45),(-10,40),(-26,33),
      (-34,25),(-34,18),(-18,12),(-5,12),(4,9),(5,-4),(10,-15),(21,-17),(30,-10),(35,-6)],
-    # Madagascar
     [(-13,49),(-25,47),(-25,44),(-15,46),(-13,49)],
-    # Asia
     [(42,28),(45,40),(55,60),(68,70),(73,105),(68,170),(60,163),(50,140),(40,130),
      (35,129),(31,121),(22,114),(12,109),(2,103),(16,97),(22,90),(8,77),(23,68),
      (25,56),(13,45),(29,35),(36,36),(42,28)],
-    # Japan
     [(31,131),(35,140),(43,145),(40,140),(34,135),(31,131)],
-    # Australia
     [(-12,131),(-12,142),(-20,149),(-28,153),(-38,149),(-38,141),(-32,132),
      (-34,115),(-22,114),(-15,124),(-12,131)],
-    # Antarctica ring
     [(-72,-60),(-70,0),(-68,70),(-70,140),(-75,-150),(-72,-60)],
 ]
 
-# Iconic downtown coordinates so zooming straight in lands on famous streets & 3D buildings!
 TARGETS = [
     {"id": "ISS",  "name": "ISS LIVE",    "lat":   0.0,    "lon":    0.0},
     {"id": "NYC",  "name": "NEW YORK",    "lat":  40.7580, "lon":  -73.9855},
@@ -73,8 +62,9 @@ ZOOM_MAX = 6.00
 
 earth_state = {
     "active": False,
-    "mode": "GLOBE",
+    "mode": "3D GLOBE",
     "target": "ISS LIVE",
+    "street": "",
     "lat": 20.0,
     "lon": -40.0,
     "zoom": 1.0,
@@ -86,7 +76,7 @@ earth_state = {
     "auto_spin": True,
     "osm_status": "idle",
     "osm_ways": 0,
-    "tilt_3d": True,
+    "view_3d": False,
 }
 
 _serial_write = None
@@ -98,16 +88,17 @@ _cur_lon = -40.0
 _tgt_lat = 20.0
 _tgt_lon = -40.0
 _zoom = 1.0
+_yaw = 0.42
+_pitch = 0.56
 _iss_trail = []
 _vec_in = {"jx": 0, "jy": 0, "b1": 0, "b2": 0}
 
-# Cached OpenStreetMap tile for smooth 12fps street & 3D building panning/zooming
 _osm_lock = threading.Lock()
 _osm_cache = {
     "lat": None,
     "lon": None,
     "span": None,
-    "ways": [],   # list of (kind, bldg_h, name, [(lat, lon), ...])
+    "ways": [],   # list of (kind, bldg_h, full_name, [(lat, lon), ...])
     "err": "",
 }
 _osm_fetching = False
@@ -115,7 +106,6 @@ _osm_last_req = 0.0
 
 
 def _zoom_to_span(z: float) -> float:
-    """Map street-mode zoom [2.4 .. 6.0] -> geographic half-span in degrees [0.011 .. 0.0008]."""
     sp = 0.011 * (0.48 ** max(0.0, z - STREET_ZOOM_THRESHOLD))
     return max(0.0008, min(0.012, sp))
 
@@ -123,7 +113,7 @@ def _zoom_to_span(z: float) -> float:
 def _iss_poller():
     while True:
         try:
-            req = urllib.request.Request(ISS_API, headers={"User-Agent": "VecPiEarth/2.0"})
+            req = urllib.request.Request(ISS_API, headers={"User-Agent": "VecPiEarth/2.1"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 d = json.loads(r.read().decode("utf-8"))
             lat = float(d.get("latitude", 0.0))
@@ -150,7 +140,6 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
         ways_raw = []
         last_err = "ERR"
 
-        # 1. Primary: Official OpenStreetMap 0.6 map.json API (<1s, reliable)
         try:
             sp0 = min(span, 0.0032)
             dl0 = sp0 / cos_lat
@@ -158,7 +147,7 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
                 f"https://api.openstreetmap.org/api/0.6/map.json?"
                 f"bbox={lon - dl0:.5f},{lat - sp0:.5f},{lon + dl0:.5f},{lat + sp0:.5f}"
             )
-            req = urllib.request.Request(osm_url, headers={"User-Agent": "VecPiEarth/2.0 (1982 Vectrex)"})
+            req = urllib.request.Request(osm_url, headers={"User-Agent": "VecPiEarth/2.1 (1982 Vectrex)"})
             with urllib.request.urlopen(req, timeout=10) as resp:
                 obj = json.loads(resp.read().decode("utf-8", errors="ignore"))
             nodes = {}
@@ -177,7 +166,6 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
         except Exception as e:
             last_err = str(getattr(e, "code", "ERR"))
 
-        # 2. Fallback: Overpass API mirrors
         if not ways_raw:
             bbox = f"{lat - span:.5f},{lon - d_lon:.5f},{lat + span:.5f},{lon + d_lon:.5f}"
             query = (
@@ -192,7 +180,7 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
                     req = urllib.request.Request(
                         mirror,
                         data=("data=" + urllib.parse.quote(query)).encode("utf-8"),
-                        headers={"User-Agent": "VecPiEarth/2.0 (1982 Vectrex)"},
+                        headers={"User-Agent": "VecPiEarth/2.1 (1982 Vectrex)"},
                     )
                     with urllib.request.urlopen(req, timeout=12) as resp:
                         raw = resp.read().decode("utf-8", errors="ignore")
@@ -207,11 +195,10 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
                 except Exception as e:
                     last_err = str(getattr(e, "code", "ERR"))
 
-        # Parse into compact tuples sorted roads -> waterways -> buildings
         parsed = []
         for tags, pts in ways_raw:
             name = tags.get("name", "").strip()
-            clean_name = "".join(c.upper() for c in name if 32 <= ord(c) <= 126)[:9].strip() if name else ""
+            clean_name = "".join(c.upper() for c in name if 32 <= ord(c) <= 126)[:18].strip() if name else ""
             if "highway" in tags:
                 hw = tags.get("highway", "")
                 prio = 0 if hw in ("motorway", "trunk", "primary", "secondary", "tertiary", "residential") else 1
@@ -219,19 +206,19 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
             elif "waterway" in tags:
                 parsed.append((1, "water", 0, clean_name, pts))
             elif "building" in tags:
-                bldg_h = 14
+                bldg_h = 18
                 if "building:levels" in tags:
                     try:
                         lv = int(float(str(tags["building:levels"]).split(";")[0]))
                         if lv > 0:
-                            bldg_h = min(46, 7 + lv * 3)
+                            bldg_h = min(52, 8 + lv * 3)
                     except Exception:
                         pass
                 elif "height" in tags:
                     try:
                         hm = int(float(str(tags["height"]).split()[0]))
                         if hm > 0:
-                            bldg_h = min(46, 7 + hm // 2)
+                            bldg_h = min(52, 8 + hm // 2)
                     except Exception:
                         pass
                 parsed.append((2, "bldg", bldg_h, clean_name, pts))
@@ -244,7 +231,7 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
             _osm_cache["lon"] = lon
             _osm_cache["span"] = span
             _osm_cache["ways"] = ways_clean
-            _osm_cache["err"] = "" if ways_clean else (f"NO ROADS" if last_err == "ERR" else f"OSM {last_err}")
+            _osm_cache["err"] = "" if ways_clean else ("NO ROADS" if last_err == "ERR" else f"OSM {last_err}")
 
         earth_state["osm_ways"] = len(ways_clean)
         earth_state["osm_status"] = f"ok ({len(ways_clean)} ways)" if ways_clean else "empty/ocean"
@@ -277,6 +264,21 @@ def _maybe_trigger_osm(lat: float, lon: float, span: float, force: bool = False)
         threading.Thread(target=_fetch_osm_worker, args=(lat, lon, span), daemon=True).start()
 
 
+def toggle_3d_view():
+    global _zoom
+    if _zoom < STREET_ZOOM_THRESHOLD:
+        # Pressing B4 in Globe Mode dives right into 3D Rotatable Skyline!
+        _zoom = 4.2
+        earth_state["view_3d"] = True
+        _maybe_trigger_osm(_cur_lat, _cur_lon, _zoom_to_span(_zoom), force=True)
+        if _speak_fn:
+            _speak_fn("3D skyline orbit mode.")
+    else:
+        earth_state["view_3d"] = not earth_state["view_3d"]
+        if _speak_fn:
+            _speak_fn("3D skyline orbit mode." if earth_state["view_3d"] else "2D street map mode.")
+
+
 def select_target(idx_or_id):
     global _target_idx, _tgt_lat, _tgt_lon, _cur_lat, _cur_lon, _zoom
     if isinstance(idx_or_id, str):
@@ -307,7 +309,6 @@ def select_target(idx_or_id):
         _tgt_lat = t["lat"]
         _tgt_lon = t["lon"]
         if _zoom >= STREET_ZOOM_THRESHOLD:
-            # Snap immediately in street mode and load new city streets!
             _cur_lat = _tgt_lat
             _cur_lon = _tgt_lon
             _maybe_trigger_osm(_cur_lat, _cur_lon, _zoom_to_span(_zoom), force=True)
@@ -316,7 +317,6 @@ def select_target(idx_or_id):
 
 
 def search_place(query: str) -> dict:
-    """Geocode any city, landmark, or street address and fly straight into Street & 3D Building view."""
     global _cur_lat, _cur_lon, _tgt_lat, _tgt_lon, _zoom
     q = (query or "").strip()
     if not q:
@@ -324,10 +324,9 @@ def search_place(query: str) -> dict:
     lat = lon = None
     label = q
 
-    # 1. Try OpenStreetMap Nominatim (handles full street addresses, landmarks, & cities)
     try:
         url = f"https://nominatim.openstreetmap.org/search?q={urllib.parse.quote(q)}&format=json&limit=1"
-        req = urllib.request.Request(url, headers={"User-Agent": "VecPiEarth/2.0 (1982 Vectrex)"})
+        req = urllib.request.Request(url, headers={"User-Agent": "VecPiEarth/2.1 (1982 Vectrex)"})
         with urllib.request.urlopen(req, timeout=8) as r:
             res = json.loads(r.read().decode("utf-8", errors="ignore"))
         if res:
@@ -338,11 +337,10 @@ def search_place(query: str) -> dict:
     except Exception:
         pass
 
-    # 2. Fallback: Open-Meteo Geocoding
     if lat is None:
         try:
             url = f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(q)}&count=1&format=json"
-            req = urllib.request.Request(url, headers={"User-Agent": "VecPiEarth/2.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "VecPiEarth/2.1"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 res = json.loads(r.read().decode("utf-8", errors="ignore")).get("results", [])
             if res:
@@ -355,20 +353,19 @@ def search_place(query: str) -> dict:
     if lat is None:
         return {"ok": False, "error": f"Location not found: {q}"}
 
-    clean = "".join(c.upper() for c in label if 32 <= ord(c) <= 126)[:12].strip() or "CUSTOM"
+    clean = "".join(c.upper() for c in label if 32 <= ord(c) <= 126)[:14].strip() or "CUSTOM"
     earth_state["auto_spin"] = False
     earth_state["target"] = clean
     _tgt_lat = _cur_lat = lat
     _tgt_lon = _cur_lon = lon
-    _zoom = 4.2  # Dive straight into street & 3D building view!
+    _zoom = 4.2
     _maybe_trigger_osm(lat, lon, _zoom_to_span(_zoom), force=True)
     if _speak_fn:
         _speak_fn(f"Flying to {label}.")
     return {"ok": True, "name": clean, "lat": round(lat, 5), "lon": round(lon, 5)}
 
 
-def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-94.0, ymax=100.0):
-    """Liang-Barsky line clip to safe Vectrex CRT viewport."""
+def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-92.0, ymax=98.0):
     dx, dy = x1 - x0, y1 - y0
     t0, t1 = 0.0, 1.0
     for p, q in ((-dx, x0 - xmin), (dx, xmax - x0), (-dy, y0 - ymin), (dy, ymax - y0)):
@@ -390,8 +387,7 @@ def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-94.0, ymax=100.0):
     return (int(x0 + t0 * dx), int(y0 + t0 * dy), int(x0 + t1 * dx), int(y0 + t1 * dy))
 
 
-def _project(lat_deg, lon_deg, cam_lat, cam_lon, radius):
-    """Orthographic 3D sphere projection -> (x, y, z_front). z > 0 means front hemisphere."""
+def _project_globe(lat_deg, lon_deg, cam_lat, cam_lon, radius):
     lat = math.radians(lat_deg)
     lon = math.radians(lon_deg - cam_lon)
     clat = math.radians(cam_lat)
@@ -403,8 +399,39 @@ def _project(lat_deg, lon_deg, cam_lat, cam_lon, radius):
     return x0 * radius, y1 * radius, z1
 
 
+def _proj3d(wx, wy, wz, cy, sy_a, cp, sp):
+    """True 3D perspective skyline projection (yaw orbit + pitch tilt)."""
+    rx = wx * cy - wy * sy_a
+    ry = wx * sy_a + wy * cy
+    dy = ry * sp + wz * cp
+    dz = -ry * cp + wz * sp + 175.0
+    if dz < 35.0:
+        return None
+    inv = 160.0 / dz
+    return (rx * inv, dy * inv + 4.0)
+
+
+def _find_nearest_street(ways, d_lon, span) -> str:
+    """Find the named street or landmark closest to the center crosshair (0, 0)."""
+    best_name = ""
+    best_d2 = 1e9
+    for kind, _bh, name, pts in ways:
+        if not name:
+            continue
+        # Slightly prefer streets/roads over building names when equally close
+        bias = 0.72 if kind == "road" else 1.0
+        for plat, plon in pts:
+            sx = ((plon - _cur_lon) / d_lon) * 100.0
+            sy = ((plat - _cur_lat) / span) * 90.0
+            d2 = (sx * sx + sy * sy) * bias
+            if d2 < best_d2:
+                best_d2 = d2
+                best_name = name
+    return best_name if best_d2 < 3600.0 else ""
+
+
 def _render_street_mode():
-    """Render live OpenStreetMap streets, waterways, and 3D extruded buildings!"""
+    """Render 2D Top-Down Street Map OR 3D Rotatable Skyline Orbit + live street readout under map!"""
     span = _zoom_to_span(_zoom)
     cos_lat = max(0.2, math.cos(math.radians(_cur_lat)))
     d_lon = span / cos_lat
@@ -415,120 +442,148 @@ def _render_street_mode():
         ways = list(_osm_cache["ways"])
         err = _osm_cache["err"]
 
+    near_street = _find_nearest_street(ways, d_lon, span) if ways else ""
+    earth_state["street"] = near_street
+
     segs = []
     pins = []
-    seen_lbls = set()
+    in_3d = bool(earth_state["view_3d"])
 
-    # Oblique 3D building extrusion vector (stronger as you zoom closer!)
-    do_3d = earth_state["tilt_3d"] and (span <= 0.0044)
-    extrude_scale = min(1.0, 0.0022 / max(0.0008, span)) if do_3d else 0.0
+    if in_3d:
+        # --- 3D ROTATABLE SKYLINE ORBIT VIEW ---
+        cy, sy_a = math.cos(_yaw), math.sin(_yaw)
+        cp, sp = math.cos(_pitch), math.sin(_pitch)
 
-    # Subtle viewport border frame
-    segs.append((-112, -94, 112, -94, 34))
-    segs.append((112, -94, 112, 100, 34))
-    segs.append((112, 100, -112, 100, 34))
-    segs.append((-112, 100, -112, -94, 34))
+        # Subtle ground horizon box so orientation is crystal clear while spinning!
+        corners = [(-95.0, -85.0), (95.0, -85.0), (95.0, 85.0), (-95.0, 85.0)]
+        for i in range(4):
+            p0 = _proj3d(corners[i][0], corners[i][1], 0.0, cy, sy_a, cp, sp)
+            p1 = _proj3d(corners[(i + 1) % 4][0], corners[(i + 1) % 4][1], 0.0, cy, sy_a, cp, sp)
+            if p0 and p1:
+                cl = _clip_line(p0[0], p0[1], p1[0], p1[1])
+                if cl:
+                    segs.append((*cl, 36))
 
-    # Small center reticle
-    segs.append((-4, 0, 4, 0, 62))
-    segs.append((0, -4, 0, 4, 62))
-
-    if ways:
-        for kind, bldg_h, name, pts in ways:
-            if len(segs) >= 192:
-                break
-            if kind == "road":
-                inten = 118
-            elif kind == "water":
-                inten = 84
-            else:
-                inten = 54 if do_3d else 72
-
-            # Project points to screen coordinates
-            spts = []
-            for plat, plon in pts:
-                sx = ((plon - _cur_lon) / d_lon) * 106.0
-                sy = ((plat - _cur_lat) / span) * 92.0
-                spts.append((sx, sy))
-
-            # Draw 2D base polyline (streets, rivers, or building footprint)
-            px = py = None
-            vis_x = vis_y = vis_n = 0.0
-            base_corners = []
-            for sx, sy in spts:
+        if ways:
+            # Draw roads first, then 3D extruded buildings (base + bright roof + vertical pillars)
+            for kind, bldg_h, _name, pts in ways:
                 if len(segs) >= 192:
                     break
-                if px is not None:
-                    dx, dy = sx - px, sy - py
-                    if dx * dx + dy * dy >= 14.0:
-                        cl = _clip_line(px, py, sx, sy)
-                        if cl:
-                            segs.append((*cl, inten))
-                            vis_x += (cl[0] + cl[2]) * 0.5
-                            vis_y += (cl[1] + cl[3]) * 0.5
-                            vis_n += 1.0
-                            if kind == "bldg" and do_3d:
-                                base_corners.append((px, py, sx, sy))
-                        px, py = sx, sy
-                else:
-                    px, py = sx, sy
-
-            # 3D Building Extrusion: raised roof + vertical corner pillars!
-            if kind == "bldg" and do_3d and base_corners and len(segs) < 180:
-                ox = bldg_h * 0.24 * extrude_scale
-                oy = bldg_h * 0.44 * extrude_scale
-                if oy >= 3.0:
-                    # Raised roof outline (brighter than base!)
-                    for bx0, by0, bx1, by1 in base_corners:
-                        if len(segs) >= 192:
-                            break
-                        cl = _clip_line(bx0 + ox, by0 + oy, bx1 + ox, by1 + oy)
-                        if cl:
-                            segs.append((*cl, 96))
-                    # Vertical corner pillars (up to 3 per building to stay flicker-free)
-                    step = max(1, len(base_corners) // 3)
-                    for idx in range(0, len(base_corners), step):
-                        if len(segs) >= 192:
-                            break
-                        bx0, by0, _, _ = base_corners[idx]
-                        cl = _clip_line(bx0, by0, bx0 + ox, by0 + oy)
-                        if cl:
-                            segs.append((*cl, 70))
-
-            # Street / landmark label pin (up to 4 visible pins)
-            if name and vis_n > 0 and len(pins) < 4 and name not in seen_lbls:
-                lx = int(vis_x / vis_n)
-                ly = int(vis_y / vis_n)
-                if -95 <= lx <= 70 and -84 <= ly <= 88:
-                    seen_lbls.add(name)
-                    pins.append((lx, ly, name))
+                px = py = None
+                seg_idx = 0
+                for plat, plon in pts:
+                    if len(segs) >= 192:
+                        break
+                    wx = ((plon - _cur_lon) / d_lon) * 96.0
+                    wy = ((plat - _cur_lat) / span) * 86.0
+                    if abs(wx) > 125.0 or abs(wy) > 115.0:
+                        px = py = None
+                        continue
+                    if px is not None:
+                        dx, dy = wx - px, wy - py
+                        if dx * dx + dy * dy >= 14.0:
+                            a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
+                            b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
+                            if a and b:
+                                if kind == "bldg":
+                                    h = float(bldg_h)
+                                    ta = _proj3d(px, py, h, cy, sy_a, cp, sp)
+                                    tb = _proj3d(wx, wy, h, cy, sy_a, cp, sp)
+                                    if ta and tb:
+                                        cl0 = _clip_line(a[0], a[1], b[0], b[1])
+                                        if cl0:
+                                            segs.append((*cl0, 44))   # building base
+                                        cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
+                                        if cl1 and len(segs) < 192:
+                                            segs.append((*cl1, 114))  # bright 3D roof
+                                        if (seg_idx & 1) == 0 and len(segs) < 192:
+                                            cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
+                                            if cl2:
+                                                segs.append((*cl2, 74))  # vertical corner pillar
+                                        seg_idx += 1
+                                else:
+                                    cl = _clip_line(a[0], a[1], b[0], b[1])
+                                    if cl:
+                                        segs.append((*cl, 115 if kind == "road" else 82))
+                            px, py = wx, wy
+                    else:
+                        px, py = wx, wy
+        else:
+            # 3D ground grid if over ocean / loading
+            for g in (-60.0, -30.0, 0.0, 30.0, 60.0):
+                p0 = _proj3d(g, -80.0, 0.0, cy, sy_a, cp, sp)
+                p1 = _proj3d(g,  80.0, 0.0, cy, sy_a, cp, sp)
+                if p0 and p1:
+                    cl = _clip_line(p0[0], p0[1], p1[0], p1[1])
+                    if cl:
+                        segs.append((*cl, 36))
+                q0 = _proj3d(-80.0, g, 0.0, cy, sy_a, cp, sp)
+                q1 = _proj3d( 80.0, g, 0.0, cy, sy_a, cp, sp)
+                if q0 and q1:
+                    cl = _clip_line(q0[0], q0[1], q1[0], q1[1])
+                    if cl:
+                        segs.append((*cl, 36))
     else:
-        # Ocean / Loading grid so screen is never empty
-        for gx in (-70, -35, 0, 35, 70):
-            segs.append((gx, -90, gx, 96, 32))
-        for gy in (-60, -30, 0, 30, 60):
-            segs.append((-108, gy, 108, gy, 32))
+        # --- 2D TOP-DOWN STREET MAP VIEW ---
+        segs.append((-112, -92, 112, -92, 34))
+        segs.append((112, -92, 112, 98, 34))
+        segs.append((112, 98, -112, 98, 34))
+        segs.append((-112, 98, -112, -92, 34))
 
-    # HUD lines
+        # Center crosshair reticle (shows exact spot whose street name appears under the map!)
+        segs.append((-5, 0, 5, 0, 96))
+        segs.append((0, -5, 0, 5, 96))
+
+        if ways:
+            for kind, _bldg_h, _name, pts in ways:
+                if len(segs) >= 192:
+                    break
+                inten = 120 if kind == "road" else (84 if kind == "water" else 64)
+                px = py = None
+                for plat, plon in pts:
+                    if len(segs) >= 192:
+                        break
+                    sx = ((plon - _cur_lon) / d_lon) * 106.0
+                    sy = ((plat - _cur_lat) / span) * 90.0
+                    if px is not None:
+                        dx, dy = sx - px, sy - py
+                        if dx * dx + dy * dy >= 14.0:
+                            cl = _clip_line(px, py, sx, sy)
+                            if cl:
+                                segs.append((*cl, inten))
+                            px, py = sx, sy
+                    else:
+                        px, py = sx, sy
+        else:
+            for gx in (-70, -35, 0, 35, 70):
+                segs.append((gx, -88, gx, 94, 32))
+            for gy in (-60, -30, 0, 30, 60):
+                segs.append((-108, gy, 108, gy, 32))
+
+    # Top HUD: mode + coordinates (or loading status)
     lat_s = f"{abs(_cur_lat):.3f}{'N' if _cur_lat >= 0 else 'S'}"
     lon_s = f"{abs(_cur_lon):.3f}{'E' if _cur_lon >= 0 else 'W'}"
     if _osm_fetching:
-        top = f"LOADING MAP {lat_s} {lon_s}"
+        top = f"LOADING {lat_s} {lon_s}"
     elif not ways and err:
         top = f"{err} {lat_s} {lon_s}"
     else:
-        mode_tag = "3D" if do_3d else "MAP"
-        top = f"{mode_tag} {lat_s} {lon_s}"
-    bot = f"{earth_state['target'][:10]} B1/2:ZM B3:GO"
+        tag = "3D ORBIT" if in_3d else "2D MAP"
+        top = f"{tag} {lat_s} {lon_s}"
+
+    # Bottom HUD right under the map: LIVE STREET NAME as you pass by it + B4 toggle hint!
+    b4_hint = "B4:2D" if in_3d else "B4:3D"
+    if near_street:
+        bot = f"{near_street[:18]} {b4_hint}"
+    else:
+        bot = f"{earth_state['target'][:14]} {b4_hint}"
     return segs, pins, top, bot
 
 
 def _render_globe_mode():
-    """Render proportional 3D wireframe Earth + live ISS tracker."""
     radius = 70.0 * _zoom
     segs = []
 
-    # 1. Outer Earth horizon circle at TRUE proportional radius (clipped cleanly to viewport)
     for i in range(32):
         a0 = (i / 32.0) * 2.0 * math.pi
         a1 = ((i + 1) / 32.0) * 2.0 * math.pi
@@ -537,11 +592,10 @@ def _render_globe_mode():
         if cl:
             segs.append((*cl, 58))
 
-    # 2. Latitude graticule (Equator + +/-40 deg, clipped cleanly)
     for lat_g in (-40, 0, 40):
         prev = None
         for lon_g in range(-180, 181, 20):
-            x, y, z = _project(lat_g, lon_g, _cur_lat, _cur_lon, radius)
+            x, y, z = _project_globe(lat_g, lon_g, _cur_lat, _cur_lon, radius)
             if z > 0.02:
                 if prev is not None:
                     cl = _clip_line(prev[0], prev[1], x, y)
@@ -551,11 +605,10 @@ def _render_globe_mode():
             else:
                 prev = None
 
-    # 3. Real Continent Outlines (proportional to Earth rim, clipped cleanly to viewport)
     for poly in CONTINENTS:
         prev = None
         for lat_p, lon_p in poly:
-            x, y, z = _project(lat_p, lon_p, _cur_lat, _cur_lon, radius)
+            x, y, z = _project_globe(lat_p, lon_p, _cur_lat, _cur_lon, radius)
             if z > -0.02:
                 if prev is not None:
                     cl = _clip_line(prev[0], prev[1], x, y)
@@ -566,57 +619,61 @@ def _render_globe_mode():
             else:
                 prev = None
 
-    # 4. ISS Live Marker + Orbit Trail
     pins = []
     if earth_state["iss_ok"]:
-        ix, iy, iz = _project(earth_state["iss_lat"], earth_state["iss_lon"], _cur_lat, _cur_lon, radius)
-        if iz > 0.0 and abs(ix) <= 102 and abs(iy) <= 94:
+        ix, iy, iz = _project_globe(earth_state["iss_lat"], earth_state["iss_lon"], _cur_lat, _cur_lon, radius)
+        if iz > 0.0 and abs(ix) <= 102 and abs(iy) <= 92:
             pins.append((int(ix), int(iy), "ISS"))
         prev = None
         for tlat, tlon in _iss_trail:
-            tx, ty, tz = _project(tlat, tlon, _cur_lat, _cur_lon, radius)
-            if tz > 0.0 and abs(tx) <= 112 and abs(ty) <= 100:
+            tx, ty, tz = _project_globe(tlat, tlon, _cur_lat, _cur_lon, radius)
+            if tz > 0.0 and abs(tx) <= 112 and abs(ty) <= 98:
                 if prev is not None:
                     segs.append((int(prev[0]), int(prev[1]), int(tx), int(ty), 122))
                 prev = (tx, ty)
             else:
                 prev = None
 
-    # 5. City Pins
     for t in TARGETS:
         if t["id"] in ("ISS", "FREE"):
             continue
         if t["name"] == earth_state["target"] or _zoom >= 1.25:
-            cx, cy, cz = _project(t["lat"], t["lon"], _cur_lat, _cur_lon, radius)
-            if cz > 0.15 and abs(cx) <= 100 and abs(cy) <= 92 and len(pins) < 4:
+            cx, cy, cz = _project_globe(t["lat"], t["lon"], _cur_lat, _cur_lon, radius)
+            if cz > 0.15 and abs(cx) <= 100 and abs(cy) <= 90 and len(pins) < 4:
                 pins.append((int(cx), int(cy), t["id"]))
 
     lat_s = f"{abs(earth_state['iss_lat']):.0f}{'N' if earth_state['iss_lat'] >= 0 else 'S'}"
     lon_s = f"{abs(earth_state['iss_lon']):.0f}{'E' if earth_state['iss_lon'] >= 0 else 'W'}"
     top = f"PIEARTH ISS {lat_s} {lon_s}" if earth_state["iss_ok"] else "PIEARTH 3D GLOBE"
-    bot = f"{earth_state['target'][:10]} B1/2:ZM B3:GO"
+    bot = f"{earth_state['target'][:10]} B1/2:ZM B4:3D"
     return segs, pins, top, bot
 
 
 def _render_frame():
-    global _cur_lat, _cur_lon, _tgt_lat, _tgt_lon, _zoom
+    global _cur_lat, _cur_lon, _tgt_lat, _tgt_lon, _zoom, _yaw, _pitch
 
     in_street = _zoom >= STREET_ZOOM_THRESHOLD
+    in_3d = in_street and bool(earth_state["view_3d"])
 
-    # Apply Vectrex stick & buttons
     jx, jy = _vec_in["jx"], _vec_in["jy"]
     if abs(jx) > 22 or abs(jy) > 22:
         earth_state["auto_spin"] = False
-        if in_street:
+        if in_3d:
+            # 3D SKYLINE ORBIT: Left/Right rotates 360 deg, Up/Down tilts pitch!
+            _yaw = (_yaw + jx * 0.0012) % (2.0 * math.pi)
+            _pitch = max(0.22, min(1.32, _pitch + jy * 0.0008))
+        elif in_street:
+            # 2D MAP ROAMING: Smoothly pan across streets!
             span = _zoom_to_span(_zoom)
             cos_lat = max(0.2, math.cos(math.radians(_cur_lat)))
             _tgt_lon = ((_tgt_lon + (jx * span * 0.0014) / cos_lat + 180.0) % 360.0) - 180.0
             _tgt_lat = max(-82.0, min(82.0, _tgt_lat + jy * span * 0.0014))
+            earth_state["target"] = "MANUAL"
         else:
             step = 1.0 / max(0.8, _zoom)
             _tgt_lon = ((_tgt_lon + jx * 0.045 * step + 180.0) % 360.0) - 180.0
             _tgt_lat = max(-75.0, min(75.0, _tgt_lat + jy * 0.035 * step))
-        earth_state["target"] = "MANUAL"
+            earth_state["target"] = "MANUAL"
 
     if _vec_in["b1"]:
         _zoom = min(ZOOM_MAX, _zoom + (0.065 if in_street else 0.045))
@@ -624,9 +681,12 @@ def _render_frame():
         _zoom = max(ZOOM_MIN, _zoom - (0.065 if in_street else 0.045))
 
     in_street = _zoom >= STREET_ZOOM_THRESHOLD
-    earth_state["mode"] = "STREETS & 3D" if in_street else "3D GLOBE"
+    if not in_street:
+        earth_state["mode"] = "3D GLOBE"
+        earth_state["street"] = ""
+    else:
+        earth_state["mode"] = "3D SKYLINE" if earth_state["view_3d"] else "2D STREETS"
 
-    # Keep ISS target live if locked on ISS in globe mode
     if earth_state["target"] == "ISS LIVE" and earth_state["iss_ok"] and not in_street:
         _tgt_lat = earth_state["iss_lat"]
         _tgt_lon = earth_state["iss_lon"]
@@ -634,7 +694,6 @@ def _render_frame():
     if earth_state["auto_spin"] and not in_street:
         _tgt_lon = ((_tgt_lon + 1.4 + 180.0) % 360.0) - 180.0
 
-    # Smooth fly-to interpolation (snappier in street mode so panning feels crisp)
     alpha = 0.45 if in_street else 0.22
     dlon = ((_tgt_lon - _cur_lon + 540.0) % 360.0) - 180.0
     _cur_lon = ((_cur_lon + dlon * alpha + 180.0) % 360.0) - 180.0
@@ -649,15 +708,14 @@ def _render_frame():
     else:
         segs, pins, top, bot = _render_globe_mode()
 
-    # Pack into compact PEB hex lines (11 segs/line, max 195 segs)
     segs = segs[:195]
     out = ["PE_CLR\n"]
     chunk = []
     for x0, y0, x1, y1, inten in segs:
         x0 = max(-116, min(116, int(x0)))
-        y0 = max(-104, min(104, int(y0)))
+        y0 = max(-102, min(102, int(y0)))
         x1 = max(-116, min(116, int(x1)))
-        y1 = max(-104, min(104, int(y1)))
+        y1 = max(-102, min(102, int(y1)))
         chunk.append(f"{x0 & 0xFF:02X}{y0 & 0xFF:02X}{x1 & 0xFF:02X}{y1 & 0xFF:02X}{int(inten) & 0xFF:02X}")
         if len(chunk) == 11:
             out.append("PEB " + "".join(chunk) + "\n")
@@ -682,7 +740,7 @@ def _render_worker():
                 _render_frame()
             except Exception:
                 pass
-            time.sleep(0.085)  # ~12 fps smooth rotation & street panning
+            time.sleep(0.085)
         else:
             earth_state["active"] = False
             time.sleep(0.4)
@@ -698,8 +756,10 @@ def handle_vectrex_line(line: str) -> bool:
             _vec_in["jy"] = int(parts[2])
             _vec_in["b1"] = int(parts[3])
             _vec_in["b2"] = int(parts[4])
-            if int(parts[5]):  # B3 edge -> cycle target!
+            if int(parts[5]):  # B3 edge -> cycle target
                 select_target(_target_idx + 1)
+            if len(parts) >= 7 and int(parts[6]):  # B4 edge -> toggle 2D Map <-> 3D Skyline Orbit!
+                toggle_3d_view()
         return True
     return False
 
@@ -717,8 +777,10 @@ def update_config(data: dict) -> dict:
         _zoom = max(ZOOM_MIN, min(ZOOM_MAX, _zoom + float(data["zoom_delta"])))
     if "auto_spin" in data:
         earth_state["auto_spin"] = bool(data["auto_spin"])
-    if "tilt_3d" in data:
-        earth_state["tilt_3d"] = bool(data["tilt_3d"])
+    if data.get("toggle_3d"):
+        toggle_3d_view()
+    elif "view_3d" in data:
+        earth_state["view_3d"] = bool(data["view_3d"])
     return res
 
 
