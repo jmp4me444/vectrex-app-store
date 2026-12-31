@@ -51,6 +51,15 @@
     </div>
     <div id="chatLog" style="font-size:12px;color:#cbd5e1;min-height:20px;line-height:1.6"></div>
   </div>
+  <div class="card" style="margin-top:14px;border-color:#374151;background:#0a0c12">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#f8fafc;cursor:pointer;margin-bottom:8px">
+      <input type="checkbox" id="agreeBox" />
+      <span>I agree to the disclaimer below</span>
+    </label>
+    <div style="font-size:12px;color:#9ca3af;line-height:1.55">
+      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any video, images, and text messages transmitted through VecCam 2-Way. 4-digit room codes are temporary and unauthenticated — anyone who enters the same room code can join. Only share room codes and connect with people you trust, and do not broadcast private or sensitive content. Video and messages are relayed live and are not recorded or stored by Vectrex App Store.
+    </div>
+  </div>
   <video id="video" autoplay playsinline></video>
 <script>
 const txCv=document.getElementById('txCv'), txCtx=txCv.getContext('2d');
@@ -98,6 +107,11 @@ modeEl.onchange=ensureCam;
 
 connBtn.onclick=async()=>{
   if(ws){ ws.close(); return; }
+  if(!document.getElementById('agreeBox')?.checked){
+    st.textContent='Please check "I agree to the disclaimer below" first.';
+    document.getElementById('agreeBox')?.scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
   await ensureCam();
   const base=document.getElementById('wsUrl').value.trim();
   const room=document.getElementById('room').value.trim()||'1234';
