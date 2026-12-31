@@ -1,3 +1,4 @@
+PIEARTH PI ZERO|PI APP|126|PORTS/UM2/piearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piearth.um2
 VECRSS WIFI|WIFI APP|77|PORTS/UM2/vecrss.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecrss.um2
 VECCHECKERS WIFI|WIFI APP|78|PORTS/UM2/veccheckers.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/veccheckers.um2
 VECSMS USB|USB APP|83|PORTS/UM2/vecsms_usb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecsms_usb.um2
