@@ -68,6 +68,8 @@ upload_crc = 0
 upload_path = ""
 upload_ready = False
 upload_status = "Idle — ready to upload a .um2, .bin, or .vec file."
+upload_src_file = ""
+DROP_DIR = "/home/jmp4me/vectrex"
 
 
 def get_ip():
@@ -143,7 +145,7 @@ def serial_write_bytes(data: bytes):
 
 
 def serial_worker():
-    global ser_conn, upload_ready, upload_status, relay_cmd_ver
+    global ser_conn, upload_ready, upload_status, relay_cmd_ver, upload_src_file
     buf = b""
     while True:
         if serial is None:
@@ -218,6 +220,14 @@ def serial_worker():
                             upload_ready = False
                             if rest.startswith("OK"):
                                 upload_status = f"Saved to UVMC2 SD:/{upload_path} ({len(upload_buf)} B, CRC-32 OK)!"
+                                if upload_src_file and os.path.exists(upload_src_file):
+                                    try:
+                                        sent_dir = os.path.join(DROP_DIR, "sent")
+                                        os.makedirs(sent_dir, exist_ok=True)
+                                        os.replace(upload_src_file, os.path.join(sent_dir, os.path.basename(upload_src_file)))
+                                    except Exception:
+                                        pass
+                                    upload_src_file = ""
                             else:
                                 upload_status = f"Vectrex write error: {rest}"
                         serial_write("ACK\n")
@@ -500,6 +510,45 @@ def keyboard_worker():
                             serial_write(f"VTYPE YOU> {buf}\n")
         except Exception:
             time.sleep(1.5)
+
+
+
+def drop_folder_worker():
+    global upload_buf, upload_crc, upload_path, upload_ready, upload_status, upload_src_file
+    exts = (".um2", ".bin", ".vec", ".v4e")
+    while True:
+        time.sleep(1.5)
+        try:
+            if not os.path.isdir(DROP_DIR):
+                continue
+            with upload_lock:
+                if upload_ready:
+                    continue
+            candidates = sorted(
+                f for f in os.listdir(DROP_DIR)
+                if f.lower().endswith(exts) and os.path.isfile(os.path.join(DROP_DIR, f))
+            )
+            if not candidates:
+                continue
+            fname = candidates[0]
+            fpath = os.path.join(DROP_DIR, fname)
+            sz1 = os.path.getsize(fpath)
+            time.sleep(0.4)
+            if not os.path.exists(fpath) or os.path.getsize(fpath) != sz1 or sz1 == 0:
+                continue
+            data = open(fpath, "rb").read()
+            crc = zlib.crc32(data) & 0xFFFFFFFF
+            dest = f"PORTS/UM2/{fname}" if fname.lower().endswith(".um2") else f"ROMS/{fname}"
+            with upload_lock:
+                upload_buf = data
+                upload_crc = crc
+                upload_path = dest
+                upload_src_file = fpath
+                upload_ready = True
+                upload_status = f"Auto-queued {fname} ({len(data)} B, CRC {crc:08X}) -> SD:/{dest}"
+            serial_write(f"UPLOAD_READY {len(data)} {crc:08X} {dest}\n")
+        except Exception:
+            pass
 
 
 def start_relay_thread():
@@ -962,4 +1011,5 @@ if __name__ == "__main__":
     threading.Thread(target=start_relay_thread, daemon=True).start()
     threading.Thread(target=keyboard_worker, daemon=True).start()
     threading.Thread(target=frame_writer_worker, daemon=True).start()
+    threading.Thread(target=drop_folder_worker, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()
