@@ -685,12 +685,36 @@ function unlockBrowserAudio() {
   document.getElementById('drvAudioBtn').textContent = '🔊 PC Audio ON';
   browserSpeak('Vector Drive audio ready!');
 }
+let bestVoice = null;
+function pickBestVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = window.speechSynthesis.getVoices() || [];
+  if (!vs.length) return null;
+  const prefs = [
+    v => /en-US/i.test(v.lang) && /Natural|Online/i.test(v.name) && /Guy|Christopher|Andrew|Eric|Aria|Jenny/i.test(v.name),
+    v => /en/i.test(v.lang) && /Natural|Neural|Online/i.test(v.name),
+    v => /Google US English/i.test(v.name),
+    v => /en-US/i.test(v.lang) && /Google|Samantha|Alex|Daniel/i.test(v.name),
+    v => /en/i.test(v.lang)
+  ];
+  for (const fn of prefs) {
+    const hit = vs.find(fn);
+    if (hit) { bestVoice = hit; return hit; }
+  }
+  return vs[0];
+}
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = pickBestVoice;
+  pickBestVoice();
+}
 function browserSpeak(txt) {
   if (!txt || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
-    u.rate = 1.12; u.pitch = 0.92; u.volume = 1.0;
+    const v = bestVoice || pickBestVoice();
+    if (v) u.voice = v;
+    u.rate = 1.06; u.pitch = 1.0; u.volume = 1.0;
     window.speechSynthesis.speak(u);
   } catch (e) {}
 }
