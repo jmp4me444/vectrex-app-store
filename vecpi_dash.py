@@ -39,7 +39,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-1"
+VECPI_VERSION = "2026.12.31-2"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -76,6 +76,7 @@ upload_path = ""
 upload_ready = False
 upload_status = "Idle — ready to upload a .um2, .bin, or .vec file."
 upload_src_file = ""
+os_upd_state = {"busy": False, "count": -1, "status": "Not checked yet — tap Check Pi OS Updates."}
 DROP_DIR = "/home/jmp4me/vectrex"
 
 
@@ -522,6 +523,48 @@ def keyboard_worker():
 
 
 
+
+def run_os_check():
+    if os_upd_state["busy"]:
+        return
+    os_upd_state["busy"] = True
+    os_upd_state["status"] = "Checking Raspberry Pi OS & firmware repositories..."
+    try:
+        subprocess.run(["sudo", "apt-get", "update", "-qq"], check=True, timeout=120)
+        r = subprocess.run(["apt", "list", "--upgradable"], capture_output=True, text=True, timeout=30)
+        pkgs = [ln.split("/")[0] for ln in r.stdout.splitlines() if "/" in ln]
+        os_upd_state["count"] = len(pkgs)
+        if not pkgs:
+            os_upd_state["status"] = "✅ Raspberry Pi OS & firmware are up to date (0 updates)."
+        else:
+            preview = ", ".join(pkgs[:5]) + ("..." if len(pkgs) > 5 else "")
+            os_upd_state["status"] = f"⬆️ {len(pkgs)} Pi OS/firmware update(s) available: {preview}"
+    except Exception as e:
+        os_upd_state["status"] = f"Check error: {e}"
+    finally:
+        os_upd_state["busy"] = False
+
+def run_os_upgrade():
+    if os_upd_state["busy"]:
+        return
+    os_upd_state["busy"] = True
+    os_upd_state["status"] = "Installing Raspberry Pi OS & firmware updates (may take 1-3 min)..."
+    try:
+        env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+        subprocess.run(["sudo", "apt-get", "update", "-qq"], check=True, timeout=120, env=env)
+        subprocess.run(
+            ["sudo", "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confold"],
+            check=True, timeout=600, env=env
+        )
+        os_upd_state["count"] = 0
+        reboot_needed = os.path.exists("/var/run/reboot-required")
+        os_upd_state["status"] = "✅ Pi OS & firmware updated! Reboot recommended." if reboot_needed else "✅ Pi OS & firmware updated cleanly!"
+    except Exception as e:
+        os_upd_state["status"] = f"Upgrade error: {e}"
+    finally:
+        os_upd_state["busy"] = False
+
+
 def drop_folder_worker():
     global upload_buf, upload_crc, upload_path, upload_ready, upload_status, upload_src_file
     exts = (".um2", ".bin", ".vec", ".v4e")
@@ -674,7 +717,12 @@ DASH_HTML = """<!doctype html>
       <button class="btn warn" onclick="powerAction('reboot')">Reboot Pi</button>
       <button class="btn danger" onclick="powerAction('shutdown')">Safe Shutdown Pi</button>
     </div>
+    <div class="row" style="margin-top:.55rem">
+      <button class="btn sec" id="osChkBtn" onclick="osAction('os_check')">🐧 Check Pi OS Updates</button>
+      <button class="btn ok" id="osUpgBtn" onclick="osAction('os_upgrade')" style="display:none">⬆️ Install Pi OS Updates</button>
+    </div>
     <div class="status" id="verInfo">Installed: loading...</div>
+    <div class="status" id="osInfo">Not checked yet — tap Check Pi OS Updates.</div>
     <div class="status" id="pwrMsg">Wait ~15s until the green LED stays completely off before unplugging power.</div>
   </div>
 
@@ -779,6 +827,12 @@ async function refresh() {
     const d = await r.json();
     document.getElementById('ip').textContent = d.ip;
     if (d.vecpi_version) checkLatestVersion(d.vecpi_version, d.vecpi_date || '');
+    if (d.os_update) {
+      document.getElementById('osInfo').textContent = d.os_update.status;
+      document.getElementById('osChkBtn').disabled = !!d.os_update.busy;
+      const ub = document.getElementById('osUpgBtn');
+      ub.style.display = (d.os_update.count > 0 && !d.os_update.busy) ? '' : 'none';
+    }
     document.getElementById('temp').textContent = d.temp_c != null ? d.temp_c + ' °C' : 'N/A';
     document.getElementById('up').textContent = d.uptime;
     document.getElementById('usb').textContent = d.serial.connected ? 'READY (/dev/ttyGS0)' : ('OFFLINE: ' + (d.serial.last_err || 'waiting'));
@@ -858,6 +912,12 @@ async function sendStatus() {
   const r = await fetch('/api/send_status', { method: 'POST' });
   const d = await r.json();
   document.getElementById('msg').textContent = d.message;
+  refresh();
+}
+async function osAction(ep) {
+  if (ep === 'os_upgrade' && !confirm('Install Raspberry Pi OS & firmware updates now? This may take 1-3 minutes.')) return;
+  document.getElementById('osInfo').textContent = ep === 'os_check' ? 'Checking for Pi OS updates...' : 'Starting Pi OS upgrade...';
+  try { await fetch('/api/' + ep, { method: 'POST' }); } catch (e) {}
   refresh();
 }
 async function updateVecPi() {
@@ -1094,6 +1154,7 @@ class Handler(BaseHTTPRequestHandler):
                 "hostname": socket.gethostname(),
                 "vecpi_version": VECPI_VERSION,
                 "vecpi_date": VECPI_DATE,
+                "os_update": os_upd_state,
                 "ip": get_ip(),
                 "temp_c": get_temp_c(),
                 "uptime": get_uptime(),
@@ -1176,6 +1237,12 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "systemctl", "restart", "vecpi-dash.service"])).start()
             except Exception as e:
                 self._json({"ok": False, "message": f"Update error: {e}"}, 500)
+        elif self.path == "/api/os_check":
+            threading.Thread(target=run_os_check, daemon=True).start()
+            self._json({"ok": True, "os_update": os_upd_state})
+        elif self.path == "/api/os_upgrade":
+            threading.Thread(target=run_os_upgrade, daemon=True).start()
+            self._json({"ok": True, "os_update": os_upd_state})
         elif self.path == "/api/reboot":
             self._json({"ok": True})
             threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "reboot"])).start()
