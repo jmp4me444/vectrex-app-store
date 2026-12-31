@@ -668,6 +668,7 @@ DASH_HTML = """<!doctype html>
   <div class="card">
     <h2>Safe Power Control</h2>
     <div class="row">
+      <button class="btn ok" onclick="updateVecPi()">🔄 Update VecPi</button>
       <button class="btn warn" onclick="powerAction('reboot')">Reboot Pi</button>
       <button class="btn danger" onclick="powerAction('shutdown')">Safe Shutdown Pi</button>
     </div>
@@ -836,6 +837,20 @@ async function sendStatus() {
   const d = await r.json();
   document.getElementById('msg').textContent = d.message;
   refresh();
+}
+async function updateVecPi() {
+  if (!confirm('Download latest VecPi scripts from Vectrex App Store and restart?')) return;
+  const el = document.getElementById('pwrMsg');
+  el.textContent = 'Downloading latest vecpi_dash.py & vecpi_drive.py...';
+  try {
+    const r = await fetch('/api/self_update', { method: 'POST' });
+    const d = await r.json();
+    el.textContent = d.message || (d.ok ? 'Updated! Restarting VecPi...' : 'Update failed');
+    if (d.ok) setTimeout(() => location.reload(), 3500);
+  } catch (e) {
+    el.textContent = 'Restarting VecPi... refreshing in 3s.';
+    setTimeout(() => location.reload(), 3500);
+  }
 }
 async function powerAction(act) {
   if (!confirm('Are you sure you want to ' + act + ' VecPi?')) return;
@@ -1116,6 +1131,27 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/send_status":
             ok = serial_write(f"STATUS STA {get_ip()}\n")
             self._json({"ok": ok, "message": f"Sent STATUS STA {get_ip()}" if ok else "Failed: /dev/ttyGS0 not open"})
+        elif self.path == "/api/self_update":
+            import urllib.request, py_compile
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            base_url = "https://jmp4me444.github.io/vectrex-app-store"
+            try:
+                for fname in ("vecpi_dash.py", "vecpi_drive.py"):
+                    tmp = os.path.join(base_dir, fname + ".tmp")
+                    dst = os.path.join(base_dir, fname)
+                    req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        data = resp.read()
+                    if len(data) < 500:
+                        raise RuntimeError(f"{fname} download too small")
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    py_compile.compile(tmp, doraise=True)
+                    os.replace(tmp, dst)
+                self._json({"ok": True, "message": "✅ Updated to latest VecPi! Restarting service..."})
+                threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "systemctl", "restart", "vecpi-dash.service"])).start()
+            except Exception as e:
+                self._json({"ok": False, "message": f"Update error: {e}"}, 500)
         elif self.path == "/api/reboot":
             self._json({"ok": True})
             threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "reboot"])).start()
