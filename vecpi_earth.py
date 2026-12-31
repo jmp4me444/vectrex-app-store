@@ -375,7 +375,7 @@ def search_place(query: str) -> dict:
     return {"ok": True, "name": clean, "lat": round(lat, 5), "lon": round(lon, 5)}
 
 
-def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-92.0, ymax=98.0):
+def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-76.0, ymax=92.0):
     dx, dy = x1 - x0, y1 - y0
     t0, t1 = 0.0, 1.0
     for p, q in ((-dx, x0 - xmin), (dx, xmax - x0), (-dy, y0 - ymin), (dy, ymax - y0)):
@@ -553,14 +553,14 @@ def _render_street_mode():
                         segs.append((*cl, 36))
     else:
         # --- 2D TOP-DOWN STREET MAP VIEW ---
-        segs.append((-112, -92, 112, -92, 34))
-        segs.append((112, -92, 112, 98, 34))
-        segs.append((112, 98, -112, 98, 34))
-        segs.append((-112, 98, -112, -92, 34))
+        segs.append((-112, -76, 112, -76, 34))
+        segs.append((112, -76, 112, 92, 34))
+        segs.append((112, 92, -112, 92, 34))
+        segs.append((-112, 92, -112, -76, 34))
 
         # Center crosshair reticle (shows exact spot whose street name appears under the map!)
-        segs.append((-5, 0, 5, 0, 96))
-        segs.append((0, -5, 0, 5, 96))
+        segs.append((-5, 8, 5, 8, 96))
+        segs.append((0, 3, 0, 13, 96))
 
         if ways:
             for kind, _bldg_h, _name, pts in ways:
@@ -572,7 +572,7 @@ def _render_street_mode():
                     if len(segs) >= 192:
                         break
                     sx = ((plon - _cur_lon) / d_lon) * 106.0
-                    sy = ((plat - _cur_lat) / span) * 90.0
+                    sy = ((plat - _cur_lat) / span) * 82.0 + 8.0
                     if px is not None:
                         dx, dy = sx - px, sy - py
                         if dx * dx + dy * dy >= 14.0:
@@ -584,8 +584,8 @@ def _render_street_mode():
                         px, py = sx, sy
         else:
             for gx in (-70, -35, 0, 35, 70):
-                segs.append((gx, -88, gx, 94, 32))
-            for gy in (-60, -30, 0, 30, 60):
+                segs.append((gx, -72, gx, 88, 32))
+            for gy in (-52, -22, 8, 38, 68):
                 segs.append((-108, gy, 108, gy, 32))
 
     # Top HUD: mode + coordinates (or loading status)
