@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-5",
+  "version": "2026.12.31-6",
   "date": "Dec 31, 2026",
-  "notes": "PiEarth 2D Map <-> 3D Rotatable Skyline Orbit toggle (Button 4) + live street name readout under map"
+  "notes": "PiEarth Pro: Live Airplanes Overhead (ADS-B), Bluetooth Keyboard Fly-Anywhere Search, Real-Time Day/Night Terminator, and Live Local Weather & Clock"
 }

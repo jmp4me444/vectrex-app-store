@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-5"
+VECPI_VERSION = "2026.12.31-6"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -509,6 +509,11 @@ def keyboard_worker():
                         continue
                     if val not in (1, 2):  # press or repeat only
                         continue
+                    # Route BT keyboard directly to PiEarth "Fly Anywhere" search when PiEarth is running!
+                    if vecpi_earth and vecpi_earth.earth_state.get("active"):
+                        ch = SHIFT_MAP.get(code) if shift else KEYMAP.get(code)
+                        vecpi_earth.handle_kbd(code, ch or "")
+                        continue
                     if code == 14:  # BACKSPACE
                         buf = buf[:-1]
                         serial_write(f"VTYPE YOU> {buf}\n" if buf else "VTYPE \n")
@@ -701,6 +706,8 @@ DASH_HTML = """<!doctype html>
       <button class="btn ok" onclick="earthFind()">📍 Fly To</button>
       <button class="btn sec" onclick="earthZoom(4.2)">🏙️ Street View</button>
       <button class="btn sec" id="earth3dBtn" onclick="earthToggle3D()">🔄 3D Orbit: OFF</button>
+      <button class="btn ok" id="earthPlanesBtn" onclick="earthTogglePlanes()">✈️ Planes: ON</button>
+      <button class="btn ok" id="earthDnBtn" onclick="earthToggleDN()">🌗 Day/Night: ON</button>
       <button class="btn sec" onclick="earthZoom(1.1)">🌍 Globe</button>
     </div>
     <div class="status" id="earthSt">Launch piearth.um2 on Vectrex to start 3D globe.</div>
@@ -890,12 +897,15 @@ async function refresh() {
       const modeInfo = e.mode === '3D SKYLINE' ? (`🏙️ 3D SKYLINE (${e.street || e.osm_status || 'ok'})`)
                      : e.mode === '2D STREETS' ? (`🗺️ 2D STREETS (${e.street || e.osm_status || 'ok'})`)
                      : (`🌍 GLOBE • ISS: ${e.iss_lat}, ${e.iss_lon}`);
-      document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ' + modeInfo + ' • Zoom ' + e.zoom + 'x';
+      const wx = e.weather ? (` • ${e.weather} ${e.local_time || ''}`) : '';
+      const pl = e.planes_on ? (` • ✈️ ${e.planes_cnt || 0}`) : '';
+      document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ' + modeInfo + wx + pl + ' • ' + e.zoom + 'x';
       const b3d = document.getElementById('earth3dBtn');
-      if (b3d) {
-        b3d.textContent = e.view_3d ? '🔄 3D Orbit: ON' : '🔄 3D Orbit: OFF';
-        b3d.className = e.view_3d ? 'btn ok' : 'btn sec';
-      }
+      if (b3d) { b3d.textContent = e.view_3d ? '🔄 3D Orbit: ON' : '🔄 3D Orbit: OFF'; b3d.className = e.view_3d ? 'btn ok' : 'btn sec'; }
+      const bpl = document.getElementById('earthPlanesBtn');
+      if (bpl) { bpl.textContent = e.planes_on ? `✈️ Planes: ON (${e.planes_cnt || 0})` : '✈️ Planes: OFF'; bpl.className = e.planes_on ? 'btn ok' : 'btn sec'; }
+      const bdn = document.getElementById('earthDnBtn');
+      if (bdn) { bdn.textContent = e.day_night ? '🌗 Day/Night: ON' : '🌗 Day/Night: OFF'; bdn.className = e.day_night ? 'btn ok' : 'btn sec'; }
     }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
@@ -939,6 +949,14 @@ async function earthZoom(zoom) {
 }
 async function earthToggle3D() {
   await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({toggle_3d:true}) });
+  refresh();
+}
+async function earthTogglePlanes() {
+  await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({toggle_planes:true}) });
+  refresh();
+}
+async function earthToggleDN() {
+  await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({toggle_day_night:true}) });
   refresh();
 }
 async function earthFind() {
