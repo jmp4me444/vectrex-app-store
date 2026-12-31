@@ -181,11 +181,11 @@ setInterval(()=>{
   const segs=modeEl.value==='cam'?makeCam():makeSim(performance.now()/1000);
   if(segs.length){
     drawSegs(txCtx,txCv,segs); txC++;
-    if(ws&&ws.readyState===WebSocket.OPEN){
+    if(ws&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4096){
       ws.send(packUdp4242(modeEl.value==='cam'?2:1,segs));
     }
   }
-},150);
+},66);
 </script>
 </body>
 </html>
