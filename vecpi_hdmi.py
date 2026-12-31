@@ -6,13 +6,14 @@ Polls http://127.0.0.1/api/mirror and renders glowing Vectrex CRT vectors + tele
 """
 import json
 import math
+import mmap
 import os
 import threading
 import time
 import urllib.request
 
-os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
-os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 
@@ -217,26 +218,54 @@ def _render_idle(screen, W, H, t, f_lg, f_md, f_sm):
     screen.blit(t3, (cx - t3.get_width() // 2, H - 46))
 
 
+def _open_fb0():
+    """Open /dev/fb0 with exact resolution & pixel format (RGB565 or BGRA32)."""
+    with open("/sys/class/graphics/fb0/virtual_size") as f:
+        W, H = [int(x) for x in f.read().strip().split(",")]
+    with open("/sys/class/graphics/fb0/bits_per_pixel") as f:
+        bpp = int(f.read().strip())
+    stride = W * (bpp // 8)
+    try:
+        with open("/sys/class/graphics/fb0/stride") as f:
+            stride = int(f.read().strip())
+    except Exception:
+        pass
+    fd = os.open("/dev/fb0", os.O_RDWR)
+    fb_size = stride * H
+    mm = mmap.mmap(fd, fb_size, mmap.MAP_SHARED, mmap.PROT_WRITE | mmap.PROT_READ)
+    if bpp == 16:
+        surf = pygame.Surface((W, H), 0, 16, (0xF800, 0x07E0, 0x001F, 0))
+    else:
+        surf = pygame.Surface((W, H), 0, 32, (0x00FF0000, 0x0000FF00, 0x000000FF, 0))
+    return fd, mm, surf, W, H, stride
+
+
 def main():
     threading.Thread(target=_poller, daemon=True).start()
     while True:
+        fd = None
+        mm = None
         try:
+            if not os.path.exists("/dev/fb0"):
+                time.sleep(3.0)
+                continue
             pygame.init()
-            pygame.mouse.set_visible(False)
-            info = pygame.display.Info()
-            W, H = max(640, info.current_w), max(480, info.current_h)
-            screen = pygame.display.set_mode((W, H), pygame.FULLSCREEN)
-            clock = pygame.time.Clock()
-            f_xl = pygame.font.SysFont("monospace", 56, bold=True)
-            f_lg = pygame.font.SysFont("monospace", 28, bold=True)
-            f_md = pygame.font.SysFont("monospace", 21, bold=True)
-            f_sm = pygame.font.SysFont("monospace", 16, bold=True)
+            # Hide blinking Linux console cursor on tty1
+            try:
+                with open("/dev/tty1", "wb") as tty:
+                    tty.write(b"\x1b[?25l")
+            except Exception:
+                pass
+            fd, mm, screen, W, H, stride = _open_fb0()
+            sc = H / 720.0
+            f_xl = pygame.font.SysFont("monospace", max(36, int(56 * sc)), bold=True)
+            f_lg = pygame.font.SysFont("monospace", max(20, int(28 * sc)), bold=True)
+            f_md = pygame.font.SysFont("monospace", max(16, int(21 * sc)), bold=True)
+            f_sm = pygame.font.SysFont("monospace", max(13, int(16 * sc)), bold=True)
             road_phase = 0.0
 
             while True:
-                for ev in pygame.event.get():
-                    if ev.type == pygame.QUIT:
-                        return
+                t0 = time.monotonic()
                 with _state_lock:
                     app = _state["app"]
                     e = dict(_state["earth"])
@@ -249,15 +278,29 @@ def main():
                     _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm)
                 else:
                     _render_idle(screen, W, H, time.monotonic(), f_lg, f_md, f_sm)
-                pygame.display.flip()
-                clock.tick(30 if app != "idle" else 10)
+                raw = screen.get_view("0").raw
+                mm.seek(0)
+                mm.write(raw[:len(mm)])
+                target_dt = 0.045 if app != "idle" else 0.16
+                dt = time.monotonic() - t0
+                if dt < target_dt:
+                    time.sleep(target_dt - dt)
         except Exception:
+            if mm is not None:
+                try:
+                    mm.close()
+                except Exception:
+                    pass
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except Exception:
+                    pass
             try:
                 pygame.quit()
             except Exception:
                 pass
-            # If no HDMI display is attached yet, wait quietly with ~0% CPU
-            time.sleep(4.0)
+            time.sleep(3.0)
 
 
 if __name__ == "__main__":
