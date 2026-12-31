@@ -628,7 +628,7 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
-    <h2>🏎️ Vector Drive Pi (BT Pad + 2P + Ghost + Audio)</h2>
+    <h2>🏎️ PiDrive (BT Pad + 2P + Leaderboard + Audio)</h2>
     <div class="grid" style="margin-bottom:.6rem">
       <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
       <div class="kv"><div class="k">Global #1 Record</div><div class="v" id="drvTop">---</div></div>
@@ -687,7 +687,7 @@ function unlockBrowserAudio() {
   }
   if (webAudioCtx && webAudioCtx.state === 'suspended') webAudioCtx.resume();
   document.getElementById('drvAudioBtn').textContent = '🔊 PC Audio ON';
-  browserSpeak('Vector Drive audio ready!');
+  browserSpeak('PiDrive audio ready!');
 }
 let bestVoice = null;
 function pickBestVoice() {
