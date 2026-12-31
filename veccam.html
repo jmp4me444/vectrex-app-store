@@ -58,7 +58,7 @@
       <span>I agree to the disclaimer below</span>
     </label>
     <div style="font-size:12px;color:#9ca3af;line-height:1.55">
-      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any video, images, and text messages transmitted through VecCam 2-Way. 4-digit room codes are temporary and unauthenticated — anyone who enters the same room code can join. <strong>Optional Encryption:</strong> Enter the same secret passphrase on both VecCam Web and <code>http://vecpi.local</code> to enable full AES-256-GCM End-to-End Encryption (leave blank for standard TLS). Only share room codes with people you trust, and do not broadcast private or sensitive content. Video and messages are relayed live and are not recorded or stored by Vectrex App Store.
+      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any video, images, and text messages transmitted through VecCam 2-Way. 4-digit room codes are temporary and unauthenticated — anyone who enters the same room code can join. <strong>Optional Encryption:</strong> Enter the same secret passphrase on both VecCam Web and <code>http://vecpi.local</code> to enable full AES-256-GCM End-to-End Encryption (leave blank for standard TLS). Only share room codes with people you trust, and do not broadcast private or sensitive content. Video and messages are relayed live and are not recorded or stored by Vectrex App Store (only the disclaimer acceptance timestamp is logged on connect).
     </div>
   </div>
   <video id="video" autoplay playsinline></video>
@@ -152,7 +152,8 @@ connBtn.onclick=async()=>{
   const base=document.getElementById('wsUrl').value.trim();
   const room=document.getElementById('room').value.trim()||'1234';
   e2eeKey=await deriveE2eeKey(room, passEl.value.trim());
-  ws=new WebSocket(base+'?room='+encodeURIComponent(room));
+  const agreedAt=new Date().toISOString();
+  ws=new WebSocket(base+'?room='+encodeURIComponent(room)+'&agreed=1&agreed_at='+encodeURIComponent(agreedAt)+'&e2ee='+(e2eeKey?'1':'0'));
   ws.binaryType='arraybuffer';
   st.textContent='Connecting...';
   ws.onopen=()=>{ connBtn.textContent='Disconnect'; connBtn.classList.remove('primary'); st.textContent=(e2eeKey?'🔒 E2EE • ':'')+'Connected (room '+room+')'; };
