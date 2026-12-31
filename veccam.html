@@ -25,7 +25,7 @@
   <div class="bar">
     <input id="wsUrl" value="wss://veccam-relay.jmp4me.workers.dev/ws" style="width:270px" />
     <input id="room" value="1234" maxlength="12" style="width:72px" placeholder="Room" />
-    <input id="pass" type="password" maxlength="32" style="width:130px" placeholder="🔒 E2EE Pass" title="Optional shared passphrase for AES-256-GCM End-to-End Encryption" />
+    <input id="pass" type="password" maxlength="32" style="width:175px" placeholder="🔒 Optional Passphrase" title="Optional: enter the same secret passphrase on both sides for AES-256-GCM End-to-End Encryption" />
     <select id="mode">
       <option value="cam">Webcam Scanlines</option>
       <option value="sim">Test Pattern</option>
@@ -58,7 +58,7 @@
       <span>I agree to the disclaimer below</span>
     </label>
     <div style="font-size:12px;color:#9ca3af;line-height:1.55">
-      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any video, images, and text messages transmitted through VecCam 2-Way. 4-digit room codes are temporary and unauthenticated — anyone who enters the same room code can join. Only share room codes and connect with people you trust, and do not broadcast private or sensitive content. Video and messages are relayed live and are not recorded or stored by Vectrex App Store.
+      <strong>Disclaimer:</strong> Both the sender and the receiver are solely responsible for any video, images, and text messages transmitted through VecCam 2-Way. 4-digit room codes are temporary and unauthenticated — anyone who enters the same room code can join. <strong>Optional Encryption:</strong> Enter the same secret passphrase on both VecCam Web and <code>http://vecpi.local</code> to enable full AES-256-GCM End-to-End Encryption (leave blank for standard TLS). Only share room codes with people you trust, and do not broadcast private or sensitive content. Video and messages are relayed live and are not recorded or stored by Vectrex App Store.
     </div>
   </div>
   <video id="video" autoplay playsinline></video>

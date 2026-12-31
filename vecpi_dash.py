@@ -547,7 +547,7 @@ DASH_HTML = """<!doctype html>
     <h2>2-Way VecCam (Cloudflare Relay)</h2>
     <div class="row" style="margin-bottom:.6rem">
       <input type="text" id="roomIn" value="1234" maxlength="12" placeholder="Room" style="width:86px" />
-      <input type="password" id="passIn" maxlength="32" placeholder="🔒 E2EE Pass" style="width:135px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.6rem .75rem;font-family:monospace;font-size:.86rem" />
+      <input type="password" id="passIn" maxlength="32" placeholder="🔒 Optional Passphrase" style="width:175px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.6rem .75rem;font-family:monospace;font-size:.82rem" />
       <button class="btn ok" id="relayBtn" onclick="toggleRelay()">Connect Room</button>
       <button class="btn sec" id="txTestBtn" onclick="toggleTxTest()">Pi Test TX: OFF</button>
     </div>
