@@ -77,7 +77,8 @@ upload_ready = False
 upload_status = "Idle — ready to upload a .um2, .bin, or .vec file."
 upload_src_file = ""
 os_upd_state = {"busy": False, "count": -1, "status": "Not checked yet — tap Check Pi OS Updates."}
-DROP_DIR = "/home/jmp4me/vectrex"
+DROP_DIRS = ["/srv/vectrex", "/home/jmp4me/vectrex"]
+DROP_DIR = "/srv/vectrex" if os.path.isdir("/srv/vectrex") else "/home/jmp4me/vectrex"
 
 
 def get_ip():
@@ -232,7 +233,7 @@ def serial_worker():
                                 upload_status = f"Saved to UVMC2 SD:/{upload_path} ({len(upload_buf)} B, CRC-32 OK)!"
                                 if upload_src_file and os.path.exists(upload_src_file):
                                     try:
-                                        sent_dir = os.path.join(DROP_DIR, "sent")
+                                        sent_dir = os.path.join(os.path.dirname(upload_src_file), "sent")
                                         os.makedirs(sent_dir, exist_ok=True)
                                         os.replace(upload_src_file, os.path.join(sent_dir, os.path.basename(upload_src_file)))
                                     except Exception:
@@ -571,19 +572,26 @@ def drop_folder_worker():
     while True:
         time.sleep(1.5)
         try:
-            if not os.path.isdir(DROP_DIR):
-                continue
             with upload_lock:
                 if upload_ready:
                     continue
-            candidates = sorted(
-                f for f in os.listdir(DROP_DIR)
-                if f.lower().endswith(exts) and os.path.isfile(os.path.join(DROP_DIR, f))
-            )
-            if not candidates:
+            fpath = ""
+            fname = ""
+            active_dir = ""
+            for d in DROP_DIRS:
+                if not os.path.isdir(d):
+                    continue
+                cands = sorted(
+                    f for f in os.listdir(d)
+                    if f.lower().endswith(exts) and os.path.isfile(os.path.join(d, f))
+                )
+                if cands:
+                    active_dir = d
+                    fname = cands[0]
+                    fpath = os.path.join(d, fname)
+                    break
+            if not fpath:
                 continue
-            fname = candidates[0]
-            fpath = os.path.join(DROP_DIR, fname)
             sz1 = os.path.getsize(fpath)
             time.sleep(0.4)
             if not os.path.exists(fpath) or os.path.getsize(fpath) != sz1 or sz1 == 0:

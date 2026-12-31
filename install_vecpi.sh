@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -e
+echo "=== Installing VecPi Dashboard, UVMC2 Bridge & Windows Drop Share ==="
+sudo apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-serial python3-websockets python3-cryptography espeak-ng alsa-utils samba curl
+
+sudo mkdir -p /opt/vecpi /srv/vectrex
+sudo chmod 777 /srv/vectrex
+
+sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_dash.py -o /opt/vecpi/vecpi_dash.py
+sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_drive.py -o /opt/vecpi/vecpi_drive.py
+sudo chmod +x /opt/vecpi/vecpi_dash.py /opt/vecpi/vecpi_drive.py
+
+# Create Windows File Explorer drop share (\\vecpi.local\vectrex)
+if ! id -u vectrex >/dev/null 2>&1; then
+  sudo useradd -M -s /sbin/nologin vectrex || true
+fi
+(echo vectrex; echo vectrex) | sudo smbpasswd -s -a vectrex >/dev/null
+sudo smbpasswd -e vectrex >/dev/null
+if ! grep -q '^\[vectrex\]' /etc/samba/smb.conf; then
+  sudo tee -a /etc/samba/smb.conf >/dev/null <<'SMBEOF'
+
+[vectrex]
+   path = /srv/vectrex
+   browseable = yes
+   writeable = yes
+   guest ok = yes
+   create mask = 0666
+   directory mask = 0777
+   force user = vectrex
+SMBEOF
+fi
+sudo chown -R vectrex:vectrex /srv/vectrex
+sudo systemctl enable --now smbd
+sudo systemctl restart smbd
+
+sudo tee /etc/systemd/system/vecpi-dash.service >/dev/null <<'EOF'
+[Unit]
+Description=VecPi Web Dashboard and UVMC2 USB Serial Bridge
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/vecpi/vecpi_dash.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now vecpi-dash.service
+echo ""
+echo "=== VecPi Installed & Running! ==="
+echo "Web Dashboard:   http://vecpi.local"
+echo "Windows Share:   \\vecpi.local\vectrex  (user: vectrex / pass: vectrex)"
