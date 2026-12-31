@@ -25,6 +25,11 @@ except ImportError:
     serial = None
 
 try:
+    import vecpi_drive
+except ImportError:
+    vecpi_drive = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -173,6 +178,8 @@ def serial_worker():
                         continue
                     ser_state["rx_lines"] += 1
                     ser_state["last_rx"] = line
+                    if vecpi_drive and vecpi_drive.handle_vectrex_line(line):
+                        continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
                     elif line == "UPLOAD_POLL":
@@ -619,6 +626,24 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🏎️ Vector Drive Pi (BT Pad + 2P + Ghost + Audio)</h2>
+    <div class="grid" style="margin-bottom:.6rem">
+      <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
+      <div class="kv"><div class="k">Global #1 Record</div><div class="v" id="drvTop">---</div></div>
+    </div>
+    <div class="row" style="margin-bottom:.55rem">
+      <input type="text" id="drvName" value="VECPI" maxlength="10" placeholder="Name" style="width:95px" />
+      <input type="text" id="drvRoom" value="1234" maxlength="12" placeholder="2P Room" style="width:80px" />
+      <button class="btn ok" id="drv2pBtn" onclick="toggleDrv2p()">2P Online: OFF</button>
+    </div>
+    <div class="row">
+      <button class="btn sec" id="drvVoiceBtn" onclick="toggleDrvVoice()">Voice Callouts: ON</button>
+      <button class="btn sec" id="drvMusicBtn" onclick="toggleDrvMusic()">Synthwave: OFF</button>
+    </div>
+    <div class="status" id="drvLb">Leaderboard loading...</div>
+  </div>
+
+  <div class="card">
     <h2>Wireless UVMC2 Uploader (via vecwifi.um2)</h2>
     <div class="row" style="margin-bottom:.5rem">
       <input type="file" id="upFile" accept=".um2,.bin,.vec,.v4e" style="flex:1;color:#e6fbff" />
@@ -649,7 +674,7 @@ DASH_HTML = """<!doctype html>
   </div>
 
 <script>
-let relayOn = false, txTestOn = false;
+let relayOn = false, txTestOn = false, drv2pOn = false, drvVoiceOn = true, drvMusicOn = false;
 async function refresh() {
   try {
     const r = await fetch('/api/status');
@@ -667,6 +692,19 @@ async function refresh() {
     document.getElementById('txTestBtn').textContent = 'Pi Test TX: ' + (txTestOn ? 'ON' : 'OFF');
     document.getElementById('relaySt').textContent = d.relay.status;
     if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
+    if (d.drive) {
+      document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
+      document.getElementById('drvTop').textContent = d.drive.top_score ? (d.drive.top_name + ' • ' + d.drive.top_score) : 'No scores yet';
+      drv2pOn = !!d.drive.online_2p;
+      drvVoiceOn = !!d.drive.voice_on;
+      drvMusicOn = !!d.drive.music_on;
+      document.getElementById('drv2pBtn').textContent = drv2pOn ? ('2P Room ' + d.drive.room + ' (' + d.drive.peers + 'p)') : '2P Online: OFF';
+      document.getElementById('drv2pBtn').className = drv2pOn ? 'btn danger' : 'btn ok';
+      document.getElementById('drvVoiceBtn').textContent = 'Voice Callouts: ' + (drvVoiceOn ? 'ON' : 'OFF');
+      document.getElementById('drvMusicBtn').textContent = 'Synthwave: ' + (drvMusicOn ? 'ON' : 'OFF');
+      const lb = (d.drive.leaderboard || []).slice(0, 5).map((r, i) => `#${i+1} ${r.name} ${r.score} (S${r.stage})`).join(' | ');
+      document.getElementById('drvLb').textContent = lb || 'Global leaderboard ready — finish a race to post #1!';
+    }
   } catch (e) {
     document.getElementById('usb').textContent = 'Offline / Rebooting...';
   }
@@ -679,6 +717,20 @@ async function toggleRelay() {
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ enabled: !relayOn, room, passphrase })
   });
+  refresh();
+}
+async function toggleDrv2p() {
+  const room = document.getElementById('drvRoom').value.trim() || '1234';
+  const player_name = document.getElementById('drvName').value.trim() || 'VECPI';
+  await fetch('/api/drive', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({online_2p:!drv2pOn, room, player_name}) });
+  refresh();
+}
+async function toggleDrvVoice() {
+  await fetch('/api/drive', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({voice_on:!drvVoiceOn}) });
+  refresh();
+}
+async function toggleDrvMusic() {
+  await fetch('/api/drive', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({music_on:!drvMusicOn}) });
   refresh();
 }
 async function toggleTxTest() {
@@ -926,6 +978,7 @@ class Handler(BaseHTTPRequestHandler):
                 "relay": relay_state,
                 "upload_ready": upload_ready,
                 "upload_status": upload_status,
+                "drive": vecpi_drive.drive_state if vecpi_drive else {},
             })
         elif self.path.startswith("/cam"):
             self._html(CAM_HTML)
@@ -953,6 +1006,18 @@ class Handler(BaseHTTPRequestHandler):
             if "send_test" in data:
                 relay_state["send_test"] = bool(data["send_test"])
             self._json({"ok": True, "relay": relay_state})
+        elif self.path == "/api/drive":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except Exception:
+                data = {}
+            if vecpi_drive:
+                vecpi_drive.update_config(data)
+                self._json({"ok": True, "drive": vecpi_drive.drive_state})
+            else:
+                self._json({"ok": False, "error": "vecpi_drive not loaded"}, 500)
         elif self.path == "/api/test_diamond":
             payload = (
                 f"STATUS STA {get_ip()}\n"
@@ -1012,4 +1077,6 @@ if __name__ == "__main__":
     threading.Thread(target=keyboard_worker, daemon=True).start()
     threading.Thread(target=frame_writer_worker, daemon=True).start()
     threading.Thread(target=drop_folder_worker, daemon=True).start()
+    if vecpi_drive:
+        vecpi_drive.start(serial_write)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()
