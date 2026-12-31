@@ -393,7 +393,10 @@ def handle_vectrex_line(line: str) -> bool:
         elif ev.startswith("CP"):
             set_lightbar(0, 255, 80)
             trigger_rumble(0x6000, 0x4000, 180)
-            speak_callout("Checkpoint! Time extended!")
+            zones = ["Coastal Highway", "Desert Canyon", "Neon City", "Alpine Pass", "Midnight Tunnel"]
+            parts = ev.split()
+            zname = zones[(int(parts[1]) - 1) % 5] if len(parts) >= 2 and parts[1].isdigit() else ""
+            speak_callout(f"Checkpoint! Time extended! Entering {zname}!" if zname else "Checkpoint! Time extended!")
             threading.Timer(1.0, lambda: set_lightbar(0, 180, 255)).start()
         elif ev == "TIMEUP":
             set_lightbar(180, 0, 255)
