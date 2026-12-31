@@ -410,14 +410,16 @@ def _project_globe(lat_deg, lon_deg, cam_lat, cam_lon, radius):
 
 
 def _proj3d(wx, wy, wz, cy, sy_a, cp, sp):
-    """True 3D perspective skyline projection (yaw orbit + pitch tilt)."""
+    """True right-side-up 3D perspective skyline projection (yaw orbit + pitch tilt)."""
     rx = wx * cy - wy * sy_a
     ry = wx * sy_a + wy * cy
+    # ry > 0 is farther away (toward top horizon), ry < 0 is closer (bottom foreground)
+    # wz > 0 is building height sticking straight UP toward the sky!
     dy = ry * sp + wz * cp
-    dz = -ry * cp + wz * sp + 175.0
-    if dz < 35.0:
+    dz = ry * cp - wz * sp + 195.0
+    if dz < 45.0:
         return None
-    inv = 160.0 / dz
+    inv = 175.0 / dz
     return (rx * inv, dy * inv + 4.0)
 
 
