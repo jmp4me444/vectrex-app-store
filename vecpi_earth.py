@@ -136,6 +136,24 @@ def select_target(idx_or_id):
             _speak_fn(f"Flying to {t['name'].title()}.")
 
 
+def _clip_line(x0, y0, x1, y1, xmin=-112.0, xmax=112.0, ymin=-96.0, ymax=102.0):
+    """Liang-Barsky line clip to safe Vectrex CRT viewport."""
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - xmin), (dx, xmax - x0), (-dy, y0 - ymin), (dy, ymax - y0)):
+        if p == 0.0:
+            if q < 0.0:
+                return None
+        else:
+            r = q / p
+            if p < 0.0:
+                if r > t1: return None
+                if r > t0: t0 = r
+            else:
+                if r < t0: return None
+                if r < t1: t1 = r
+    return (int(x0 + t0 * dx), int(y0 + t0 * dy), int(x0 + t1 * dx), int(y0 + t1 * dy))
+
 def _project(lat_deg, lon_deg, cam_lat, cam_lon, radius):
     """Orthographic 3D sphere projection -> (x, y, z_front). z > 0 means front hemisphere."""
     lat = math.radians(lat_deg)
@@ -187,35 +205,40 @@ def _render_frame():
     radius = 70.0 * _zoom
     segs = []
 
-    # 1. Outer horizon circle (24 segments)
-    rim_r = min(90.0, radius)
-    for i in range(24):
-        a0 = (i / 24.0) * 2.0 * math.pi
-        a1 = ((i + 1) / 24.0) * 2.0 * math.pi
-        segs.append((int(math.cos(a0) * rim_r), int(math.sin(a0) * rim_r),
-                     int(math.cos(a1) * rim_r), int(math.sin(a1) * rim_r), 55))
+    # 1. Outer Earth horizon circle at TRUE proportional radius (clipped cleanly to viewport)
+    for i in range(32):
+        a0 = (i / 32.0) * 2.0 * math.pi
+        a1 = ((i + 1) / 32.0) * 2.0 * math.pi
+        cl = _clip_line(math.cos(a0) * radius, math.sin(a0) * radius,
+                        math.cos(a1) * radius, math.sin(a1) * radius)
+        if cl:
+            segs.append((*cl, 58))
 
-    # 2. Subtle Latitude graticule (Equator + +/-40 deg)
+    # 2. Subtle Latitude graticule (Equator + +/-40 deg, clipped cleanly)
     for lat_g in (-40, 0, 40):
         prev = None
         for lon_g in range(-180, 181, 20):
             x, y, z = _project(lat_g, lon_g, _cur_lat, _cur_lon, radius)
-            if z > 0.02 and abs(x) <= 112 and abs(y) <= 104:
+            if z > 0.02:
                 if prev is not None:
-                    segs.append((int(prev[0]), int(prev[1]), int(x), int(y), 38 if lat_g else 48))
+                    cl = _clip_line(prev[0], prev[1], x, y)
+                    if cl:
+                        segs.append((*cl, 38 if lat_g else 48))
                 prev = (x, y)
             else:
                 prev = None
 
-    # 3. Real Continent Outlines (bright front-hemisphere wireframe!)
+    # 3. Real Continent Outlines (proportional to Earth rim, clipped cleanly to viewport)
     for poly in CONTINENTS:
         prev = None
         for lat_p, lon_p in poly:
             x, y, z = _project(lat_p, lon_p, _cur_lat, _cur_lon, radius)
-            if z > -0.02 and abs(x) <= 112 and abs(y) <= 104:
+            if z > -0.02:
                 if prev is not None:
-                    inten = 85 + int(max(0.0, z) * 40.0)
-                    segs.append((int(prev[0]), int(prev[1]), int(x), int(y), inten))
+                    cl = _clip_line(prev[0], prev[1], x, y)
+                    if cl:
+                        inten = 85 + int(max(0.0, z) * 40.0)
+                        segs.append((*cl, inten))
                 prev = (x, y)
             else:
                 prev = None
