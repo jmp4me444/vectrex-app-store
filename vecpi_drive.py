@@ -187,7 +187,7 @@ def find_gamepad_event():
                 if line.startswith("N: Name="):
                     name = line.split("=", 1)[1].strip().strip('"')
                 if line.startswith("H: Handlers="):
-                    for tok in line.split():
+                    for tok in line.split("=", 1)[1].split():
                         if tok.startswith("event"):
                             ev = "/dev/input/" + tok
             if ev:
