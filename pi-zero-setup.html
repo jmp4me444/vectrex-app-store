@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Raspberry Pi Zero 2 W Setup — Vectrex App Store</title>
+<style>
+  :root{
+    --bg:#060a12; --card:#0d1522; --border:#1e334a; --accent:#38e8ff;
+    --pi:#fb7185; --ok:#34d399; --warn:#fbbf24; --text:#e6f1ff; --muted:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.6;
+    padding:1.25rem; max-width:860px; margin:0 auto;
+  }
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;gap:.75rem;flex-wrap:wrap}
+  .back{
+    display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .95rem;
+    border-radius:999px;border:1px solid var(--border);background:var(--card);
+    color:var(--accent);text-decoration:none;font-weight:700;font-size:.88rem;
+  }
+  .back:hover{border-color:var(--accent)}
+  .hero{
+    border:1px solid rgba(251,113,133,.55);
+    background:linear-gradient(145deg,rgba(251,113,133,.14),rgba(13,21,34,.95));
+    border-radius:18px; padding:1.4rem 1.5rem; margin-bottom:1.25rem;
+  }
+  .hero h1{font-size:1.55rem;color:#fff;margin-bottom:.35rem}
+  .hero p{color:#cbd5e1;font-size:.95rem}
+  .card{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:1.2rem 1.35rem; margin-bottom:1rem;
+  }
+  h2{
+    font-size:1.08rem; color:var(--accent); margin-bottom:.65rem;
+    display:flex; align-items:center; gap:.5rem;
+  }
+  .badge{
+    display:inline-block; font-size:.72rem; font-weight:800; letter-spacing:.04em;
+    padding:2px 8px; border-radius:999px; background:rgba(251,113,133,.18);
+    color:#fda4af; border:1px solid rgba(251,113,133,.45);
+  }
+  ul, ol{padding-left:1.3rem;margin:.45rem 0}
+  li{margin:.35rem 0;color:#dbeafe}
+  code{
+    background:#070e18; border:1px solid #1b2e44; border-radius:6px;
+    padding:1px 6px; font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em; color:#7dd3fc;
+  }
+  pre{
+    background:#050a12; border:1px solid #1b2e44; border-radius:10px;
+    padding:.85rem 1rem; overflow-x:auto; margin:.6rem 0;
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.84rem;
+    color:#e2e8f0; line-height:1.5;
+  }
+  .note{
+    margin-top:.7rem; padding:.7rem .9rem; border-radius:10px;
+    background:rgba(56,232,255,.08); border-left:3px solid var(--accent);
+    font-size:.88rem; color:#cbd5e1;
+  }
+  .warn{
+    margin-top:.7rem; padding:.7rem .9rem; border-radius:10px;
+    background:rgba(251,191,36,.10); border-left:3px solid var(--warn);
+    font-size:.88rem; color:#fef3c7;
+  }
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="back" href="index.html">← Back to Vectrex App Store</a>
+    <a class="back" href="veccam.html">📹 Open 2-Way VecCam</a>
+  </div>
+
+  <div class="hero">
+    <span class="badge">UVMC2 COMPANION GUIDE</span>
+    <h1>🍓 Raspberry Pi Zero 2 W Setup for UVMC2</h1>
+    <p>Turn a Raspberry Pi Zero 2 W into a full 64-bit Linux Wi-Fi &amp; Bluetooth bridge for your 1982 Vectrex + UVMC2 — supporting fast wireless <code>.um2</code> uploads, live 2-way grayscale VecCam over Cloudflare Workers, and direct Bluetooth keyboard chat.</p>
+  </div>
+
+  <div class="card">
+    <h2>What You Need</h2>
+    <ul>
+      <li><strong>Raspberry Pi Zero 2 W</strong> (built-in 2.4 GHz Wi-Fi &amp; Bluetooth 4.2)</li>
+      <li><strong>Two separate microSD cards:</strong> Leave your UVMC2 microSD card <em>inside the UVMC2</em> for games &amp; menu. Use a separate microSD card (8 GB+) for the Pi's OS.</li>
+      <li><strong>Micro-USB data cable / OTG adapter</strong> connecting the Pi's inner <code>USB</code> (data) port to the UVMC2's USB-C port.</li>
+      <li><strong>Optional:</strong> USB wall charger for the Pi's outer <code>PWR IN</code> port (recommended for first boot), plus any Bluetooth keyboard for live typing on your Vectrex CRT.</li>
+    </ul>
+    <div class="note">Once flashed with Wi-Fi &amp; SSH enabled, the Pi's microSD card can stay sealed inside its case permanently — all updates, scripts, and reboots happen wirelessly over SSH.</div>
+  </div>
+
+  <div class="card">
+    <h2>Step 1 — Flash Raspberry Pi OS Lite (64-bit)</h2>
+    <ol>
+      <li>Install <a href="https://www.raspberrypi.com/software/" target="_blank" rel="noopener">Raspberry Pi Imager</a> (or run <code>winget install RaspberryPiFoundation.RaspberryPiImager</code> on Windows).</li>
+      <li>Choose <strong>Device:</strong> <code>Raspberry Pi Zero 2 W</code>.</li>
+      <li>Choose <strong>OS:</strong> <code>Raspberry Pi OS Lite (64-bit)</code> <em>(under Raspberry Pi OS (other))</em>.</li>
+      <li>Choose <strong>Storage:</strong> your Pi's microSD card <em>(double-check you did not select your UVMC2 SD card!)</em>.</li>
+      <li>Click <strong>Next → Edit Settings</strong>:
+        <ul>
+          <li><strong>Hostname:</strong> <code>vecpi</code></li>
+          <li><strong>Username &amp; Password:</strong> set your preferred login</li>
+          <li><strong>Configure wireless LAN:</strong> enter your <strong>2.4 GHz</strong> Wi-Fi SSID &amp; password <em>(Pi Zero 2 W is 2.4 GHz only)</em></li>
+          <li><strong>Services tab:</strong> check <strong>Enable SSH</strong> (password authentication). Leave <em>Raspberry Pi Connect</em> OFF to save RAM.</li>
+        </ul>
+      </li>
+      <li>Click <strong>Save → Yes</strong> to flash the card.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 — First Boot &amp; Verify Wi-Fi</h2>
+    <ol>
+      <li>Insert the flashed microSD card into the Pi Zero 2 W.</li>
+      <li>Power the Pi first via a USB wall charger on the outer <code>PWR IN</code> port and wait <strong>60–90 seconds</strong> while it resizes the card, reboots once, and joins your Wi-Fi.</li>
+      <li>From PowerShell / Terminal on your PC, verify it's online:
+        <pre>ping vecpi.local</pre>
+      </li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 — Enable USB Serial Gadget Mode (<code>/dev/ttyGS0</code>)</h2>
+    <p>Both the UVMC2 (<code>vecwifi_host</code>) and a stock Pi act as USB Hosts. Switching the Pi's inner <code>USB</code> port into <strong>USB Serial Gadget mode</strong> makes it appear to your UVMC2 just like an ESP32-S3 serial bridge — so all your existing <code>.um2</code> Wi-Fi apps work automatically!</p>
+    <p style="margin-top:.5rem">SSH into your Pi (<code>ssh &lt;user&gt;@vecpi.local</code>) and run:</p>
+    <pre># 1. Enable DWC2 peripheral mode under [all] in /boot/firmware/config.txt
+echo "dtoverlay=dwc2,dr_mode=peripheral" | sudo tee -a /boot/firmware/config.txt
+
+# 2. Load dwc2 + g_serial at boot in /boot/firmware/cmdline.txt
+sudo sed -i "s/rootwait/rootwait modules-load=dwc2,g_serial/" /boot/firmware/cmdline.txt
+
+# 3. Allow your user to access /dev/ttyGS0 and reboot
+sudo usermod -aG dialout $USER
+sudo reboot</pre>
+    <div class="note">After ~40 seconds, SSH back in and run <code>ls -l /dev/ttyGS0</code>. Seeing <code>crw-rw---- 1 root dialout ... /dev/ttyGS0</code> confirms USB Gadget Serial is live!</div>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 — Connect the Pi to Your UVMC2</h2>
+    <ol>
+      <li>Safely shut down the Pi (see Step 7), unplug any ESP32-S3 from the UVMC2, and connect the Pi's <strong>inner <code>USB</code> (data) port</strong> to the UVMC2's <strong>USB-C port</strong>.</li>
+      <li>Leave your UVMC2 microSD card inside the UVMC2 and power on your Vectrex.</li>
+      <li>If the Pi ever resets under heavy Wi-Fi load, keep a USB wall charger plugged into the Pi's outer <code>PWR IN</code> port.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 — Install Python Dependencies &amp; VecPi Bridge</h2>
+    <p>Install the two lightweight Python packages needed for serial communication and Cloudflare WebSocket streaming:</p>
+    <pre>sudo apt-get update
+sudo apt-get install -y python3-serial python3-websockets</pre>
+    <p>Run your VecPi bridge as a <code>systemd</code> service (<code>vecpi-dash.service</code>) on port <code>80</code> so it auto-starts on every boot. Once running, open <strong><code>http://vecpi.local</code></strong> from any PC or phone on your Wi-Fi to:</p>
+    <ul>
+      <li>Upload <code>.um2</code> / <code>.bin</code> / <code>.vec</code> files wirelessly to <code>vecwifi.um2</code> in ~2 seconds with CRC-32 verification</li>
+      <li>Connect your Vectrex to a 4-digit room code on the 2-way Cloudflare VecCam relay (paired with <a href="veccam.html">veccam.html</a>)</li>
+      <li>Monitor Pi CPU temperature, IP address, and <code>/dev/ttyGS0</code> status</li>
+      <li>Tap <strong>Safe Shutdown Pi</strong> or <strong>Reboot Pi</strong> with one click</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 — Optional: Pair a Bluetooth Keyboard for Live Vectrex Chat</h2>
+    <p>You can pair any Bluetooth keyboard directly to the Pi Zero 2 W so typing on the keyboard appears live on your 1982 Vectrex CRT and sends on Enter:</p>
+    <pre>sudo rfkill unblock bluetooth
+sudo bluetoothctl</pre>
+    <p>Put your Bluetooth keyboard into pairing mode, then inside <code>[bluetoothctl]&gt;</code>:</p>
+    <pre>power on
+agent DisplayOnly
+default-agent
+scan on
+# Wait for your keyboard's MAC address to appear, then:
+scan off
+pair &lt;KEYBOARD_MAC&gt;     # Type the 6-digit passkey on the BT keyboard + Enter
+trust &lt;KEYBOARD_MAC&gt;    # Enables automatic reconnect on every future boot
+connect &lt;KEYBOARD_MAC&gt;
+quit</pre>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 — Always Safely Shut Down Your Pi</h2>
+    <p>Unlike an ESP32 microcontroller, a Raspberry Pi runs a full Linux filesystem on its microSD card. Before turning off power, always shut it down cleanly using either:</p>
+    <ul>
+      <li>The one-tap <strong>Safe Shutdown Pi</strong> button on <code>http://vecpi.local</code>, <strong>or</strong></li>
+      <li>From PowerShell / Terminal:
+        <pre>ssh -t &lt;user&gt;@vecpi.local "sudo shutdown -h now"</pre>
+      </li>
+    </ul>
+    <div class="warn"><strong>Wait ~10–15 seconds</strong> until the Pi's green LED stops blinking and stays completely off before unplugging power or turning off your Vectrex.</div>
+  </div>
+</body>
+</html>
