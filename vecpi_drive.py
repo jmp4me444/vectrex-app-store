@@ -44,7 +44,41 @@ drive_state = {
     "top_name": "---",
     "ghost_pts": 0,
     "leaderboard": [],
+    "live_active": False,
+    "live_x": 0,
+    "live_dist": 0,
+    "live_speed": 0,
+    "live_stage": 1,
+    "live_zone": "Coastal Highway",
+    "live_evt": "",
+    "live_evt_ts": 0.0,
+    "live_rival_x": 0,
+    "live_rival_dz": 9999,
 }
+
+_last_drv_hb = 0.0
+_ZONES = ["Coastal Highway", "Desert Canyon", "Neon City", "Alpine Pass", "Midnight Tunnel"]
+
+def get_mirror_state() -> dict:
+    active = (time.monotonic() - _last_drv_hb) < 3.5
+    drive_state["live_active"] = active
+    return {
+        "active": active,
+        "x": drive_state["live_x"],
+        "dist": drive_state["live_dist"],
+        "speed": drive_state["live_speed"],
+        "stage": drive_state["live_stage"],
+        "zone": drive_state["live_zone"],
+        "evt": drive_state["live_evt"] if (time.monotonic() - drive_state["live_evt_ts"] < 1.8) else "",
+        "rival_x": drive_state["live_rival_x"],
+        "rival_dz": drive_state["live_rival_dz"],
+        "online_2p": drive_state["online_2p"],
+        "peers": drive_state["peers"],
+        "player_name": drive_state["player_name"],
+        "top_name": drive_state["top_name"],
+        "top_score": drive_state["top_score"],
+        "leaderboard": drive_state["leaderboard"][:5],
+    }
 
 _serial_write = None
 _pad_fd = None
@@ -358,6 +392,8 @@ async def drive_ws_loop():
                                     opp_x = int(d.get("x", 0))
                                     opp_d = int(d.get("d", 0))
                                     dz = opp_d - _my_dist
+                                    drive_state["live_rival_x"] = opp_x
+                                    drive_state["live_rival_dz"] = dz
                                     _serial_write(f"DRIVAL {opp_x} {dz}\n")
                             except Exception:
                                 pass
@@ -370,11 +406,16 @@ async def drive_ws_loop():
 
 def handle_vectrex_line(line: str) -> bool:
     """Called by vecpi_dash.py for every line from /dev/ttyGS0. Returns True if handled."""
-    global _my_dist, _my_x, _my_ghost_rec, _last_rec_t, _ghost_idx, _drive_ws_ver
+    global _my_dist, _my_x, _my_ghost_rec, _last_rec_t, _ghost_idx, _drive_ws_ver, _last_drv_hb
     if line.startswith("DRV_EVT "):
+        _last_drv_hb = time.monotonic()
         ev = line[8:].strip()
+        drive_state["live_evt"] = ev.split()[0]
+        drive_state["live_evt_ts"] = _last_drv_hb
         if ev == "START":
             _my_dist = 0
+            drive_state["live_stage"] = 1
+            drive_state["live_zone"] = _ZONES[0]
             _my_ghost_rec = []
             _ghost_idx = 0
             set_lightbar(0, 180, 255)
@@ -407,11 +448,18 @@ def handle_vectrex_line(line: str) -> bool:
 
     if line.startswith("DRV_POS "):
         # DRV_POS <x_centi> <total_dist> <speed> <stage>
+        _last_drv_hb = time.monotonic()
         parts = line.split()
         if len(parts) >= 5:
             _my_x = int(parts[1])
             _my_dist = int(parts[2])
             spd = int(parts[3])
+            stg = int(parts[4])
+            drive_state["live_x"] = _my_x
+            drive_state["live_dist"] = _my_dist
+            drive_state["live_speed"] = spd
+            drive_state["live_stage"] = stg
+            drive_state["live_zone"] = _ZONES[(max(1, stg) - 1) % 5]
             now = time.monotonic()
             # Record ghost point every 250ms
             if now - _last_rec_t >= 0.25 and len(_my_ghost_rec) < 500:

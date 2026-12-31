@@ -113,6 +113,29 @@ _osm_cache = {"lat": None, "lon": None, "span": None, "ways": [], "err": ""}
 _osm_fetching = False
 _osm_last_req = 0.0
 
+# Latest rendered frame for live /mirror second-screen display
+_frame_lock = threading.Lock()
+_last_frame = {"segs": [], "pins": [], "top": "PIEARTH", "bot": "", "ts": 0.0}
+
+def get_mirror_frame() -> dict:
+    with _frame_lock:
+        return {
+            "active": earth_state["active"],
+            "mode": earth_state["mode"],
+            "target": earth_state["target"],
+            "street": earth_state["street"],
+            "lat": earth_state["lat"],
+            "lon": earth_state["lon"],
+            "zoom": earth_state["zoom"],
+            "weather": earth_state["weather"],
+            "local_time": earth_state["local_time"],
+            "planes_cnt": earth_state["planes_cnt"],
+            "segs": list(_last_frame["segs"]),
+            "pins": list(_last_frame["pins"]),
+            "top": _last_frame["top"],
+            "bot": _last_frame["bot"],
+        }
+
 # Cached live aircraft overhead: list of (lat, lon, alt_ft, track_deg, callsign)
 _planes_lock = threading.Lock()
 _planes_list = []
@@ -1110,6 +1133,12 @@ def _render_frame():
         segs, pins, top, bot = _render_globe_mode()
 
     segs = segs[:195]
+    with _frame_lock:
+        _last_frame["segs"] = segs
+        _last_frame["pins"] = pins[:4]
+        _last_frame["top"] = top[:25]
+        _last_frame["bot"] = bot[:25]
+        _last_frame["ts"] = time.monotonic()
     out = ["PE_CLR\n"]
     chunk = []
     for x0, y0, x1, y1, inten in segs:

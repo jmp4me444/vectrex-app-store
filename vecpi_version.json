@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-6",
+  "version": "2026.12.31-7",
   "date": "Dec 31, 2026",
-  "notes": "PiEarth Pro: Live Airplanes Overhead (ADS-B), Bluetooth Keyboard Fly-Anywhere Search, Real-Time Day/Night Terminator, and Live Local Weather & Clock"
+  "notes": "Added Live Mirror second-screen display (/mirror) for PiEarth (exact CRT vectors + optional synced map) and PiDrive (live 3D vector highway + speedometer & leaderboard)"
 }

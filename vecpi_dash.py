@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-6"
+VECPI_VERSION = "2026.12.31-7"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -662,6 +662,9 @@ DASH_HTML = """<!doctype html>
   <div class="hero">
     <h1>⚡ VecPi — Pi Zero 2 W</h1>
     <div class="sub">UVMC2 USB Serial Gadget (/dev/ttyGS0) + 2-Way Cloudflare VecCam Relay</div>
+    <div class="row" style="margin-top:.7rem">
+      <a class="btn ok" href="/mirror" target="_blank" style="text-decoration:none">📺 Open Live Mirror (PiEarth / PiDrive)</a>
+    </div>
   </div>
 
   <div class="card">
@@ -1219,6 +1222,281 @@ setInterval(()=>{
 """
 
 
+MIRROR_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VecPi Live Mirror — PiEarth &amp; PiDrive</title>
+<style>
+  :root{--bg:#03060c;--card:#0a1220;--border:#1b3148;--accent:#38e8ff;--ok:#22c55e;--text:#e6f6ff;--muted:#7ea8bc}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+  .bar{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1rem;background:#070e18;border-bottom:1px solid var(--border);gap:.6rem;flex-wrap:wrap}
+  .title{font-weight:800;font-size:.95rem;color:#fff;display:flex;align-items:center;gap:.5rem}
+  .dot{width:10px;height:10px;border-radius:50%;background:#64748b;display:inline-block}
+  .dot.live{background:#22c55e;box-shadow:0 0 10px #22c55e}
+  .btns{display:flex;gap:.45rem;flex-wrap:wrap}
+  .btn{background:#102235;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:.38rem .72rem;font-size:.8rem;font-weight:700;cursor:pointer;text-decoration:none}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.on{background:#0e3a4d;border-color:var(--accent);color:#fff}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem;flex-wrap:wrap}
+  .crt-wrap{position:relative;width:min(76vh, 92vw);aspect-ratio:4/5;background:radial-gradient(circle at 50% 45%,#06131d 0%,#02060a 75%,#000 100%);border:2px solid #1e3a52;border-radius:26px;box-shadow:0 0 40px rgba(56,232,255,.16),inset 0 0 50px rgba(0,0,0,.85);overflow:hidden}
+  canvas{width:100%;height:100%;display:block}
+  .side{width:min(440px, 92vw);display:none;flex-direction:column;gap:.75rem}
+  .side.show{display:flex}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:.85rem 1rem}
+  .panel h3{font-size:.82rem;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem}
+  .kv{display:flex;justify-content:space-between;padding:.28rem 0;border-bottom:1px solid #132436;font-size:.86rem}
+  .kv:last-child{border-bottom:none}
+  .k{color:var(--muted)} .v{color:#fff;font-weight:700}
+  .map-box{height:300px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#050b14}
+  .map-box iframe{width:100%;height:100%;border:0}
+  .speed-big{font-size:2.6rem;font-weight:900;color:#38e8ff;text-shadow:0 0 18px rgba(56,232,255,.5);line-height:1}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="title"><span class="dot" id="liveDot"></span><span id="hdrTitle">VecPi Live Mirror — Standby</span></div>
+    <div class="btns">
+      <button class="btn on" id="sideBtn" onclick="toggleSide()">🗺️ Companion Panel: ON</button>
+      <button class="btn" id="colorBtn" onclick="cyclePhosphor()">✨ Phosphor: Cyan</button>
+      <button class="btn" onclick="goFS()">⛶ Fullscreen</button>
+      <a class="btn" href="/">← Dashboard</a>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="crt-wrap"><canvas id="crt" width="600" height="750"></canvas></div>
+    <div class="side show" id="sidePanel">
+      <div class="panel" id="earthPanel">
+        <h3>🌍 PiEarth Live Companion</h3>
+        <div class="kv"><span class="k">Mode</span><span class="v" id="eMode">---</span></div>
+        <div class="kv"><span class="k">Location / Street</span><span class="v" id="eLoc">---</span></div>
+        <div class="kv"><span class="k">Weather &amp; Time</span><span class="v" id="eWx">---</span></div>
+        <div class="kv"><span class="k">Live Airplanes</span><span class="v" id="ePl">0</span></div>
+        <div class="map-box" style="margin-top:.6rem"><iframe id="osmMap" title="Live Map"></iframe></div>
+      </div>
+      <div class="panel" id="drivePanel" style="display:none">
+        <h3>🏎️ PiDrive Telemetry</h3>
+        <div style="display:flex;align-items:baseline;gap:.5rem;margin:.3rem 0 .6rem">
+          <div class="speed-big" id="dSpd">0</div><span style="color:var(--muted);font-weight:700">MPH</span>
+        </div>
+        <div class="kv"><span class="k">Zone / Stage</span><span class="v" id="dZone">---</span></div>
+        <div class="kv"><span class="k">Distance</span><span class="v" id="dDist">0</span></div>
+        <div class="kv"><span class="k">Global #1</span><span class="v" id="dTop">---</span></div>
+        <div id="dLb" style="margin-top:.55rem;font-size:.78rem;color:#93c5fd;line-height:1.5"></div>
+      </div>
+    </div>
+  </div>
+<script>
+const cv = document.getElementById('crt'), ctx = cv.getContext('2d');
+let showSide = true, phIdx = 0;
+const PHOSPHORS = [
+  { name:'Cyan',  rgb:'140,242,255', glow:'#38e8ff' },
+  { name:'White', rgb:'235,248,255', glow:'#bfe8ff' },
+  { name:'Green', rgb:'110,255,155', glow:'#22c55e' },
+  { name:'Amber', rgb:'255,205,95',  glow:'#f59e0b' },
+];
+const ZONE_COLS = ['#38e8ff','#fb923c','#e879f9','#60a5fa','#22c55e'];
+let lastState = { app:'idle', earth:{}, drive:{} };
+let lastMapKey = '', roadPhase = 0;
+
+function toggleSide() {
+  showSide = !showSide;
+  document.getElementById('sidePanel').className = showSide ? 'side show' : 'side';
+  const b = document.getElementById('sideBtn');
+  b.textContent = showSide ? '🗺️ Companion Panel: ON' : '🗺️ Companion Panel: OFF';
+  b.className = showSide ? 'btn on' : 'btn';
+}
+function cyclePhosphor() {
+  phIdx = (phIdx + 1) % PHOSPHORS.length;
+  document.getElementById('colorBtn').textContent = '✨ Phosphor: ' + PHOSPHORS[phIdx].name;
+}
+function goFS() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+}
+
+function vx(x){ return (x + 128) * (cv.width / 256); }
+function vy(y){ return (128 - y) * (cv.height / 256); }
+
+function drawEarth(e) {
+  const ph = PHOSPHORS[phIdx];
+  ctx.fillStyle = 'rgba(2, 7, 13, 0.72)';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.lineCap = 'round';
+  ctx.shadowColor = ph.glow;
+  for (const s of (e.segs || [])) {
+    const a = Math.max(0.18, Math.min(1.0, s[4] / 127));
+    ctx.strokeStyle = `rgba(${ph.rgb},${a.toFixed(2)})`;
+    ctx.lineWidth = s[4] > 100 ? 2.4 : 1.55;
+    ctx.shadowBlur = s[4] > 95 ? 10 : 4;
+    ctx.beginPath();
+    ctx.moveTo(vx(s[0]), vy(s[1]));
+    ctx.lineTo(vx(s[2]), vy(s[3]));
+    ctx.stroke();
+  }
+  ctx.font = 'bold 16px ui-monospace,monospace';
+  ctx.fillStyle = `rgb(${ph.rgb})`;
+  ctx.shadowBlur = 12;
+  for (const p of (e.pins || [])) {
+    const px = vx(p[0]), py = vy(p[1]);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px-6,py); ctx.lineTo(px+6,py); ctx.moveTo(px,py-6); ctx.lineTo(px,py+6); ctx.stroke();
+    ctx.fillText(p[2], px + 10, py + 5);
+  }
+  ctx.font = 'bold 21px ui-monospace,monospace';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowBlur = 12;
+  ctx.fillText(e.top || 'PIEARTH', 24, 42);
+  ctx.fillText(e.bot || '', 24, cv.height - 26);
+  ctx.shadowBlur = 0;
+}
+
+function drawDrive(d) {
+  const spd = d.speed || 0, steer = (d.x || 0) / 100.0, stg = Math.max(1, d.stage || 1);
+  const col = ZONE_COLS[(stg - 1) % 5];
+  roadPhase = (roadPhase + 0.04 + spd * 0.0028) % 1.0;
+
+  ctx.fillStyle = d.evt === 'CRASH' ? 'rgba(90,8,12,0.55)' : 'rgba(3,7,14,0.68)';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  const W = cv.width, H = cv.height, horY = H * 0.38;
+  ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.lineWidth = 2;
+
+  // Horizon + Retro Sun / Mountains
+  ctx.beginPath(); ctx.moveTo(0, horY); ctx.lineTo(W, horY); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W*0.5 - steer*40, horY - 12, 44, Math.PI, 0); ctx.stroke();
+  const peaks = [0, 80, 165, 250, 340, 440, 520, 600];
+  const phs   = [0, 48, 22, 65, 30, 55, 25, 0];
+  ctx.beginPath(); ctx.moveTo(0, horY);
+  for (let i=0;i<peaks.length;i++) ctx.lineTo(peaks[i], horY - phs[i]);
+  ctx.stroke();
+
+  // 3D Perspective Highway Edges & Scrolling Dashed Centerline
+  const vanX = W * 0.5 - steer * 65;
+  const botL = W * 0.06 - steer * 110, botR = W * 0.94 - steer * 110;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(vanX - 14, horY); ctx.lineTo(botL, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(vanX + 14, horY); ctx.lineTo(botR, H); ctx.stroke();
+
+  // Scrolling road stripes & roadside pylons
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 10; i++) {
+    const t = ((i + roadPhase) / 10);
+    const p = t * t;
+    const y = horY + p * (H - horY);
+    const xl = (vanX - 14) + p * (botL - (vanX - 14));
+    const xr = (vanX + 14) + p * (botR - (vanX + 14));
+    const xm = (xl + xr) * 0.5;
+    if (i % 2 === 0) {
+      const y2 = horY + Math.min(1, (t+0.055)**2) * (H - horY);
+      ctx.beginPath(); ctx.moveTo(xm, y); ctx.lineTo(xm, y2); ctx.stroke();
+    }
+    const ph = 8 + p * 46;
+    ctx.beginPath(); ctx.moveTo(xl - 10 - p*25, y); ctx.lineTo(xl - 10 - p*25, y - ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xr + 10 + p*25, y); ctx.lineTo(xr + 10 + p*25, y - ph); ctx.stroke();
+  }
+
+  // 2P Rival Car if nearby
+  if (d.online_2p && d.rival_dz > -20 && d.rival_dz < 360) {
+    const rt = Math.max(0.05, Math.min(1, 1 - d.rival_dz / 360));
+    const rp = rt * rt;
+    const ry = horY + rp * (H - horY - 60);
+    const rx = vanX + ((d.rival_x - d.x) / 100) * (rp * 180);
+    const rw = 16 + rp * 54, rh = 10 + rp * 26;
+    ctx.strokeStyle = '#ff4fd8'; ctx.shadowColor = '#ff4fd8'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(rx - rw/2, ry - rh, rw, rh);
+    ctx.font = 'bold 14px monospace'; ctx.fillStyle = '#ff4fd8'; ctx.fillText('P2', rx - 9, ry - rh - 6);
+  }
+
+  // Player Vector Sports Car at bottom center
+  const cx = W * 0.5, cy = H - 78, tilt = steer * 10;
+  ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#38e8ff'; ctx.shadowBlur = 14; ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(cx - 58, cy + 28); ctx.lineTo(cx - 52, cy + 2); ctx.lineTo(cx - 32 + tilt, cy - 22);
+  ctx.lineTo(cx + 32 + tilt, cy - 22); ctx.lineTo(cx + 52, cy + 2); ctx.lineTo(cx + 58, cy + 28);
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 46, cy + 4); ctx.lineTo(cx + 46, cy + 4); ctx.stroke();
+
+  // Top & Bottom HUD
+  ctx.font = 'bold 24px ui-monospace,monospace'; ctx.fillStyle = '#fff';
+  ctx.fillText(`PIDRIVE  ${spd} MPH`, 24, 42);
+  ctx.font = 'bold 18px ui-monospace,monospace'; ctx.fillStyle = col;
+  ctx.fillText(`STAGE ${stg} • ${(d.zone||'').toUpperCase()}`, 24, 72);
+  if (d.evt) {
+    ctx.font = 'bold 30px ui-monospace,monospace'; ctx.fillStyle = d.evt==='CRASH' ? '#ff4444' : '#34d399';
+    ctx.fillText(d.evt + '!', W*0.5 - 65, H*0.30);
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawIdle() {
+  const ph = PHOSPHORS[phIdx];
+  ctx.fillStyle = '#02060b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = `rgba(${ph.rgb},0.45)`; ctx.shadowColor = ph.glow; ctx.shadowBlur = 12; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cv.width/2, cv.height/2 - 20, 120, 0, Math.PI*2); ctx.stroke();
+  ctx.font = 'bold 26px ui-monospace,monospace'; ctx.fillStyle = `rgb(${ph.rgb})`; ctx.textAlign = 'center';
+  ctx.fillText('VECPI LIVE MIRROR', cv.width/2, cv.height/2 - 28);
+  ctx.font = '16px ui-monospace,monospace'; ctx.fillStyle = '#94a3b8';
+  ctx.fillText('Launch PiEarth or PiDrive on Vectrex', cv.width/2, cv.height/2 + 10);
+  ctx.textAlign = 'left'; ctx.shadowBlur = 0;
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/mirror');
+    lastState = await r.json();
+    const live = lastState.app !== 'idle';
+    document.getElementById('liveDot').className = live ? 'dot live' : 'dot';
+    if (lastState.app === 'earth') {
+      const e = lastState.earth;
+      document.getElementById('hdrTitle').textContent = `🌍 PiEarth Live Mirror • ${e.mode}`;
+      document.getElementById('earthPanel').style.display = 'block';
+      document.getElementById('drivePanel').style.display = 'none';
+      document.getElementById('eMode').textContent = `${e.mode} (${e.zoom}x)`;
+      document.getElementById('eLoc').textContent = e.street || e.target || '---';
+      document.getElementById('eWx').textContent = (e.weather || '---') + ' ' + (e.local_time || '');
+      document.getElementById('ePl').textContent = (e.planes_cnt || 0) + ' overhead';
+      const mk = `${(e.lat||0).toFixed(3)},${(e.lon||0).toFixed(3)},${e.zoom>=2.4?'s':'g'}`;
+      if (mk !== lastMapKey && showSide) {
+        lastMapKey = mk;
+        const sp = e.zoom >= 2.4 ? Math.max(0.0015, 0.014 * Math.pow(0.55, e.zoom - 2.4)) : 18.0;
+        const la = e.lat || 0, lo = e.lon || 0;
+        document.getElementById('osmMap').src = `https://www.openstreetmap.org/export/embed.html?bbox=${(lo-sp).toFixed(5)},${(la-sp).toFixed(5)},${(lo+sp).toFixed(5)},${(la+sp).toFixed(5)}&layer=mapnik&marker=${la.toFixed(5)},${lo.toFixed(5)}`;
+      }
+    } else if (lastState.app === 'drive') {
+      const d = lastState.drive;
+      document.getElementById('hdrTitle').textContent = `🏎️ PiDrive Live Mirror • ${d.zone}`;
+      document.getElementById('earthPanel').style.display = 'none';
+      document.getElementById('drivePanel').style.display = 'block';
+      document.getElementById('dSpd').textContent = d.speed || 0;
+      document.getElementById('dZone').textContent = `Stage ${d.stage} • ${d.zone}`;
+      document.getElementById('dDist').textContent = (d.dist || 0).toLocaleString() + ' m';
+      document.getElementById('dTop').textContent = d.top_score ? `${d.top_name} • ${d.top_score}` : '---';
+      document.getElementById('dLb').innerHTML = (d.leaderboard||[]).map((r,i)=>`#${i+1} ${r.name} — ${r.score} (S${r.stage})`).join('<br>');
+    } else {
+      document.getElementById('hdrTitle').textContent = 'VecPi Live Mirror — Waiting for PiEarth / PiDrive';
+    }
+  } catch (e) {}
+  setTimeout(poll, lastState.app === 'idle' ? 600 : 75);
+}
+
+function anim() {
+  if (lastState.app === 'earth') drawEarth(lastState.earth);
+  else if (lastState.app === 'drive') drawDrive(lastState.drive);
+  else drawIdle();
+  requestAnimationFrame(anim);
+}
+poll();
+anim();
+</script>
+</body>
+</html>
+"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -1256,6 +1534,13 @@ class Handler(BaseHTTPRequestHandler):
                 "drive": vecpi_drive.drive_state if vecpi_drive else {},
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
             })
+        elif self.path == "/api/mirror":
+            ef = vecpi_earth.get_mirror_frame() if (vecpi_earth and hasattr(vecpi_earth, "get_mirror_frame")) else {"active": False}
+            df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
+            app = "earth" if ef.get("active") else ("drive" if df.get("active") else "idle")
+            self._json({"app": app, "earth": ef, "drive": df})
+        elif self.path.startswith("/mirror"):
+            self._html(MIRROR_HTML)
         elif self.path.startswith("/cam"):
             self._html(CAM_HTML)
         else:
