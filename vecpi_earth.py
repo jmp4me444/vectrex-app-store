@@ -534,15 +534,14 @@ def _render_street_mode():
                     else:
                         px, py = wx, wy
 
-            # 2. Extruded 3D buildings closest to crosshair (fill remaining budget up to 148 segs!)
-            h_boost = min(1.8, max(1.0, 0.0014 / max(0.00022, span)))
+            # 2. Extruded 3D buildings closest to crosshair (ALL vertical corners + mid-story band on tall towers!)
+            h_boost = min(2.4, max(1.1, 0.0018 / max(0.00022, span)))
             for kind, bldg_h, _name, pts in bldg_ways:
-                if len(segs) >= 148:
+                if len(segs) >= 165:
                     break
                 px = py = None
-                seg_idx = 0
                 for plat, plon in pts:
-                    if len(segs) >= 148:
+                    if len(segs) >= 165:
                         break
                     wx = ((plon - _cur_lon) / d_lon) * 96.0
                     wy = ((plat - _cur_lat) / span) * 86.0
@@ -551,7 +550,7 @@ def _render_street_mode():
                         continue
                     if px is not None:
                         dx, dy = wx - px, wy - py
-                        if dx * dx + dy * dy >= 10.0:
+                        if dx * dx + dy * dy >= 16.0:
                             a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
                             b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
                             if a and b:
@@ -561,15 +560,23 @@ def _render_street_mode():
                                 if ta and tb:
                                     cl0 = _clip_line(a[0], a[1], b[0], b[1])
                                     if cl0:
-                                        segs.append((*cl0, 48))   # building base
+                                        segs.append((*cl0, 62))   # building base
                                     cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
-                                    if cl1 and len(segs) < 148:
-                                        segs.append((*cl1, 118))  # bright 3D roof
-                                    if (seg_idx & 1) == 0 and len(segs) < 148:
+                                    if cl1 and len(segs) < 165:
+                                        segs.append((*cl1, 122))  # bright 3D roof
+                                    # Draw EVERY vertical corner wall edge so full 3D structure is unmistakable!
+                                    if len(segs) < 165:
                                         cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
                                         if cl2:
-                                            segs.append((*cl2, 78))  # vertical corner pillar
-                                    seg_idx += 1
+                                            segs.append((*cl2, 92))
+                                    # Mid-story floor band on tall towers when zoomed in close!
+                                    if h >= 34.0 and _zoom >= 5.2 and len(segs) < 165:
+                                        ma = _proj3d(px, py, h * 0.5, cy, sy_a, cp, sp)
+                                        mb = _proj3d(wx, wy, h * 0.5, cy, sy_a, cp, sp)
+                                        if ma and mb:
+                                            clm = _clip_line(ma[0], ma[1], mb[0], mb[1])
+                                            if clm:
+                                                segs.append((*clm, 54))
                             px, py = wx, wy
                     else:
                         px, py = wx, wy
@@ -625,21 +632,34 @@ def _render_street_mode():
                     else:
                         px, py = sx, sy
 
-            for _kind, _bldg_h, _name, pts in bldg_ways:
-                if len(segs) >= 190:
+            # 2.5D Extruded Buildings in 2D Street View when zoomed in (base + vertical sides + raised roof!)
+            do_25d = (_zoom >= 4.4)
+            ext_scale = min(1.35, max(0.45, (_zoom - 4.0) * 0.32)) if do_25d else 0.0
+            for _kind, bldg_h, _name, pts in bldg_ways:
+                if len(segs) >= 188:
                     break
+                ox = bldg_h * 0.22 * ext_scale
+                oy = bldg_h * 0.42 * ext_scale
                 px = py = None
                 for plat, plon in pts:
-                    if len(segs) >= 190:
+                    if len(segs) >= 188:
                         break
                     sx = ((plon - _cur_lon) / d_lon) * 106.0
                     sy = ((plat - _cur_lat) / span) * 82.0 + 8.0
                     if px is not None:
                         dx, dy = sx - px, sy - py
-                        if dx * dx + dy * dy >= 9.0:
+                        if dx * dx + dy * dy >= (14.0 if do_25d else 9.0):
                             cl = _clip_line(px, py, sx, sy)
                             if cl:
-                                segs.append((*cl, 74))
+                                segs.append((*cl, 58 if do_25d else 76))
+                            if do_25d and oy >= 3.0 and len(segs) < 188:
+                                cl_top = _clip_line(px + ox, py + oy, sx + ox, sy + oy)
+                                if cl_top:
+                                    segs.append((*cl_top, 114))
+                                if len(segs) < 188:
+                                    cl_side = _clip_line(px, py, px + ox, py + oy)
+                                    if cl_side:
+                                        segs.append((*cl_side, 84))
                             px, py = sx, sy
                     else:
                         px, py = sx, sy
