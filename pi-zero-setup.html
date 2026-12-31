@@ -147,11 +147,10 @@ sudo reboot</pre>
   </div>
 
   <div class="card">
-    <h2>Step 5 — Install Python Dependencies &amp; VecPi Bridge</h2>
-    <p>Install the two lightweight Python packages needed for serial communication and Cloudflare WebSocket streaming:</p>
-    <pre>sudo apt-get update
-sudo apt-get install -y python3-serial python3-websockets</pre>
-    <p>Run your VecPi bridge as a <code>systemd</code> service (<code>vecpi-dash.service</code>) on port <code>80</code> so it auto-starts on every boot. Once running, open <strong><code>http://vecpi.local</code></strong> from any PC or phone on your Wi-Fi to:</p>
+    <h2>Step 5 — Install VecPi Dashboard &amp; Bridge (1-Line Installer)</h2>
+    <p>Run this single command on your Pi over SSH — it installs <code>python3-serial</code> and <code>python3-websockets</code>, downloads <code>vecpi_dash.py</code>, and enables <code>vecpi-dash.service</code> to auto-start on every boot:</p>
+    <pre>curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi.sh | bash</pre>
+    <p>Once it finishes, open <strong><code>http://vecpi.local</code></strong> from any PC or phone on your Wi-Fi to:</p>
     <ul>
       <li>Upload <code>.um2</code> / <code>.bin</code> / <code>.vec</code> files wirelessly to <code>vecwifi.um2</code> in ~2 seconds with CRC-32 verification</li>
       <li>Connect your Vectrex to a 4-digit room code on the 2-way Cloudflare VecCam relay (paired with <a href="veccam.html">veccam.html</a>)</li>

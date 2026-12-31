@@ -1,0 +1,904 @@
+#!/usr/bin/env python3
+"""
+VecPi Web Dashboard + 2-Way VecCam Cloudflare Relay Bridge
+- http://vecpi.local      -> Dashboard, UVMC2 status, 2-Way VecCam Room connect, Safe Shutdown
+- http://vecpi.local/cam  -> 2-Way Browser Webcam Client (streams 5-byte binary UDP 4242 packets via Cloudflare)
+"""
+import asyncio
+import json
+import math
+import os
+import socket
+import struct
+import subprocess
+import threading
+import time
+import zlib
+from urllib.parse import urlparse, parse_qs
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import serial
+except ImportError:
+    serial = None
+
+try:
+    import websockets
+except ImportError:
+    websockets = None
+
+SERIAL_DEV = "/dev/ttyGS0"
+DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
+
+ser_lock = threading.Lock()
+ser_conn = None
+ser_state = {
+    "connected": False,
+    "rx_lines": 0,
+    "tx_lines": 0,
+    "last_rx": "",
+    "last_err": "",
+}
+
+relay_state = {
+    "enabled": False,
+    "connected": False,
+    "room": "1234",
+    "url": DEFAULT_RELAY,
+    "peers": 0,
+    "rx_frames": 0,
+    "tx_frames": 0,
+    "send_test": False,
+    "status": "Disconnected",
+}
+relay_cmd_ver = 0
+chat_out_q = []
+
+upload_lock = threading.Lock()
+upload_buf = b""
+upload_crc = 0
+upload_path = ""
+upload_ready = False
+upload_status = "Idle — ready to upload a .um2, .bin, or .vec file."
+
+
+def get_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+def get_temp_c():
+    try:
+        with open("/sys/class/thermal/thermal_zone0/temp") as f:
+            return round(int(f.read().strip()) / 1000.0, 1)
+    except Exception:
+        return None
+
+
+def get_uptime():
+    try:
+        with open("/proc/uptime") as f:
+            secs = int(float(f.read().split()[0]))
+        m, s = divmod(secs, 60)
+        h, m = divmod(m, 60)
+        return f"{h}h {m}m {s}s" if h else f"{m}m {s}s"
+    except Exception:
+        return "?"
+
+
+def serial_write(text):
+    global ser_conn
+    with ser_lock:
+        if ser_conn is None or not ser_conn.is_open:
+            return False
+        try:
+            ser_conn.write(text.encode("ascii", errors="ignore"))
+            ser_conn.flush()
+            ser_state["tx_lines"] += text.count("\n")
+            return True
+        except Exception as e:
+            ser_state["last_err"] = str(e)
+            ser_state["connected"] = False
+            try:
+                ser_conn.close()
+            except Exception:
+                pass
+            ser_conn = None
+            return False
+
+
+def serial_write_bytes(data: bytes):
+    global ser_conn
+    with ser_lock:
+        if ser_conn is None or not ser_conn.is_open:
+            return False
+        try:
+            ser_conn.write(data)
+            ser_conn.flush()
+            ser_state["tx_lines"] += 1
+            return True
+        except Exception as e:
+            ser_state["last_err"] = str(e)
+            ser_state["connected"] = False
+            try:
+                ser_conn.close()
+            except Exception:
+                pass
+            ser_conn = None
+            return False
+
+
+def serial_worker():
+    global ser_conn, upload_ready, upload_status
+    buf = b""
+    while True:
+        if serial is None:
+            ser_state["last_err"] = "pyserial not installed"
+            time.sleep(5)
+            continue
+        if not os.path.exists(SERIAL_DEV):
+            ser_state["connected"] = False
+            ser_state["last_err"] = f"{SERIAL_DEV} not present"
+            time.sleep(2)
+            continue
+        try:
+            with ser_lock:
+                if ser_conn is None or not ser_conn.is_open:
+                    ser_conn = serial.Serial(SERIAL_DEV, 921600, timeout=0.02)
+                    ser_state["connected"] = True
+                    ser_state["last_err"] = ""
+            chunk = ser_conn.read(ser_conn.in_waiting or 1)
+            if chunk:
+                buf += chunk
+                while b"\n" in buf:
+                    raw, buf = buf.split(b"\n", 1)
+                    line = raw.decode("ascii", errors="ignore").strip()
+                    if not line:
+                        continue
+                    ser_state["rx_lines"] += 1
+                    ser_state["last_rx"] = line
+                    if line == "STATUS":
+                        serial_write(f"STATUS STA {get_ip()}\n")
+                    elif line == "UPLOAD_POLL":
+                        with upload_lock:
+                            if upload_ready and upload_buf:
+                                serial_write(f"UPLOAD_READY {len(upload_buf)} {upload_crc:08X} {upload_path}\n")
+                            else:
+                                serial_write("UPLOAD_NONE\n")
+                    elif line.startswith("UPLOAD_CHUNK "):
+                        parts = line.split()
+                        with upload_lock:
+                            if not upload_ready or not upload_buf:
+                                serial_write("CHUNK_ERR NONE\n")
+                            elif len(parts) < 3:
+                                serial_write("CHUNK_ERR RANGE\n")
+                            else:
+                                off = int(parts[1]); req = min(2048, int(parts[2]))
+                                if off >= len(upload_buf):
+                                    serial_write("CHUNK_ERR RANGE\n")
+                                else:
+                                    chunk = upload_buf[off:off+req]
+                                    pct = int(((off + len(chunk)) * 100) / len(upload_buf))
+                                    upload_status = f"Streaming {upload_path} to Vectrex ({pct}%)..."
+                                    serial_write_bytes(f"CHUNK {len(chunk)}\n".encode("ascii") + chunk)
+                    elif line == "UPLOAD_PULL":
+                        with upload_lock:
+                            if not upload_ready or not upload_buf:
+                                serial_write("UPLOAD_ERR NONE\n")
+                            else:
+                                serial_write_bytes(f"UPLOAD_DATA {len(upload_buf)}\n".encode("ascii") + upload_buf + b"\nUPLOAD_EOF\n")
+                    elif line.startswith("VCHAT_TX "):
+                        msg = line[9:].strip()[:24]
+                        if msg:
+                            chat_out_q.append(msg)
+                    elif line.startswith("UPLOAD_DONE "):
+                        rest = line[12:].strip()
+                        with upload_lock:
+                            upload_ready = False
+                            if rest.startswith("OK"):
+                                upload_status = f"Saved to UVMC2 SD:/{upload_path} ({len(upload_buf)} B, CRC-32 OK)!"
+                            else:
+                                upload_status = f"Vectrex write error: {rest}"
+                        serial_write("ACK\n")
+        except Exception as e:
+            ser_state["connected"] = False
+            ser_state["last_err"] = str(e)
+            with ser_lock:
+                if ser_conn:
+                    try:
+                        ser_conn.close()
+                    except Exception:
+                        pass
+                    ser_conn = None
+            time.sleep(1.5)
+
+
+def pack_udp4242(mode, segs):
+    cnt = len(segs)
+    buf = bytearray(5 + cnt * 5)
+    buf[0] = 0xAA
+    buf[1] = 0x55
+    buf[2] = mode
+    buf[3] = cnt & 0xFF
+    buf[4] = (cnt >> 8) & 0xFF
+    off = 5
+    for x0, y0, x1, y1, inten in segs:
+        struct.pack_into("<bbbbB", buf, off, x0, y0, x1, y1, inten)
+        off += 5
+    return bytes(buf)
+
+
+latest_pkt_lock = threading.Lock()
+latest_pkt_event = threading.Event()
+latest_pkt_buf = None
+
+def enqueue_latest_pkt(pkt: bytes):
+    global latest_pkt_buf
+    if len(pkt) < 5 or pkt[0] != 0xAA or pkt[1] != 0x55:
+        return
+    with latest_pkt_lock:
+        latest_pkt_buf = pkt
+    latest_pkt_event.set()
+
+def unpack_and_forward(pkt: bytes):
+    enqueue_latest_pkt(pkt)
+
+def frame_writer_worker():
+    global latest_pkt_buf
+    while True:
+        latest_pkt_event.wait(timeout=0.5)
+        latest_pkt_event.clear()
+        with latest_pkt_lock:
+            pkt = latest_pkt_buf
+            latest_pkt_buf = None
+        if not pkt:
+            continue
+        cnt = pkt[3] | (pkt[4] << 8)
+        max_possible = (len(pkt) - 5) // 5
+        cnt = min(cnt, max_possible, 185)
+        lines = ["VCAM_CLR\n"]
+        off = 5
+        chunk = []
+        for _ in range(cnt):
+            x0, y0, x1, y1, inten = struct.unpack_from("<bbbbB", pkt, off)
+            off += 5
+            chunk.append(f"{x0 & 0xFF:02X}{y0 & 0xFF:02X}{x1 & 0xFF:02X}{y1 & 0xFF:02X}{inten & 0xFF:02X}")
+            if len(chunk) == 11:
+                lines.append("VB " + "".join(chunk) + "\n")
+                chunk.clear()
+        if chunk:
+            lines.append("VB " + "".join(chunk) + "\n")
+        lines.append("VCAM_END\n")
+        serial_write("".join(lines))
+        relay_state["rx_frames"] += 1
+        time.sleep(0.05)
+
+
+def make_pi_test_packet(t):
+    cx = int(42 * math.cos(t * 1.4))
+    cy = int(34 * math.sin(t * 1.9))
+    r = 32
+    a = t * 1.2
+    pts = []
+    for i in range(4):
+        ang = a + i * (math.pi / 2.0)
+        pts.append((max(-110, min(110, int(cx + math.cos(ang) * r))),
+                    max(-100, min(100, int(cy + math.sin(ang) * r)))))
+    segs = [
+        (pts[0][0], pts[0][1], pts[1][0], pts[1][1], 120),
+        (pts[1][0], pts[1][1], pts[2][0], pts[2][1], 120),
+        (pts[2][0], pts[2][1], pts[3][0], pts[3][1], 120),
+        (pts[3][0], pts[3][1], pts[0][0], pts[0][1], 120),
+        (0, 0, cx, cy, 90),
+    ]
+    return pack_udp4242(1, segs)
+
+
+async def relay_loop():
+    global relay_cmd_ver
+    while True:
+        if not relay_state["enabled"] or websockets is None:
+            relay_state["connected"] = False
+            relay_state["peers"] = 0
+            relay_state["status"] = "Disconnected" if websockets else "python3-websockets missing"
+            await asyncio.sleep(0.5)
+            continue
+
+        my_ver = relay_cmd_ver
+        room = relay_state["room"] or "1234"
+        url = f"{relay_state['url']}?room={room}"
+        relay_state["status"] = f"Connecting to room {room}..."
+        try:
+            async with websockets.connect(url, ping_interval=20, ping_timeout=20) as ws:
+                relay_state["connected"] = True
+                relay_state["status"] = f"Connected • Room {room}"
+
+                async def tx_task():
+                    while relay_state["enabled"] and my_ver == relay_cmd_ver:
+                        while chat_out_q:
+                            txt = chat_out_q.pop(0)
+                            await ws.send(json.dumps({"type": "chat", "from": "VECTREX", "text": txt}))
+                        if relay_state["send_test"]:
+                            pkt = make_pi_test_packet(time.monotonic())
+                            await ws.send(pkt)
+                            relay_state["tx_frames"] += 1
+                        await asyncio.sleep(0.16)
+
+                sender = asyncio.create_task(tx_task())
+                try:
+                    while relay_state["enabled"] and my_ver == relay_cmd_ver:
+                        try:
+                            msg = await asyncio.wait_for(ws.recv(), timeout=0.5)
+                        except asyncio.TimeoutError:
+                            continue
+                        def handle_text(txt_msg):
+                            try:
+                                d = json.loads(txt_msg)
+                                if "peers" in d:
+                                    relay_state["peers"] = int(d["peers"])
+                                    relay_state["status"] = f"Room {room} • {d['peers']} peer(s)"
+                                if d.get("type") == "chat" and d.get("text"):
+                                    clean = "".join(c for c in str(d["text"]).upper() if 32 <= ord(c) <= 95)[:24]
+                                    if clean:
+                                        serial_write(f"VCHAT {clean}\n")
+                            except Exception:
+                                pass
+
+                        if isinstance(msg, (bytes, bytearray)):
+                            latest = bytes(msg)
+                            while True:
+                                try:
+                                    nxt = await asyncio.wait_for(ws.recv(), timeout=0.001)
+                                    if isinstance(nxt, (bytes, bytearray)):
+                                        latest = bytes(nxt)
+                                    elif isinstance(nxt, str):
+                                        handle_text(nxt)
+                                except Exception:
+                                    break
+                            unpack_and_forward(latest)
+                        elif isinstance(msg, str):
+                            handle_text(msg)
+                finally:
+                    sender.cancel()
+        except Exception as e:
+            relay_state["connected"] = False
+            relay_state["peers"] = 0
+            relay_state["status"] = f"Reconnect ({e})"
+            await asyncio.sleep(2.0)
+
+
+
+# Built-in Linux evdev keyboard listener (zero external dependencies)
+KEYMAP = {
+    2:'1',3:'2',4:'3',5:'4',6:'5',7:'6',8:'7',9:'8',10:'9',11:'0',12:'-',13:'=',
+    16:'Q',17:'W',18:'E',19:'R',20:'T',21:'Y',22:'U',23:'I',24:'O',25:'P',
+    30:'A',31:'S',32:'D',33:'F',34:'G',35:'H',36:'J',37:'K',38:'L',39:';',40:"'",
+    44:'Z',45:'X',46:'C',47:'V',48:'B',49:'N',50:'M',51:',',52:'.',53:'/',57:' ',
+}
+SHIFT_MAP = {
+    2:'!',3:'@',4:'#',5:'$',6:'%',7:'^',8:'&',9:'*',10:'(',11:')',12:'_',13:'+',
+    39:':',40:'"',51:'<',52:'>',53:'?',
+}
+
+def find_keyboard_event():
+    try:
+        txt = open("/proc/bus/input/devices").read()
+    except Exception:
+        return None
+    for block in txt.split("\n\n"):
+        if "Keyboard" in block or ("kbd" in block and "vc4-hdmi" not in block):
+            for line in block.splitlines():
+                if line.startswith("H: Handlers="):
+                    for tok in line.split():
+                        if tok.startswith("event"):
+                            return "/dev/input/" + tok
+    return None
+
+def keyboard_worker():
+    # Linux 64-bit input_event: 24 bytes (<qqHHi -> tv_sec, tv_usec, type, code, value)
+    fmt = "<qqHHi"
+    sz = struct.calcsize(fmt)
+    buf = ""
+    shift = False
+    while True:
+        dev = find_keyboard_event()
+        if not dev:
+            time.sleep(2.0)
+            continue
+        try:
+            with open(dev, "rb") as f:
+                while True:
+                    raw = f.read(sz)
+                    if not raw or len(raw) < sz:
+                        break
+                    _s, _u, ev_type, code, val = struct.unpack(fmt, raw)
+                    if ev_type != 1:  # EV_KEY
+                        continue
+                    if code in (42, 54):  # LSHIFT / RSHIFT
+                        shift = (val != 0)
+                        continue
+                    if val not in (1, 2):  # press or repeat only
+                        continue
+                    if code == 14:  # BACKSPACE
+                        buf = buf[:-1]
+                        serial_write(f"VCHAT > {buf}\n" if buf else "VCHAT \n")
+                    elif code == 1:  # ESC
+                        buf = ""
+                        serial_write("VCHAT \n")
+                    elif code in (28, 96):  # ENTER / KPENTER
+                        msg = buf.strip()[:24]
+                        buf = ""
+                        if msg:
+                            chat_out_q.append(msg)
+                            serial_write(f"VCHAT > {msg}\n")
+                    else:
+                        ch = SHIFT_MAP.get(code) if shift else KEYMAP.get(code)
+                        if ch and len(buf) < 22:
+                            buf += ch
+                            serial_write(f"VCHAT > {buf}\n")
+        except Exception:
+            time.sleep(1.5)
+
+
+def start_relay_thread():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(relay_loop())
+
+
+DASH_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VecPi — Raspberry Pi Zero 2 W Dashboard</title>
+<style>
+  :root{--bg:#060c14;--card:#0c1622;--border:#1e3a52;--accent:#38e8ff;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--text:#e6fbff;--muted:#7ea8bc}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,monospace;background:var(--bg);color:var(--text);padding:1rem;max-width:620px;margin:0 auto;line-height:1.5}
+  .hero{border:1px solid var(--accent);background:linear-gradient(145deg,#081829,#0c263d);border-radius:16px;padding:1.1rem 1.25rem;margin-bottom:1rem;box-shadow:0 0 22px rgba(56,232,255,.15)}
+  h1{font-size:1.3rem;color:#fff}
+  .sub{font-size:.82rem;color:var(--muted);margin-top:.2rem}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem 1.15rem;margin-bottom:1rem}
+  h2{font-size:.95rem;color:var(--accent);margin-bottom:.6rem;text-transform:uppercase;letter-spacing:.05em}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;font-size:.86rem}
+  .kv{background:#07101a;border:1px solid #162b3e;border-radius:10px;padding:.55rem .7rem}
+  .k{font-size:.7rem;color:var(--muted);text-transform:uppercase}
+  .v{font-weight:700;margin-top:.1rem;word-break:break-all}
+  .row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
+  input[type=text]{background:#07101a;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.6rem .75rem;font-family:monospace;font-size:.9rem;width:110px}
+  .btn{flex:1;min-width:120px;padding:.68rem .95rem;border-radius:999px;border:none;font-weight:800;font-size:.86rem;cursor:pointer;background:var(--accent);color:#03121a;text-align:center;text-decoration:none}
+  .btn.ok{background:var(--ok);color:#03140e}
+  .btn.sec{background:#122538;color:var(--text);border:1px solid var(--border)}
+  .btn.warn{background:var(--warn);color:#1a1002}
+  .btn.danger{background:var(--err);color:#fff}
+  .status{margin-top:.7rem;padding:.6rem .75rem;border-radius:10px;background:#07101a;border:1px solid var(--border);font-size:.82rem;font-family:monospace}
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>⚡ VecPi — Pi Zero 2 W</h1>
+    <div class="sub">UVMC2 USB Serial Gadget (/dev/ttyGS0) + 2-Way Cloudflare VecCam Relay</div>
+  </div>
+
+  <div class="card">
+    <h2>2-Way VecCam (Cloudflare Relay)</h2>
+    <div class="row" style="margin-bottom:.6rem">
+      <input type="text" id="roomIn" value="1234" maxlength="12" placeholder="Room" />
+      <button class="btn ok" id="relayBtn" onclick="toggleRelay()">Connect Room</button>
+      <button class="btn sec" id="txTestBtn" onclick="toggleTxTest()">Pi Test TX: OFF</button>
+    </div>
+    <div class="row">
+      <a class="btn sec" href="https://jmp4me444.github.io/vectrex-app-store/veccam.html" target="_blank">Open Browser Webcam Client (/cam)</a>
+    </div>
+    <div class="status" id="relaySt">Disconnected</div>
+  </div>
+
+  <div class="card">
+    <h2>Live Pi &amp; UVMC2 Status</h2>
+    <div class="grid">
+      <div class="kv"><div class="k">IP Address</div><div class="v" id="ip">...</div></div>
+      <div class="kv"><div class="k">CPU Temp</div><div class="v" id="temp">...</div></div>
+      <div class="kv"><div class="k">Uptime</div><div class="v" id="up">...</div></div>
+      <div class="kv"><div class="k">USB Gadget</div><div class="v" id="usb">...</div></div>
+      <div class="kv"><div class="k">RX / TX Lines</div><div class="v" id="cnt">0 / 0</div></div>
+      <div class="kv"><div class="k">Relay RX / TX</div><div class="v" id="rcnt">0 / 0</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Wireless UVMC2 Uploader (via vecwifi.um2)</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <input type="file" id="upFile" accept=".um2,.bin,.vec,.v4e" style="flex:1;color:#e6fbff" />
+    </div>
+    <div class="row">
+      <input type="text" id="upPath" value="PORTS/UM2/game.um2" style="flex:1;width:auto" />
+      <button class="btn" onclick="doUpload()">Send to Vectrex</button>
+    </div>
+    <div class="status" id="upSt">Idle — ready to upload.</div>
+  </div>
+
+  <div class="card">
+    <h2>UVMC2 Serial Test</h2>
+    <div class="row">
+      <button class="btn" onclick="sendTest()">Send Test Diamond</button>
+      <button class="btn sec" onclick="sendStatus()">Send STATUS</button>
+    </div>
+    <div class="status" id="msg">Ready.</div>
+  </div>
+
+  <div class="card">
+    <h2>Safe Power Control</h2>
+    <div class="row">
+      <button class="btn warn" onclick="powerAction('reboot')">Reboot Pi</button>
+      <button class="btn danger" onclick="powerAction('shutdown')">Safe Shutdown Pi</button>
+    </div>
+    <div class="status" id="pwrMsg">Wait ~15s until the green LED stays completely off before unplugging power.</div>
+  </div>
+
+<script>
+let relayOn = false, txTestOn = false;
+async function refresh() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    document.getElementById('ip').textContent = d.ip;
+    document.getElementById('temp').textContent = d.temp_c != null ? d.temp_c + ' °C' : 'N/A';
+    document.getElementById('up').textContent = d.uptime;
+    document.getElementById('usb').textContent = d.serial.connected ? 'READY (/dev/ttyGS0)' : ('OFFLINE: ' + (d.serial.last_err || 'waiting'));
+    document.getElementById('cnt').textContent = d.serial.rx_lines + ' / ' + d.serial.tx_lines;
+    document.getElementById('rcnt').textContent = d.relay.rx_frames + ' / ' + d.relay.tx_frames;
+    relayOn = d.relay.enabled;
+    txTestOn = d.relay.send_test;
+    document.getElementById('relayBtn').textContent = relayOn ? 'Disconnect' : 'Connect Room';
+    document.getElementById('relayBtn').className = relayOn ? 'btn danger' : 'btn ok';
+    document.getElementById('txTestBtn').textContent = 'Pi Test TX: ' + (txTestOn ? 'ON' : 'OFF');
+    document.getElementById('relaySt').textContent = d.relay.status;
+    if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
+  } catch (e) {
+    document.getElementById('usb').textContent = 'Offline / Rebooting...';
+  }
+}
+async function toggleRelay() {
+  const room = document.getElementById('roomIn').value.trim() || '1234';
+  await fetch('/api/relay', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ enabled: !relayOn, room })
+  });
+  refresh();
+}
+async function toggleTxTest() {
+  await fetch('/api/relay', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ send_test: !txTestOn })
+  });
+  refresh();
+}
+async function sendTest() {
+  const r = await fetch('/api/test_diamond', { method: 'POST' });
+  const d = await r.json();
+  document.getElementById('msg').textContent = d.message;
+  refresh();
+}
+async function sendStatus() {
+  const r = await fetch('/api/send_status', { method: 'POST' });
+  const d = await r.json();
+  document.getElementById('msg').textContent = d.message;
+  refresh();
+}
+async function powerAction(act) {
+  if (!confirm('Are you sure you want to ' + act + ' VecPi?')) return;
+  document.getElementById('pwrMsg').textContent = act === 'shutdown' ? 'Shutting down... wait ~15s until green LED stays off!' : 'Rebooting... back in ~40s.';
+  try { await fetch('/api/' + act, { method: 'POST' }); } catch (e) {}
+}
+document.getElementById('upFile').onchange = () => {
+  const f = document.getElementById('upFile').files[0];
+  if (f) document.getElementById('upPath').value = 'PORTS/UM2/' + f.name;
+};
+async function doUpload() {
+  const f = document.getElementById('upFile').files[0];
+  if (!f) { alert('Choose a .um2/.bin/.vec file first'); return; }
+  const path = document.getElementById('upPath').value.trim() || ('PORTS/UM2/' + f.name);
+  document.getElementById('upSt').textContent = 'Uploading to VecPi...';
+  const r = await fetch('/api/upload?path=' + encodeURIComponent(path), { method: 'POST', body: f });
+  const d = await r.json();
+  document.getElementById('upSt').textContent = d.message || 'Done';
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
+"""
+
+CAM_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VecCam 2-Way (Cloudflare Binary Relay)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;background:#050507;color:#e5e7eb;font-family:ui-monospace,Menlo,Consolas,monospace}
+  h1{margin:0 0 10px;font-size:18px;letter-spacing:.06em}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  input,button,select{background:#11131a;color:#f3f4f6;border:1px solid #374151;border-radius:6px;padding:8px 10px;font-family:inherit;font-size:13px}
+  button{cursor:pointer;font-weight:700}
+  button.primary{background:#10b981;color:#03140e;border-color:#10b981}
+  .status{font-size:12px;color:#9ca3af;margin-left:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .card{background:#000;border:1px solid #27272a;border-radius:10px;padding:10px}
+  .ct{font-size:12px;color:#9ca3af;margin-bottom:8px;display:flex;justify-content:space-between}
+  canvas{width:100%;aspect-ratio:4/3;background:#000;border:1px solid #1f2937;border-radius:6px;display:block}
+  video{display:none}
+</style>
+</head>
+<body>
+  <h1>VECCAM // 2-WAY CLOUDFLARE BINARY RELAY</h1>
+  <div class="bar">
+    <input id="wsUrl" value="wss://veccam-relay.jmp4me.workers.dev/ws" style="width:310px" />
+    <input id="room" value="1234" maxlength="12" style="width:85px" />
+    <select id="mode">
+      <option value="cam">Webcam Scanlines</option>
+      <option value="sim">Test Pattern</option>
+    </select>
+    <button id="connBtn" class="primary">Connect &amp; Stream</button>
+    <span id="st" class="status">Disconnected</span>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="ct"><span>OUTGOING (TO PEER / VECTREX)</span><span id="txFps">0 fps</span></div><canvas id="txCv" width="320" height="240"></canvas></div>
+    <div class="card"><div class="ct"><span>INCOMING (FROM PEER / PI)</span><span id="rxFps">0 fps</span></div><canvas id="rxCv" width="320" height="240"></canvas></div>
+  </div>
+  <video id="video" autoplay playsinline></video>
+<script>
+const txCv=document.getElementById('txCv'), txCtx=txCv.getContext('2d');
+const rxCv=document.getElementById('rxCv'), rxCtx=rxCv.getContext('2d');
+const video=document.getElementById('video'), modeEl=document.getElementById('mode');
+const connBtn=document.getElementById('connBtn'), st=document.getElementById('st');
+const off=document.createElement('canvas'); off.width=64; off.height=48;
+const offCtx=off.getContext('2d',{willReadFrequently:true});
+let ws=null, stream=null, txC=0, rxC=0;
+
+setInterval(()=>{ document.getElementById('txFps').textContent=txC+' fps'; document.getElementById('rxFps').textContent=rxC+' fps'; txC=0; rxC=0; },1000);
+
+async function ensureCam(){
+  if(modeEl.value!=='cam'){ if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null;} return; }
+  if(stream) return;
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{width:160,height:120}}); video.srcObject=stream; }
+  catch(e){ alert('Webcam error: '+e.message); modeEl.value='sim'; }
+}
+modeEl.onchange=ensureCam;
+
+connBtn.onclick=async()=>{
+  if(ws){ ws.close(); return; }
+  await ensureCam();
+  const base=document.getElementById('wsUrl').value.trim();
+  const room=document.getElementById('room').value.trim()||'1234';
+  ws=new WebSocket(base+'?room='+encodeURIComponent(room));
+  ws.binaryType='arraybuffer';
+  st.textContent='Connecting...';
+  ws.onopen=()=>{ connBtn.textContent='Disconnect'; connBtn.classList.remove('primary'); st.textContent='Connected (room '+room+')'; };
+  ws.onmessage=(ev)=>{
+    if(typeof ev.data==='string'){
+      try{ const d=JSON.parse(ev.data); if(d.peers!=null) st.textContent='Room '+room+' • '+d.peers+' peer(s)'; }catch{}
+      return;
+    }
+    const segs=unpackUdp4242(new Uint8Array(ev.data));
+    if(segs.length){ drawSegs(rxCtx,rxCv,segs); rxC++; }
+  };
+  ws.onclose=()=>{ ws=null; connBtn.textContent='Connect & Stream'; connBtn.classList.add('primary'); st.textContent='Disconnected'; };
+  ws.onerror=()=>{ st.textContent='WebSocket error'; };
+};
+
+function clamp8(v){ return Math.max(-112,Math.min(112,Math.round(v))); }
+function packUdp4242(mode,segs){
+  const buf=new ArrayBuffer(5+segs.length*5), dv=new DataView(buf);
+  dv.setUint8(0,0xAA); dv.setUint8(1,0x55); dv.setUint8(2,mode);
+  dv.setUint16(3,segs.length,true);
+  let o=5;
+  for(const [x0,y0,x1,y1,inten] of segs){
+    dv.setInt8(o,clamp8(x0)); dv.setInt8(o+1,clamp8(y0));
+    dv.setInt8(o+2,clamp8(x1)); dv.setInt8(o+3,clamp8(y1));
+    dv.setUint8(o+4,inten); o+=5;
+  }
+  return buf;
+}
+function unpackUdp4242(u8){
+  if(u8.length<5||u8[0]!==0xAA||u8[1]!==0x55) return [];
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  const cnt=Math.min(dv.getUint16(3,true),Math.floor((u8.length-5)/5));
+  const out=[]; let o=5;
+  for(let i=0;i<cnt;i++){
+    out.push([dv.getInt8(o),dv.getInt8(o+1),dv.getInt8(o+2),dv.getInt8(o+3),dv.getUint8(o+4)]);
+    o+=5;
+  }
+  return out;
+}
+function drawSegs(ctx,cv,segs){
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.lineWidth=1.5;
+  for(const [x0,y0,x1,y1,inten] of segs){
+    const a=Math.max(0.18,Math.min(1,inten/110));
+    ctx.strokeStyle=`rgba(248,250,252,${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo((x0/224+0.5)*cv.width,(0.5-y0/208)*cv.height);
+    ctx.lineTo((x1/224+0.5)*cv.width,(0.5-y1/208)*cv.height);
+    ctx.stroke();
+  }
+}
+function makeSim(t){
+  const cx=42*Math.cos(t*1.4), cy=34*Math.sin(t*1.9), r=32, a=t*1.2, pts=[];
+  for(let i=0;i<4;i++){ const ang=a+i*Math.PI/2; pts.push([cx+Math.cos(ang)*r,cy+Math.sin(ang)*r]); }
+  return [
+    [pts[0][0],pts[0][1],pts[1][0],pts[1][1],120],
+    [pts[1][0],pts[1][1],pts[2][0],pts[2][1],120],
+    [pts[2][0],pts[2][1],pts[3][0],pts[3][1],120],
+    [pts[3][0],pts[3][1],pts[0][0],pts[0][1],120],
+    [0,0,cx,cy,90]
+  ];
+}
+function makeCam(){
+  if(!stream||video.readyState<2) return [];
+  offCtx.drawImage(video,0,0,off.width,off.height);
+  const {data}=offCtx.getImageData(0,0,off.width,off.height);
+  const w=off.width, h=off.height, segs=[], stepY=Math.max(1,Math.floor(h/22));
+  for(let y=0;y<h&&segs.length<115;y+=stepY){
+    const vy=clamp8((0.5-y/Math.max(1,h-1))*196);
+    let x=0;
+    while(x<w&&segs.length<115){
+      const i0=(y*w+(w-1-x))*4;
+      const b=0.299*data[i0]+0.587*data[i0+1]+0.114*data[i0+2];
+      if(b>=32){
+        const x0=x; let bSum=b, cnt=1;
+        while(x+1<w){
+          const iN=(y*w+(w-1-(x+1)))*4;
+          const bN=0.299*data[iN]+0.587*data[iN+1]+0.114*data[iN+2];
+          if(Math.abs(bN-(bSum/cnt))<36){ x++; bSum+=bN; cnt++; } else break;
+        }
+        const vx0=clamp8((x0/Math.max(1,w-1)-0.5)*216);
+        const vx1=clamp8((x/Math.max(1,w-1)-0.5)*216);
+        const inten=Math.max(24,Math.min(127,Math.floor((bSum/cnt)*0.5)));
+        segs.push([vx0,vy,vx1,vy,inten]);
+      }
+      x++;
+    }
+  }
+  return segs;
+}
+setInterval(()=>{
+  const segs=modeEl.value==='cam'?makeCam():makeSim(performance.now()/1000);
+  if(segs.length){
+    drawSegs(txCtx,txCv,segs); txC++;
+    if(ws&&ws.readyState===WebSocket.OPEN){
+      ws.send(packUdp4242(modeEl.value==='cam'?2:1,segs));
+    }
+  }
+},150);
+</script>
+</body>
+</html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def _json(self, obj, code=200):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _html(self, html):
+        body = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/api/status":
+            self._json({
+                "hostname": socket.gethostname(),
+                "ip": get_ip(),
+                "temp_c": get_temp_c(),
+                "uptime": get_uptime(),
+                "serial": ser_state,
+                "relay": relay_state,
+                "upload_ready": upload_ready,
+                "upload_status": upload_status,
+            })
+        elif self.path.startswith("/cam"):
+            self._html(CAM_HTML)
+        else:
+            self._html(DASH_HTML)
+
+    def do_POST(self):
+        global relay_cmd_ver
+        if self.path == "/api/relay":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except Exception:
+                data = {}
+            if "room" in data:
+                relay_state["room"] = str(data["room"]).strip()[:12] or "1234"
+                relay_cmd_ver += 1
+            if "enabled" in data:
+                relay_state["enabled"] = bool(data["enabled"])
+                relay_cmd_ver += 1
+            if "send_test" in data:
+                relay_state["send_test"] = bool(data["send_test"])
+            self._json({"ok": True, "relay": relay_state})
+        elif self.path == "/api/test_diamond":
+            payload = (
+                f"STATUS STA {get_ip()}\n"
+                "VCAM_CLR\n"
+                "VCAM 0 55 55 0\n"
+                "VCAM 55 0 0 -55\n"
+                "VCAM 0 -55 -55 0\n"
+                "VCAM -55 0 0 55\nVCAM_END\n"
+            )
+            ok = serial_write(payload)
+            self._json({"ok": ok, "message": "Sent test diamond to /dev/ttyGS0!" if ok else "Failed: /dev/ttyGS0 not open"})
+        elif self.path == "/api/send_status":
+            ok = serial_write(f"STATUS STA {get_ip()}\n")
+            self._json({"ok": ok, "message": f"Sent STATUS STA {get_ip()}" if ok else "Failed: /dev/ttyGS0 not open"})
+        elif self.path == "/api/reboot":
+            self._json({"ok": True})
+            threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "reboot"])).start()
+        elif self.path.startswith("/api/upload"):
+            global upload_buf, upload_crc, upload_path, upload_ready, upload_status
+            qs = parse_qs(urlparse(self.path).query)
+            dest = (qs.get("path", ["PORTS/UM2/game.um2"])[0] or "PORTS/UM2/game.um2").lstrip("/")
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b""
+            ctype = self.headers.get("Content-Type", "")
+            file_bytes = raw
+            if "multipart/form-data" in ctype and "boundary=" in ctype:
+                b = ("--" + ctype.split("boundary=")[1].split(";")[0].strip().strip('"')).encode("ascii")
+                for part in raw.split(b):
+                    if b"\r\n\r\n" in part and b"filename=" in part.split(b"\r\n\r\n", 1)[0]:
+                        body = part.split(b"\r\n\r\n", 1)[1]
+                        if body.endswith(b"\r\n"):
+                            body = body[:-2]
+                        file_bytes = body
+                        break
+            if not file_bytes:
+                self._json({"ok": False, "message": "Empty file"}, 400)
+                return
+            crc = zlib.crc32(file_bytes) & 0xFFFFFFFF
+            with upload_lock:
+                upload_buf = file_bytes
+                upload_crc = crc
+                upload_path = dest
+                upload_ready = True
+                upload_status = f"Buffered {len(file_bytes)} bytes (CRC {crc:08X}). Launch vecwifi.um2 on Vectrex to receive -> SD:/{dest}"
+            serial_write(f"UPLOAD_READY {len(file_bytes)} {crc:08X} {dest}\n")
+            self._json({"ok": True, "message": upload_status})
+        elif self.path == "/api/shutdown":
+            self._json({"ok": True})
+            threading.Timer(0.6, lambda: subprocess.Popen(["sudo", "shutdown", "-h", "now"])).start()
+        else:
+            self._json({"ok": False, "error": "not found"}, 404)
+
+
+if __name__ == "__main__":
+    threading.Thread(target=serial_worker, daemon=True).start()
+    threading.Thread(target=start_relay_thread, daemon=True).start()
+    threading.Thread(target=keyboard_worker, daemon=True).start()
+    threading.Thread(target=frame_writer_worker, daemon=True).start()
+    ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()
