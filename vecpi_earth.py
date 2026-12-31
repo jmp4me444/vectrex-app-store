@@ -184,11 +184,11 @@ def _render_frame():
     earth_state["lon"] = round(_cur_lon, 1)
     earth_state["zoom"] = round(_zoom, 2)
 
-    radius = 78.0 * _zoom
+    radius = 70.0 * _zoom
     segs = []
 
     # 1. Outer horizon circle (24 segments)
-    rim_r = min(104.0, radius)
+    rim_r = min(90.0, radius)
     for i in range(24):
         a0 = (i / 24.0) * 2.0 * math.pi
         a1 = ((i + 1) / 24.0) * 2.0 * math.pi
@@ -264,7 +264,7 @@ def _render_frame():
     lat_s = f"{abs(earth_state['iss_lat']):.0f}{'N' if earth_state['iss_lat']>=0 else 'S'}"
     lon_s = f"{abs(earth_state['iss_lon']):.0f}{'E' if earth_state['iss_lon']>=0 else 'W'}"
     top = f"PIEARTH ISS {lat_s} {lon_s}" if earth_state["iss_ok"] else "PIEARTH 3D GLOBE"
-    bot = f"{earth_state['target']} {earth_state['zoom']:.1f}X B3:NEXT"
+    bot = f"{earth_state['target'][:10]} B1/2:ZM B3:GO"
     out.append(f"PE_TOP {top[:25]}\n")
     out.append(f"PE_BOT {bot[:25]}\n")
     out.append("PE_END\n")
