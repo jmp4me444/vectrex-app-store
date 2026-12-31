@@ -396,13 +396,13 @@ async def relay_loop():
                                     pt = aes.decrypt(base64.b64decode(d["iv"]), base64.b64decode(d["ct"]), None)
                                     inner = json.loads(pt.decode("utf-8"))
                                     if inner.get("text"):
-                                        clean = "".join(c for c in str(inner["text"]).upper() if 32 <= ord(c) <= 95)[:24]
+                                        clean = "".join(c for c in str(inner["text"]).upper() if 32 <= ord(c) <= 95)[:20]
                                         if clean:
-                                            serial_write(f"VCHAT {clean}\n")
+                                            serial_write(f"VCHAT IN: {clean}\n")
                                 elif d.get("type") == "chat" and aes is None and d.get("text"):
-                                    clean = "".join(c for c in str(d["text"]).upper() if 32 <= ord(c) <= 95)[:24]
+                                    clean = "".join(c for c in str(d["text"]).upper() if 32 <= ord(c) <= 95)[:20]
                                     if clean:
-                                        serial_write(f"VCHAT {clean}\n")
+                                        serial_write(f"VCHAT IN: {clean}\n")
                             except Exception:
                                 pass
 
@@ -483,21 +483,21 @@ def keyboard_worker():
                         continue
                     if code == 14:  # BACKSPACE
                         buf = buf[:-1]
-                        serial_write(f"VCHAT > {buf}\n" if buf else "VCHAT \n")
+                        serial_write(f"VTYPE YOU> {buf}\n" if buf else "VTYPE \n")
                     elif code == 1:  # ESC
                         buf = ""
-                        serial_write("VCHAT \n")
+                        serial_write("VTYPE \n")
                     elif code in (28, 96):  # ENTER / KPENTER
-                        msg = buf.strip()[:24]
+                        msg = buf.strip()[:19]
                         buf = ""
                         if msg:
                             chat_out_q.append(msg)
-                            serial_write(f"VCHAT > {msg}\n")
+                            serial_write(f"VTYPE SENT: {msg}\n")
                     else:
                         ch = SHIFT_MAP.get(code) if shift else KEYMAP.get(code)
-                        if ch and len(buf) < 22:
+                        if ch and len(buf) < 19:
                             buf += ch
-                            serial_write(f"VCHAT > {buf}\n")
+                            serial_write(f"VTYPE YOU> {buf}\n")
         except Exception:
             time.sleep(1.5)
 
