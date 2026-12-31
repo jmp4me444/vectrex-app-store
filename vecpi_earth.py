@@ -197,8 +197,18 @@ def _fetch_osm_worker(lat: float, lon: float, span: float):
 
         parsed = []
         for tags, pts in ways_raw:
-            name = tags.get("name", "").strip()
-            clean_name = "".join(c.upper() for c in name if 32 <= ord(c) <= 126)[:18].strip() if name else ""
+            raw_name = (
+                tags.get("name:en")
+                or tags.get("int_name")
+                or tags.get("name")
+                or tags.get("addr:street")
+                or tags.get("ref")
+                or ""
+            ).strip()
+            clean_name = "".join(c.upper() for c in raw_name if 32 <= ord(c) <= 126)[:18].strip() if raw_name else ""
+            # Reject non-Latin strings that stripped down to punctuation like "-"
+            if sum(c.isalnum() for c in clean_name) < 2:
+                clean_name = ""
             if "highway" in tags:
                 hw = tags.get("highway", "")
                 prio = 0 if hw in ("motorway", "trunk", "primary", "secondary", "tertiary", "residential") else 1
@@ -411,6 +421,17 @@ def _proj3d(wx, wy, wz, cy, sy_a, cp, sp):
     return (rx * inv, dy * inv + 4.0)
 
 
+def _pt_seg_dist2(x0, y0, x1, y1) -> float:
+    """Squared distance from origin (0, 0) to line segment (x0,y0)-(x1,y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    l2 = dx * dx + dy * dy
+    if l2 <= 1e-6:
+        return x0 * x0 + y0 * y0
+    t = max(0.0, min(1.0, -(x0 * dx + y0 * dy) / l2))
+    px, py = x0 + t * dx, y0 + t * dy
+    return px * px + py * py
+
+
 def _find_nearest_street(ways, d_lon, span) -> str:
     """Find the named street or landmark closest to the center crosshair (0, 0)."""
     best_name = ""
@@ -418,16 +439,23 @@ def _find_nearest_street(ways, d_lon, span) -> str:
     for kind, _bh, name, pts in ways:
         if not name:
             continue
-        # Slightly prefer streets/roads over building names when equally close
-        bias = 0.72 if kind == "road" else 1.0
+        bias = 0.65 if kind == "road" else 1.0
+        px = py = None
         for plat, plon in pts:
             sx = ((plon - _cur_lon) / d_lon) * 100.0
             sy = ((plat - _cur_lat) / span) * 90.0
-            d2 = (sx * sx + sy * sy) * bias
-            if d2 < best_d2:
-                best_d2 = d2
-                best_name = name
-    return best_name if best_d2 < 3600.0 else ""
+            if px is not None:
+                d2 = _pt_seg_dist2(px, py, sx, sy) * bias
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_name = name
+            else:
+                d2 = (sx * sx + sy * sy) * bias
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_name = name
+            px, py = sx, sy
+    return best_name if best_d2 < 8500.0 else ""
 
 
 def _render_street_mode():
