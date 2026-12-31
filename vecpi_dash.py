@@ -1378,5 +1378,5 @@ if __name__ == "__main__":
     if vecpi_drive:
         vecpi_drive.start(serial_write)
     if vecpi_earth:
-        vecpi_earth.start(serial_write, vecpi_drive.speak_callout if vecpi_drive else None)
+        vecpi_earth.start(serial_write, None)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()
