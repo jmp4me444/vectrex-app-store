@@ -135,7 +135,7 @@ def serial_write_bytes(data: bytes):
 
 
 def serial_worker():
-    global ser_conn, upload_ready, upload_status
+    global ser_conn, upload_ready, upload_status, relay_cmd_ver
     buf = b""
     while True:
         if serial is None:
@@ -193,6 +193,13 @@ def serial_worker():
                                 serial_write("UPLOAD_ERR NONE\n")
                             else:
                                 serial_write_bytes(f"UPLOAD_DATA {len(upload_buf)}\n".encode("ascii") + upload_buf + b"\nUPLOAD_EOF\n")
+                    elif line.startswith("VROOM "):
+                        rc = line[6:].strip()[:12]
+                        if rc:
+                            relay_state["room"] = rc
+                            relay_state["enabled"] = True
+                            relay_cmd_ver += 1
+                            serial_write(f"ROOM_OK {rc}\n")
                     elif line.startswith("VCHAT_TX "):
                         msg = line[9:].strip()[:24]
                         if msg:
