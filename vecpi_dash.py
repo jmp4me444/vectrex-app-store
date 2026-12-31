@@ -30,6 +30,11 @@ except ImportError:
     vecpi_drive = None
 
 try:
+    import vecpi_earth
+except ImportError:
+    vecpi_earth = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -39,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-2"
+VECPI_VERSION = "2026.12.31-3"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -183,6 +188,8 @@ def serial_worker():
                     ser_state["rx_lines"] += 1
                     ser_state["last_rx"] = line
                     if vecpi_drive and vecpi_drive.handle_vectrex_line(line):
+                        continue
+                    if vecpi_earth and vecpi_earth.handle_vectrex_line(line):
                         continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
@@ -679,6 +686,19 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🌍 PiEarth (3D Globe + Live ISS Tracker)</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <button class="btn ok" onclick="earthGo('ISS')">🛰️ Track ISS</button>
+      <button class="btn sec" onclick="earthGo('NYC')">NYC</button>
+      <button class="btn sec" onclick="earthGo('LON')">London</button>
+      <button class="btn sec" onclick="earthGo('TYO')">Tokyo</button>
+      <button class="btn sec" onclick="earthGo('SYD')">Sydney</button>
+      <button class="btn sec" onclick="earthGo('FREE')">Spin</button>
+    </div>
+    <div class="status" id="earthSt">Launch piearth.um2 on Vectrex to start 3D globe.</div>
+  </div>
+
+  <div class="card">
     <h2>🏎️ PiDrive (BT Pad + 2P + Leaderboard + Audio)</h2>
     <div class="grid" style="margin-bottom:.6rem">
       <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
@@ -857,6 +877,10 @@ async function refresh() {
     document.getElementById('txTestBtn').textContent = 'Pi Test TX: ' + (txTestOn ? 'ON' : 'OFF');
     document.getElementById('relaySt').textContent = d.relay.status;
     if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
+    if (d.earth) {
+      const e = d.earth;
+      document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ISS: ' + e.iss_lat + ', ' + e.iss_lon + ' (' + e.iss_alt + ' km)';
+    }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
       document.getElementById('drvTop').textContent = d.drive.top_score ? (d.drive.top_name + ' • ' + d.drive.top_score) : 'No scores yet';
@@ -887,6 +911,10 @@ async function toggleRelay() {
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ enabled: !relayOn, room, passphrase })
   });
+  refresh();
+}
+async function earthGo(target) {
+  await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({target}) });
   refresh();
 }
 async function toggleDrv2p() {
@@ -1175,6 +1203,7 @@ class Handler(BaseHTTPRequestHandler):
                 "upload_ready": upload_ready,
                 "upload_status": upload_status,
                 "drive": vecpi_drive.drive_state if vecpi_drive else {},
+                "earth": vecpi_earth.earth_state if vecpi_earth else {},
             })
         elif self.path.startswith("/cam"):
             self._html(CAM_HTML)
@@ -1202,6 +1231,18 @@ class Handler(BaseHTTPRequestHandler):
             if "send_test" in data:
                 relay_state["send_test"] = bool(data["send_test"])
             self._json({"ok": True, "relay": relay_state})
+        elif self.path == "/api/earth":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except Exception:
+                data = {}
+            if vecpi_earth:
+                vecpi_earth.update_config(data)
+                self._json({"ok": True, "earth": vecpi_earth.earth_state})
+            else:
+                self._json({"ok": False, "error": "vecpi_earth not loaded"}, 500)
         elif self.path == "/api/drive":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -1233,7 +1274,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})
@@ -1302,4 +1343,6 @@ if __name__ == "__main__":
     threading.Thread(target=drop_folder_worker, daemon=True).start()
     if vecpi_drive:
         vecpi_drive.start(serial_write)
+    if vecpi_earth:
+        vecpi_earth.start(serial_write, vecpi_drive.speak_callout if vecpi_drive else None)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()

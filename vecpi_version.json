@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-2",
+  "version": "2026.12.31-3",
   "date": "Dec 31, 2026",
-  "notes": "PiDrive (no ghost), 1-click VecPi updater + Pi OS & Firmware update monitor"
+  "notes": "Added PiEarth 3D Wireframe Globe + Live ISS Tracker + World City Fly-To"
 }
