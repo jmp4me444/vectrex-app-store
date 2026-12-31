@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-3"
+VECPI_VERSION = "2026.12.31-4"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -686,14 +686,21 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
-    <h2>🌍 PiEarth (3D Globe + Live ISS Tracker)</h2>
+    <h2>🌍 PiEarth (3D Globe + Streets &amp; 3D Buildings)</h2>
     <div class="row" style="margin-bottom:.5rem">
       <button class="btn ok" onclick="earthGo('ISS')">🛰️ Track ISS</button>
       <button class="btn sec" onclick="earthGo('NYC')">NYC</button>
       <button class="btn sec" onclick="earthGo('LON')">London</button>
       <button class="btn sec" onclick="earthGo('TYO')">Tokyo</button>
+      <button class="btn sec" onclick="earthGo('PAR')">Paris</button>
       <button class="btn sec" onclick="earthGo('SYD')">Sydney</button>
       <button class="btn sec" onclick="earthGo('FREE')">Spin</button>
+    </div>
+    <div class="row" style="margin-bottom:.5rem">
+      <input type="text" id="earthSearch" placeholder="Fly to any city, landmark, or street address..." style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')earthFind()" />
+      <button class="btn ok" onclick="earthFind()">📍 Fly To</button>
+      <button class="btn sec" onclick="earthZoom(4.2)">🏙️ Street View</button>
+      <button class="btn sec" onclick="earthZoom(1.1)">🌍 Globe</button>
     </div>
     <div class="status" id="earthSt">Launch piearth.um2 on Vectrex to start 3D globe.</div>
   </div>
@@ -879,7 +886,8 @@ async function refresh() {
     if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
     if (d.earth) {
       const e = d.earth;
-      document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ISS: ' + e.iss_lat + ', ' + e.iss_lon + ' (' + e.iss_alt + ' km)';
+      const modeInfo = e.mode === 'STREETS & 3D' ? (`🏙️ STREETS & 3D (${e.osm_status || 'ok'})`) : (`🌍 GLOBE • ISS: ${e.iss_lat}, ${e.iss_lon}`);
+      document.getElementById('earthSt').textContent = (e.active ? '🟢 LIVE • ' : 'Idle • ') + e.target + ' • ' + modeInfo + ' • Zoom ' + e.zoom + 'x';
     }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
@@ -916,6 +924,19 @@ async function toggleRelay() {
 async function earthGo(target) {
   await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({target}) });
   refresh();
+}
+async function earthZoom(zoom) {
+  await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({zoom}) });
+  refresh();
+}
+async function earthFind() {
+  const q = document.getElementById('earthSearch').value.trim();
+  if (!q) return;
+  document.getElementById('earthSt').textContent = '🔎 Flying to ' + q + '...';
+  const r = await fetch('/api/earth', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({search:q}) });
+  const j = await r.json();
+  if (!j.ok) document.getElementById('earthSt').textContent = '❌ ' + (j.error || 'Not found');
+  else refresh();
 }
 async function toggleDrv2p() {
   const room = document.getElementById('drvRoom').value.trim() || '1234';
@@ -1239,8 +1260,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 data = {}
             if vecpi_earth:
-                vecpi_earth.update_config(data)
-                self._json({"ok": True, "earth": vecpi_earth.earth_state})
+                res = vecpi_earth.update_config(data) or {"ok": True}
+                res["earth"] = vecpi_earth.earth_state
+                self._json(res)
             else:
                 self._json({"ok": False, "error": "vecpi_earth not loaded"}, 500)
         elif self.path == "/api/drive":

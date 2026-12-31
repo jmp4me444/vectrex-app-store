@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-3",
+  "version": "2026.12.31-4",
   "date": "Dec 31, 2026",
-  "notes": "Added PiEarth 3D Wireframe Globe + Live ISS Tracker + World City Fly-To"
+  "notes": "PiEarth continuous zoom from 3D Globe down to live OpenStreetMap Streets & 3D Buildings + Any City/Address Search"
 }
