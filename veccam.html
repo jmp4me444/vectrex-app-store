@@ -23,8 +23,9 @@
 <body>
   <h1>VECCAM // 2-WAY CLOUDFLARE BINARY RELAY</h1>
   <div class="bar">
-    <input id="wsUrl" value="wss://veccam-relay.jmp4me.workers.dev/ws" style="width:310px" />
-    <input id="room" value="1234" maxlength="12" style="width:85px" />
+    <input id="wsUrl" value="wss://veccam-relay.jmp4me.workers.dev/ws" style="width:270px" />
+    <input id="room" value="1234" maxlength="12" style="width:72px" placeholder="Room" />
+    <input id="pass" type="password" maxlength="32" style="width:130px" placeholder="🔒 E2EE Pass" title="Optional shared passphrase for AES-256-GCM End-to-End Encryption" />
     <select id="mode">
       <option value="cam">Webcam Scanlines</option>
       <option value="sim">Test Pattern</option>
@@ -76,20 +77,55 @@ document.getElementById('resetBtn').onclick=()=>{
   zoomEl.oninput(); conEl.oninput();
 };
 const chatIn=document.getElementById('chatIn'), chatLog=document.getElementById('chatLog'), chatSt=document.getElementById('chatSt');
+const passEl=document.getElementById('pass');
+let e2eeKey=null;
+function b64Enc(u8){ let s=''; for(let i=0;i<u8.length;i++) s+=String.fromCharCode(u8[i]); return btoa(s); }
+function b64Dec(str){ const b=atob(str), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+async function deriveE2eeKey(room, pass){
+  if(!pass) return null;
+  const raw=new TextEncoder().encode('veccam-e2ee-v1:'+room+':'+pass);
+  const hash=await crypto.subtle.digest('SHA-256', raw);
+  return crypto.subtle.importKey('raw', hash, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
+}
+async function encryptBin(buf){
+  if(!e2eeKey) return buf;
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv}, e2eeKey, buf));
+  const out=new Uint8Array(2+12+ct.length);
+  out[0]=0xEE; out[1]=0x2E; out.set(iv,2); out.set(ct,14);
+  return out.buffer;
+}
+async function decryptBin(u8){
+  if(u8.length>=30 && u8[0]===0xEE && u8[1]===0x2E){
+    if(!e2eeKey) return null;
+    try{
+      const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.slice(2,14)}, e2eeKey, u8.slice(14));
+      return new Uint8Array(pt);
+    }catch{ return null; }
+  }
+  return e2eeKey ? null : u8;
+}
 function addChatLine(who, txt){
   const row=document.createElement('div');
   row.textContent=`[${who}] ${txt}`;
   chatLog.prepend(row);
   while(chatLog.children.length>5) chatLog.lastChild.remove();
 }
-function sendChat(){
+async function sendChat(){
   const txt=chatIn.value.trim().slice(0,24);
   if(!txt) return;
   if(!ws||ws.readyState!==WebSocket.OPEN){ chatSt.textContent='Connect first'; return; }
-  ws.send(JSON.stringify({type:'chat',from:'WEB',text:txt}));
+  if(e2eeKey){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv}, e2eeKey, new TextEncoder().encode(JSON.stringify({from:'WEB',text:txt}))));
+    ws.send(JSON.stringify({type:'e2ee_chat',iv:b64Enc(iv),ct:b64Enc(ct)}));
+    chatSt.textContent='🔒 Encrypted & sent';
+  } else {
+    ws.send(JSON.stringify({type:'chat',from:'WEB',text:txt}));
+    chatSt.textContent='Sent to Vectrex';
+  }
   addChatLine('YOU', txt.toUpperCase());
   chatIn.value='';
-  chatSt.textContent='Sent to Vectrex';
 }
 document.getElementById('chatSend').onclick=sendChat;
 chatIn.onkeydown=(e)=>{ if(e.key==='Enter') sendChat(); };
@@ -115,20 +151,29 @@ connBtn.onclick=async()=>{
   await ensureCam();
   const base=document.getElementById('wsUrl').value.trim();
   const room=document.getElementById('room').value.trim()||'1234';
+  e2eeKey=await deriveE2eeKey(room, passEl.value.trim());
   ws=new WebSocket(base+'?room='+encodeURIComponent(room));
   ws.binaryType='arraybuffer';
   st.textContent='Connecting...';
-  ws.onopen=()=>{ connBtn.textContent='Disconnect'; connBtn.classList.remove('primary'); st.textContent='Connected (room '+room+')'; };
-  ws.onmessage=(ev)=>{
+  ws.onopen=()=>{ connBtn.textContent='Disconnect'; connBtn.classList.remove('primary'); st.textContent=(e2eeKey?'🔒 E2EE • ':'')+'Connected (room '+room+')'; };
+  ws.onmessage=async(ev)=>{
     if(typeof ev.data==='string'){
       try{
         const d=JSON.parse(ev.data);
-        if(d.peers!=null) st.textContent='Room '+room+' • '+d.peers+' peer(s)';
-        if(d.type==='chat'&&d.text){ addChatLine(d.from||'VECTREX', d.text); chatSt.textContent='Message received'; }
+        if(d.peers!=null) st.textContent=(e2eeKey?'🔒 E2EE • ':'')+'Room '+room+' • '+d.peers+' peer(s)';
+        if(d.type==='e2ee_chat'&&e2eeKey&&d.iv&&d.ct){
+          const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64Dec(d.iv)}, e2eeKey, b64Dec(d.ct));
+          const inner=JSON.parse(new TextDecoder().decode(pt));
+          if(inner.text){ addChatLine(inner.from||'VECTREX', inner.text); chatSt.textContent='🔒 Decrypted message'; }
+        } else if(d.type==='chat'&&!e2eeKey&&d.text){
+          addChatLine(d.from||'VECTREX', d.text); chatSt.textContent='Message received';
+        }
       }catch{}
       return;
     }
-    const segs=unpackUdp4242(new Uint8Array(ev.data));
+    const raw=await decryptBin(new Uint8Array(ev.data));
+    if(!raw) return;
+    const segs=unpackUdp4242(raw);
     if(segs.length){ drawSegs(rxCtx,rxCv,segs); rxC++; }
   };
   ws.onclose=()=>{ ws=null; connBtn.textContent='Connect & Stream'; connBtn.classList.add('primary'); st.textContent='Disconnected'; };
@@ -222,12 +267,13 @@ function makeCam(){
   }
   return segs;
 }
-setInterval(()=>{
+setInterval(async()=>{
   const segs=modeEl.value==='cam'?makeCam():makeSim(performance.now()/1000);
   if(segs.length){
     drawSegs(txCtx,txCv,segs); txC++;
     if(ws&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4096){
-      ws.send(packUdp4242(modeEl.value==='cam'?2:1,segs));
+      const pkt=packUdp4242(modeEl.value==='cam'?2:1,segs);
+      ws.send(e2eeKey ? await encryptBin(pkt) : pkt);
     }
   }
 },100);

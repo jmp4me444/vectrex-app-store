@@ -5,6 +5,8 @@ VecPi Web Dashboard + 2-Way VecCam Cloudflare Relay Bridge
 - http://vecpi.local/cam  -> 2-Way Browser Webcam Client (streams 5-byte binary UDP 4242 packets via Cloudflare)
 """
 import asyncio
+import base64
+import hashlib
 import json
 import math
 import os
@@ -27,6 +29,11 @@ try:
 except ImportError:
     websockets = None
 
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    AESGCM = None
+
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
 
@@ -44,6 +51,7 @@ relay_state = {
     "enabled": False,
     "connected": False,
     "room": "1234",
+    "passphrase": "",
     "url": DEFAULT_RELAY,
     "peers": 0,
     "rx_frames": 0,
@@ -241,13 +249,40 @@ def pack_udp4242(mode, segs):
     return bytes(buf)
 
 
+def get_aesgcm():
+    pw = (relay_state.get("passphrase") or "").strip()
+    if not pw or AESGCM is None:
+        return None
+    room = relay_state.get("room") or "1234"
+    key = hashlib.sha256(f"veccam-e2ee-v1:{room}:{pw}".encode("utf-8")).digest()
+    return AESGCM(key)
+
+def decrypt_bin_pkt(pkt: bytes):
+    aes = get_aesgcm()
+    if len(pkt) >= 30 and pkt[0] == 0xEE and pkt[1] == 0x2E:
+        if aes is None:
+            return None
+        try:
+            return aes.decrypt(pkt[2:14], pkt[14:], None)
+        except Exception:
+            return None
+    return None if aes is not None else pkt
+
+def encrypt_bin_pkt(pkt: bytes) -> bytes:
+    aes = get_aesgcm()
+    if aes is None:
+        return pkt
+    iv = os.urandom(12)
+    return b"\xEE\x2E" + iv + aes.encrypt(iv, pkt, None)
+
 latest_pkt_lock = threading.Lock()
 latest_pkt_event = threading.Event()
 latest_pkt_buf = None
 
 def enqueue_latest_pkt(pkt: bytes):
     global latest_pkt_buf
-    if len(pkt) < 5 or pkt[0] != 0xAA or pkt[1] != 0x55:
+    pkt = decrypt_bin_pkt(pkt)
+    if not pkt or len(pkt) < 5 or pkt[0] != 0xAA or pkt[1] != 0x55:
         return
     with latest_pkt_lock:
         latest_pkt_buf = pkt
@@ -330,9 +365,15 @@ async def relay_loop():
                     while relay_state["enabled"] and my_ver == relay_cmd_ver:
                         while chat_out_q:
                             txt = chat_out_q.pop(0)
-                            await ws.send(json.dumps({"type": "chat", "from": "VECTREX", "text": txt}))
+                            aes = get_aesgcm()
+                            if aes is not None:
+                                iv = os.urandom(12)
+                                ct = aes.encrypt(iv, json.dumps({"from": "VECTREX", "text": txt}).encode("utf-8"), None)
+                                await ws.send(json.dumps({"type": "e2ee_chat", "iv": base64.b64encode(iv).decode("ascii"), "ct": base64.b64encode(ct).decode("ascii")}))
+                            else:
+                                await ws.send(json.dumps({"type": "chat", "from": "VECTREX", "text": txt}))
                         if relay_state["send_test"]:
-                            pkt = make_pi_test_packet(time.monotonic())
+                            pkt = encrypt_bin_pkt(make_pi_test_packet(time.monotonic()))
                             await ws.send(pkt)
                             relay_state["tx_frames"] += 1
                         await asyncio.sleep(0.16)
@@ -350,7 +391,15 @@ async def relay_loop():
                                 if "peers" in d:
                                     relay_state["peers"] = int(d["peers"])
                                     relay_state["status"] = f"Room {room} • {d['peers']} peer(s)"
-                                if d.get("type") == "chat" and d.get("text"):
+                                aes = get_aesgcm()
+                                if d.get("type") == "e2ee_chat" and aes is not None and d.get("iv") and d.get("ct"):
+                                    pt = aes.decrypt(base64.b64decode(d["iv"]), base64.b64decode(d["ct"]), None)
+                                    inner = json.loads(pt.decode("utf-8"))
+                                    if inner.get("text"):
+                                        clean = "".join(c for c in str(inner["text"]).upper() if 32 <= ord(c) <= 95)[:24]
+                                        if clean:
+                                            serial_write(f"VCHAT {clean}\n")
+                                elif d.get("type") == "chat" and aes is None and d.get("text"):
                                     clean = "".join(c for c in str(d["text"]).upper() if 32 <= ord(c) <= 95)[:24]
                                     if clean:
                                         serial_write(f"VCHAT {clean}\n")
@@ -497,7 +546,8 @@ DASH_HTML = """<!doctype html>
   <div class="card">
     <h2>2-Way VecCam (Cloudflare Relay)</h2>
     <div class="row" style="margin-bottom:.6rem">
-      <input type="text" id="roomIn" value="1234" maxlength="12" placeholder="Room" />
+      <input type="text" id="roomIn" value="1234" maxlength="12" placeholder="Room" style="width:86px" />
+      <input type="password" id="passIn" maxlength="32" placeholder="🔒 E2EE Pass" style="width:135px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.6rem .75rem;font-family:monospace;font-size:.86rem" />
       <button class="btn ok" id="relayBtn" onclick="toggleRelay()">Connect Room</button>
       <button class="btn sec" id="txTestBtn" onclick="toggleTxTest()">Pi Test TX: OFF</button>
     </div>
@@ -574,10 +624,11 @@ async function refresh() {
 }
 async function toggleRelay() {
   const room = document.getElementById('roomIn').value.trim() || '1234';
+  const passphrase = document.getElementById('passIn').value.trim();
   await fetch('/api/relay', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ enabled: !relayOn, room })
+    body: JSON.stringify({ enabled: !relayOn, room, passphrase })
   });
   refresh();
 }
@@ -843,6 +894,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = {}
             if "room" in data:
                 relay_state["room"] = str(data["room"]).strip()[:12] or "1234"
+                relay_cmd_ver += 1
+            if "passphrase" in data:
+                relay_state["passphrase"] = str(data["passphrase"]).strip()[:32]
                 relay_cmd_ver += 1
             if "enabled" in data:
                 relay_state["enabled"] = bool(data["enabled"])
