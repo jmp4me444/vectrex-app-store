@@ -142,8 +142,12 @@ sudo reboot</pre>
     <ol>
       <li>Safely shut down the Pi (see Step 7), unplug any ESP32-S3 from the UVMC2, and connect the Pi's <strong>inner <code>USB</code> (data) port</strong> to the UVMC2's <strong>USB-C port</strong>.</li>
       <li>Leave your UVMC2 microSD card inside the UVMC2 and power on your Vectrex.</li>
-      <li>If the Pi ever resets under heavy Wi-Fi load, keep a USB wall charger plugged into the Pi's outer <code>PWR IN</code> port.</li>
+      <li><strong>Recommended Power Setup:</strong> Keep a dedicated USB wall charger plugged into the Pi's outer <code>PWR IN</code> port. That way, flipping off your Vectrex won't cut power to the Pi's microSD card, and <code>vecpi</code> stays booted and ready immediately.</li>
     </ol>
+    <div class="note">
+      <strong>Optional — Stopping 5V Back-Power When Vectrex Is Off:</strong> Because the Pi Zero 2 W links its <code>PWR IN</code> and <code>USB</code> 5V rails internally, the UVMC2's green LED will stay dimly lit when the Vectrex is switched off. To isolate 5V completely while keeping USB data working, add an inline <strong>5V USB-A Power Blocker</strong> (such as the <a href="https://www.amazon.com/dp/B094FYL9QT" target="_blank" rel="noopener">PortaPow USB-A Power Blocker</a> — make sure it is a <em>Power Blocker</em>, <strong>not</strong> a "Data Blocker"!):<br/>
+      <code>Pi inner USB</code> → <code>Micro-USB to Female USB-A cable</code> → <code>PortaPow USB-A Power Blocker</code> → <code>USB-A to USB-C data cable</code> → <code>UVMC2 USB-C</code>
+    </div>
   </div>
 
   <div class="card">
