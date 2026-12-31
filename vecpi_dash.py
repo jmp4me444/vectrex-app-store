@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-7"
+VECPI_VERSION = "2026.12.31-8"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -71,6 +71,7 @@ relay_state = {
     "send_test": False,
     "status": "Disconnected",
 }
+hdmi_state = {"sidebar": True}
 relay_cmd_ver = 0
 chat_out_q = []
 
@@ -664,6 +665,7 @@ DASH_HTML = """<!doctype html>
     <div class="sub">UVMC2 USB Serial Gadget (/dev/ttyGS0) + 2-Way Cloudflare VecCam Relay</div>
     <div class="row" style="margin-top:.7rem">
       <a class="btn ok" href="/mirror" target="_blank" style="text-decoration:none">📺 Open Live Mirror (PiEarth / PiDrive)</a>
+      <button class="btn ok" id="hdmiSideBtn" onclick="toggleHdmiSide()">📺 TV Sidebar: ON</button>
     </div>
   </div>
 
@@ -894,6 +896,13 @@ async function refresh() {
     document.getElementById('relayBtn').className = relayOn ? 'btn danger' : 'btn ok';
     document.getElementById('txTestBtn').textContent = 'Pi Test TX: ' + (txTestOn ? 'ON' : 'OFF');
     document.getElementById('relaySt').textContent = d.relay.status;
+    if (d.hdmi) {
+      const hb = document.getElementById('hdmiSideBtn');
+      if (hb) {
+        hb.textContent = d.hdmi.sidebar ? '📺 TV Sidebar: ON' : '📺 TV Sidebar: OFF (Pure CRT)';
+        hb.className = d.hdmi.sidebar ? 'btn ok' : 'btn sec';
+      }
+    }
     if (d.upload_status) document.getElementById('upSt').textContent = d.upload_status;
     if (d.earth) {
       const e = d.earth;
@@ -940,6 +949,10 @@ async function toggleRelay() {
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ enabled: !relayOn, room, passphrase })
   });
+  refresh();
+}
+async function toggleHdmiSide() {
+  await fetch('/api/hdmi', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({toggle_sidebar:true}) });
   refresh();
 }
 async function earthGo(target) {
@@ -1533,12 +1546,13 @@ class Handler(BaseHTTPRequestHandler):
                 "upload_status": upload_status,
                 "drive": vecpi_drive.drive_state if vecpi_drive else {},
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
+                "hdmi": hdmi_state,
             })
         elif self.path == "/api/mirror":
             ef = vecpi_earth.get_mirror_frame() if (vecpi_earth and hasattr(vecpi_earth, "get_mirror_frame")) else {"active": False}
             df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
             app = "earth" if ef.get("active") else ("drive" if df.get("active") else "idle")
-            self._json({"app": app, "earth": ef, "drive": df})
+            self._json({"app": app, "earth": ef, "drive": df, "hdmi": hdmi_state})
         elif self.path.startswith("/mirror"):
             self._html(MIRROR_HTML)
         elif self.path.startswith("/cam"):
@@ -1567,6 +1581,18 @@ class Handler(BaseHTTPRequestHandler):
             if "send_test" in data:
                 relay_state["send_test"] = bool(data["send_test"])
             self._json({"ok": True, "relay": relay_state})
+        elif self.path == "/api/hdmi":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except Exception:
+                data = {}
+            if data.get("toggle_sidebar"):
+                hdmi_state["sidebar"] = not hdmi_state["sidebar"]
+            elif "sidebar" in data:
+                hdmi_state["sidebar"] = bool(data["sidebar"])
+            self._json({"ok": True, "hdmi": hdmi_state})
         elif self.path == "/api/earth":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -1611,7 +1637,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_hdmi.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})

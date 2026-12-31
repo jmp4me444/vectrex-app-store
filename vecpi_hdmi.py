@@ -27,7 +27,7 @@ ZONE_COLS = [
 ]
 
 _state_lock = threading.Lock()
-_state = {"app": "idle", "earth": {}, "drive": {}}
+_state = {"app": "idle", "earth": {}, "drive": {}, "sidebar": True}
 
 
 def _poller():
@@ -39,6 +39,7 @@ def _poller():
                 _state["app"] = d.get("app", "idle")
                 _state["earth"] = d.get("earth", {})
                 _state["drive"] = d.get("drive", {})
+                _state["sidebar"] = bool((d.get("hdmi") or {}).get("sidebar", True))
             time.sleep(0.05 if d.get("app") != "idle" else 0.45)
         except Exception:
             time.sleep(0.6)
@@ -55,15 +56,14 @@ def _draw_glow_line(surf, x0, y0, x1, y1, inten, base_rgb=(120, 240, 255)):
     pygame.draw.line(surf, col, (x0, y0), (x1, y1), w)
 
 
-def _render_earth(screen, W, H, e, f_lg, f_md, f_sm):
+def _render_earth(screen, W, H, e, f_lg, f_md, f_sm, show_sidebar=True):
     screen.fill((2, 6, 12))
-    # Left/Center 4:5 Vectrex CRT box
-    crt_h = int(H * 0.90)
+    crt_h = int(H * (0.90 if show_sidebar else 0.94))
     crt_w = int(crt_h * 0.80)
-    if crt_w > int(W * 0.62):
+    if show_sidebar and crt_w > int(W * 0.62):
         crt_w = int(W * 0.62)
         crt_h = int(crt_w * 1.25)
-    crt_x = int(W * 0.04)
+    crt_x = int(W * 0.04) if show_sidebar else (W - crt_w) // 2
     crt_y = (H - crt_h) // 2
     crt_rect = pygame.Rect(crt_x, crt_y, crt_w, crt_h)
 
@@ -88,10 +88,10 @@ def _render_earth(screen, W, H, e, f_lg, f_md, f_sm):
     screen.blit(top_s, (crt_x + 20, crt_y + 16))
     screen.blit(bot_s, (crt_x + 20, crt_y + crt_h - 38))
 
-    # Right Companion Telemetry Sidebar
+    # Right Companion Telemetry Sidebar (optional via TV Sidebar toggle on http://vecpi.local)
     sx = crt_x + crt_w + int(W * 0.03)
     sw = W - sx - int(W * 0.03)
-    if sw >= 220:
+    if show_sidebar and sw >= 220:
         panel = pygame.Rect(sx, crt_y, sw, crt_h)
         pygame.draw.rect(screen, (9, 18, 32), panel, border_radius=16)
         pygame.draw.rect(screen, (27, 49, 72), panel, 2, border_radius=16)
@@ -113,7 +113,7 @@ def _render_earth(screen, W, H, e, f_lg, f_md, f_sm):
         screen.blit(f_sm.render("B1/B2: Zoom  B3: City  B4: 2D/3D", True, (100, 140, 165)), (sx + 20, crt_y + crt_h - 36))
 
 
-def _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm):
+def _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm, show_sidebar=True):
     spd = int(d.get("speed", 0))
     steer = float(d.get("x", 0)) / 100.0
     stg = max(1, int(d.get("stage", 1)))
@@ -122,8 +122,8 @@ def _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm):
 
     screen.fill((55, 6, 10) if evt == "CRASH" else (3, 7, 14))
 
-    # Left 68% 3D Perspective Neon Highway
-    rw = int(W * 0.68)
+    # Left 68% (or 100% fullscreen when sidebar is OFF) 3D Perspective Neon Highway
+    rw = int(W * 0.68) if show_sidebar else W
     hor_y = int(H * 0.38)
     van_x = int(rw * 0.5 - steer * rw * 0.11)
     bot_l = int(rw * 0.06 - steer * rw * 0.18)
@@ -180,7 +180,10 @@ def _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm):
         es = f_xl.render(evt + "!", True, ec)
         screen.blit(es, (rw // 2 - es.get_width() // 2, int(H * 0.22)))
 
-    # Right 32% Arcade Telemetry & Leaderboard Panel
+    # Right 32% Arcade Telemetry & Leaderboard Panel (when TV Sidebar is ON)
+    if not show_sidebar:
+        screen.blit(f_lg.render(f"PIDRIVE  {spd} MPH  •  S{stg} {d.get('zone', '')}", True, col), (28, 22))
+        return
     sx = rw + 14
     sw = W - sx - 14
     panel = pygame.Rect(sx, 20, sw, H - 40)
@@ -270,12 +273,13 @@ def main():
                     app = _state["app"]
                     e = dict(_state["earth"])
                     d = dict(_state["drive"])
+                    show_sb = bool(_state.get("sidebar", True))
                 if app == "earth":
-                    _render_earth(screen, W, H, e, f_lg, f_md, f_sm)
+                    _render_earth(screen, W, H, e, f_lg, f_md, f_sm, show_sb)
                 elif app == "drive":
                     spd = int(d.get("speed", 0))
                     road_phase = (road_phase + 0.03 + spd * 0.0022) % 1.0
-                    _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm)
+                    _render_drive(screen, W, H, d, road_phase, f_xl, f_lg, f_md, f_sm, show_sb)
                 else:
                     _render_idle(screen, W, H, time.monotonic(), f_lg, f_md, f_sm)
                 raw = screen.get_view("0").raw

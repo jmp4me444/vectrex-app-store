@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-7",
+  "version": "2026.12.31-8",
   "date": "Dec 31, 2026",
-  "notes": "Added Live Mirror second-screen display (/mirror) for PiEarth (exact CRT vectors + optional synced map) and PiDrive (live 3D vector highway + speedometer & leaderboard)"
+  "notes": "Added TV Sidebar ON/OFF toggle on http://vecpi.local for pure centered Vectrex CRT mirror vs companion sidebar on HDMI TV"
 }
