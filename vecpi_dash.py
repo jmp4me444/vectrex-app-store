@@ -39,6 +39,8 @@ try:
 except ImportError:
     AESGCM = None
 
+VECPI_VERSION = "2026.12.31-1"
+VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
 
@@ -672,6 +674,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn warn" onclick="powerAction('reboot')">Reboot Pi</button>
       <button class="btn danger" onclick="powerAction('shutdown')">Safe Shutdown Pi</button>
     </div>
+    <div class="status" id="verInfo">Installed: loading...</div>
     <div class="status" id="pwrMsg">Wait ~15s until the green LED stays completely off before unplugging power.</div>
   </div>
 
@@ -751,12 +754,31 @@ function setBrowserSynth(on) {
     clearInterval(synthTimer); synthTimer = null;
   }
 }
+let verChecked = false;
+async function checkLatestVersion(curVer, curDate) {
+  if (verChecked) return;
+  verChecked = true;
+  const el = document.getElementById('verInfo');
+  el.textContent = `Installed: ${curDate} (v${curVer}) — checking App Store...`;
+  try {
+    const r = await fetch('https://jmp4me444.github.io/vectrex-app-store/vecpi_version.json?t=' + Date.now());
+    const d = await r.json();
+    if (d.version && d.version !== curVer) {
+      el.innerHTML = `Installed: ${curDate} (v${curVer}) • <strong style="color:#34d399">⬆️ Update Available: ${d.date} (v${d.version})</strong> — ${d.notes || ''}`;
+    } else {
+      el.textContent = `✅ Up to date — Installed: ${curDate} (v${curVer})`;
+    }
+  } catch (e) {
+    el.textContent = `Installed: ${curDate} (v${curVer})`;
+  }
+}
 let relayOn = false, txTestOn = false, drv2pOn = false, drvVoiceOn = true, drvMusicOn = false;
 async function refresh() {
   try {
     const r = await fetch('/api/status');
     const d = await r.json();
     document.getElementById('ip').textContent = d.ip;
+    if (d.vecpi_version) checkLatestVersion(d.vecpi_version, d.vecpi_date || '');
     document.getElementById('temp').textContent = d.temp_c != null ? d.temp_c + ' °C' : 'N/A';
     document.getElementById('up').textContent = d.uptime;
     document.getElementById('usb').textContent = d.serial.connected ? 'READY (/dev/ttyGS0)' : ('OFFLINE: ' + (d.serial.last_err || 'waiting'));
@@ -1070,6 +1092,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/status":
             self._json({
                 "hostname": socket.gethostname(),
+                "vecpi_version": VECPI_VERSION,
+                "vecpi_date": VECPI_DATE,
                 "ip": get_ip(),
                 "temp_c": get_temp_c(),
                 "uptime": get_uptime(),
