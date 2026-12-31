@@ -721,6 +721,10 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" id="osChkBtn" onclick="osAction('os_check')">🐧 Check Pi OS Updates</button>
       <button class="btn ok" id="osUpgBtn" onclick="osAction('os_upgrade')" style="display:none">⬆️ Install Pi OS Updates</button>
     </div>
+    <div style="font-size:.76rem;color:#94a3b8;margin-top:.55rem;line-height:1.45">
+      <strong>Update VecPi:</strong> updates Pi companion scripts for Vectrex App Store apps (VecCam, PiDrive, Uploader).<br/>
+      <strong>Check Pi OS Updates:</strong> checks for Raspberry Pi OS &amp; board firmware updates.
+    </div>
     <div class="status" id="verInfo">Installed: loading...</div>
     <div class="status" id="osInfo">Not checked yet — tap Check Pi OS Updates.</div>
     <div class="status" id="pwrMsg">Wait ~15s until the green LED stays completely off before unplugging power.</div>
