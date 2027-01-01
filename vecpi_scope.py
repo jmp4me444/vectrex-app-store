@@ -3,6 +3,7 @@
 vecpi_scope.py — PiScope Live CRT Oscilloscope & Curved Vector Visualizer (SDK v1.6.0 Fast Curves)
 Streams continuous fast-curve splines (SCS) to piscope.um2 + mirrors to 1080p HDMI TV & /mirror!
 """
+import array
 import math
 import os
 import shutil
@@ -41,30 +42,103 @@ _frame_lock = threading.Lock()
 _last_frame = {"segs": [], "pins": [], "top": "PISCOPE", "bot": "", "ts": 0.0}
 _radio_lock = threading.Lock()
 _radio_proc = None
+_aplay_proc = None
 _radio_url = ""
+_radio_ver = 0
+_aud_lock = threading.Lock()
+_aud_live = False
+_aud_ts = 0.0
+_aud_rms = 0.0
+_aud_kick = 0.0
+_aud_hi = 0.0
+_aud_wave = [0.0] * 40
+
+
+def _kill_proc_tree(proc):
+    if proc is None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    try:
+        proc.wait(timeout=0.4)
+    except Exception:
+        pass
+
+
+def _audio_tee_thread(my_ver: int, mproc, aproc):
+    """Read live 22050Hz 16-bit PCM from mpg123 -> analyze bass/treble/waveform -> forward to aplay!"""
+    global _aud_live, _aud_ts, _aud_rms, _aud_kick, _aud_hi, _aud_wave
+    avg_rms = 0.12
+    chunk_bytes = 2048  # 1024 samples (~46ms = 21.5 Hz)
+    try:
+        while my_ver == _radio_ver:
+            raw = mproc.stdout.read(chunk_bytes)
+            if not raw:
+                break
+            try:
+                aproc.stdin.write(raw)
+                aproc.stdin.flush()
+            except Exception:
+                break
+            n = len(raw) // 2
+            if n < 40:
+                continue
+            samples = array.array("h")
+            samples.frombytes(raw[: n * 2])
+            # Subsample 40 waveform points + compute RMS loudness & high-freq sparkle
+            step = max(1, n // 40)
+            wave = []
+            sq_sum = 0.0
+            diff_sum = 0.0
+            prev = samples[0] / 32768.0
+            for i in range(0, min(n, step * 40), step):
+                v = samples[i] / 32768.0
+                wave.append(v)
+                sq_sum += v * v
+                diff_sum += abs(v - prev)
+                prev = v
+            while len(wave) < 40:
+                wave.append(0.0)
+            rms = math.sqrt(sq_sum / max(1, len(wave)))
+            hi = min(1.0, (diff_sum / max(1, len(wave))) * 2.8)
+            avg_rms = avg_rms * 0.90 + rms * 0.10
+            kick = max(0.0, min(1.6, (rms - avg_rms * 0.85) * 4.2))
+            with _aud_lock:
+                _aud_live = True
+                _aud_ts = time.monotonic()
+                _aud_rms = min(1.0, rms * 2.6)
+                _aud_kick = kick
+                _aud_hi = hi
+                _aud_wave = wave
+    except Exception:
+        pass
+    finally:
+        with _aud_lock:
+            if my_ver == _radio_ver:
+                _aud_live = False
 
 
 def _sync_bt_radio(want_url: str):
-    """Play or stop live Internet Radio directly on paired Bluetooth / ALSA speaker via mpg123."""
-    global _radio_proc, _radio_url
+    """Play live Internet Radio on paired Bluetooth/ALSA speaker via mpg123 -> real-time PCM analyzer -> aplay."""
+    global _radio_proc, _aplay_proc, _radio_url, _radio_ver, _aud_live
     if not scope_state.get("bt_radio", True) or not shutil.which("mpg123"):
         want_url = ""
     with _radio_lock:
         if want_url == _radio_url and (_radio_proc is None or _radio_proc.poll() is None):
             return
-        if _radio_proc is not None:
-            try:
-                os.killpg(_radio_proc.pid, signal.SIGKILL)
-            except Exception:
-                try:
-                    _radio_proc.kill()
-                except Exception:
-                    pass
-            try:
-                _radio_proc.wait(timeout=0.5)
-            except Exception:
-                pass
-            _radio_proc = None
+        _radio_ver += 1
+        my_ver = _radio_ver
+        _kill_proc_tree(_radio_proc)
+        _kill_proc_tree(_aplay_proc)
+        _radio_proc = None
+        _aplay_proc = None
+        with _aud_lock:
+            _aud_live = False
         if not want_url:
             try:
                 subprocess.run(["pkill", "-9", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -73,14 +147,25 @@ def _sync_bt_radio(want_url: str):
         _radio_url = want_url
         if want_url:
             try:
-                _radio_proc = subprocess.Popen(
-                    ["mpg123", "-q", "-b", "1024", "--preload", "0.25", want_url],
+                mproc = subprocess.Popen(
+                    ["mpg123", "-q", "-b", "1024", "--preload", "0.25", "-r", "22050", "-m", "-s", want_url],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                aproc = subprocess.Popen(
+                    ["aplay", "-q", "-f", "S16_LE", "-r", "22050", "-c", "1"],
+                    stdin=subprocess.PIPE,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     start_new_session=True,
                 )
+                _radio_proc = mproc
+                _aplay_proc = aproc
+                threading.Thread(target=_audio_tee_thread, args=(my_ver, mproc, aproc), daemon=True).start()
             except Exception:
                 _radio_proc = None
+                _aplay_proc = None
                 _radio_url = ""
 
 
@@ -101,8 +186,20 @@ def _render_frame():
     t = time.monotonic() - _t0
     st = STATIONS[scope_state["station_idx"]]
     bpm = st["bpm"]
-    beat = 0.5 + 0.5 * math.sin(t * (bpm / 60.0) * math.pi)
-    pulse = 0.85 + 0.22 * (beat ** 2)
+    with _aud_lock:
+        live_aud = _aud_live and (time.monotonic() - _aud_ts < 0.8)
+        a_rms = _aud_rms
+        a_kick = _aud_kick
+        a_hi = _aud_hi
+        a_wave = list(_aud_wave)
+
+    if live_aud:
+        # True real-time audio-reactive beat & loudness from live music!
+        beat = min(1.35, 0.25 + a_rms * 0.75 + a_kick * 0.65)
+        pulse = 0.68 + a_rms * 0.38 + a_kick * 0.34
+    else:
+        beat = 0.5 + 0.5 * math.sin(t * (bpm / 60.0) * math.pi)
+        pulse = 0.85 + 0.22 * (beat ** 2)
 
     # Apply joystick harmonic bending
     jx, jy = _vec_in["jx"], _vec_in["jy"]
@@ -127,23 +224,24 @@ def _render_frame():
     mode = scope_state["mode"]
 
     if mode == "LISSAJOUS":
-        # Dual layered 3D rotating Lissajous fast curves!
-        ph1 = t * 1.15
+        # Dual layered 3D rotating Lissajous fast curves reactive to live bass & treble!
+        ph1 = t * 1.15 + (a_hi * 1.2 if live_aud else 0.0)
         pts1 = []
         pts2 = []
         for i in range(41):
             a = (i / 40.0) * 2.0 * math.pi
-            x1 = 88.0 * pulse * math.sin(fa * a + ph1)
-            y1 = 76.0 * pulse * math.sin(fb * a) + 6.0
+            w_mod = (1.0 + a_wave[i % 40] * 0.38) if live_aud else 1.0
+            x1 = max(-110, min(110, 82.0 * pulse * w_mod * math.sin(fa * a + ph1)))
+            y1 = max(-76, min(88, 70.0 * pulse * w_mod * math.sin(fb * a) + 6.0))
             pts1.append((int(x1), int(y1)))
-            x2 = 58.0 * math.sin(fa * a + ph1 + 0.7)
-            y2 = 50.0 * math.sin(fb * a + 0.4) + 6.0
+            x2 = max(-108, min(108, 54.0 * pulse * math.sin(fa * a + ph1 + 0.7)))
+            y2 = max(-76, min(88, 46.0 * pulse * math.sin(fb * a + 0.4) + 6.0))
             pts2.append((int(x2), int(y2)))
         splines.append((122, pts1))
         splines.append((66, pts2))
 
     elif mode == "SCOPE WAVE":
-        # Classic Tektronix CRT reticle + dual curved stereo waveforms!
+        # Classic Tektronix CRT reticle + REAL LIVE AUDIO WAVEFORM!
         segs.append((-108, 6, 108, 6, 30))
         segs.append((0, -76, 0, 88, 30))
         for gx in (-72, -36, 36, 72):
@@ -153,32 +251,38 @@ def _render_frame():
             u = i / 39.0
             x = -106.0 + u * 212.0
             env = math.sin(u * math.pi)
-            yl = 42.0 + env * (28.0 * math.sin(u * fa * 6.0 + t * 4.5) + 12.0 * math.sin(u * fb * 11.0 - t * 3.1)) * pulse
-            yr = -30.0 + env * (26.0 * math.cos(u * fb * 5.5 - t * 4.0) + 12.0 * math.sin(u * fa * 9.0 + t * 2.6)) * pulse
+            if live_aud:
+                # Top trace: raw real-time music waveform; bottom trace: bass-reactive mirror!
+                yl = 34.0 + a_wave[i] * 78.0 * (0.75 + a_kick * 0.45)
+                yr = -30.0 - a_wave[39 - i] * 54.0 * (0.65 + a_rms * 0.6)
+            else:
+                yl = 42.0 + env * (28.0 * math.sin(u * fa * 6.0 + t * 4.5) + 12.0 * math.sin(u * fb * 11.0 - t * 3.1)) * pulse
+                yr = -30.0 + env * (26.0 * math.cos(u * fb * 5.5 - t * 4.0) + 12.0 * math.sin(u * fa * 9.0 + t * 2.6)) * pulse
             pts_l.append((int(x), int(max(-78, min(90, yl)))))
             pts_r.append((int(x), int(max(-78, min(90, yr)))))
         splines.append((122, pts_l))
         splines.append((94, pts_r))
 
     elif mode == "RADIAL":
-        # Blooming curved circular audio flower!
+        # Blooming curved circular audio flower driven by real live drum/bass kicks!
         k1 = max(2, int(round(fa)) + 2)
         k2 = max(3, int(round(fb)) + 3)
         pts1, pts2 = [], []
         for i in range(41):
             a = (i / 40.0) * 2.0 * math.pi
-            r1 = (54.0 + 26.0 * math.sin(k1 * a + t * 2.2) * beat) * pulse
-            r2 = (30.0 + 16.0 * math.cos(k2 * a - t * 2.9))
-            pts1.append((int(r1 * math.cos(a)), int(r1 * math.sin(a) + 6.0)))
-            pts2.append((int(r2 * math.cos(a)), int(r2 * math.sin(a) + 6.0)))
+            w_rad = (a_wave[i % 40] * 28.0) if live_aud else 0.0
+            r1 = max(14.0, min(84.0, (48.0 + 24.0 * math.sin(k1 * a + t * 2.2) * beat + w_rad) * pulse))
+            r2 = max(10.0, min(64.0, (28.0 + 16.0 * math.cos(k2 * a - t * 2.9)) * (0.75 + 0.45 * beat)))
+            pts1.append((int(r1 * math.cos(a)), int(max(-76, min(88, r1 * math.sin(a) + 6.0)))))
+            pts2.append((int(r2 * math.cos(a)), int(max(-76, min(88, r2 * math.sin(a) + 6.0)))))
         splines.append((122, pts1))
         splines.append((74, pts2))
 
     elif mode == "SPIROGRAPH":
-        # Morphing hypotrochoid mandala in one continuous fast curve!
-        R = 54.0
-        r = 16.0 + 10.0 * math.sin(t * 0.35)
-        d = 28.0 + 14.0 * math.cos(t * 0.48)
+        # Morphing hypotrochoid mandala expanding & spinning to real bass kicks!
+        R = 46.0 * pulse
+        r = 14.0 + 9.0 * math.sin(t * 0.35 + (a_kick * 0.8 if live_aud else 0.0))
+        d = (24.0 + 14.0 * math.cos(t * 0.48)) * pulse
         pts = []
         for i in range(45):
             a = (i / 44.0) * 4.0 * math.pi + t * 0.6
@@ -191,12 +295,13 @@ def _render_frame():
         for layer in range(4):
             pts = []
             ph = t * (2.2 + layer * 0.45) + layer * 1.1
-            amp = (22.0 + layer * 8.0) * pulse
+            amp = (18.0 + layer * 7.0) * pulse
             y_off = -34.0 + layer * 24.0
             for i in range(32):
                 u = i / 31.0
                 x = -104.0 + u * 208.0
-                y = y_off + amp * math.sin(u * fa * 3.8 + ph) * math.sin(u * math.pi)
+                w_off = (a_wave[(i * 40 // 32) % 40] * (22.0 + layer * 8.0)) if live_aud else 0.0
+                y = y_off + amp * math.sin(u * fa * 3.8 + ph) * math.sin(u * math.pi) + w_off
                 pts.append((int(x), int(max(-78, min(90, y)))))
             splines.append((60 + layer * 20, pts))
 
