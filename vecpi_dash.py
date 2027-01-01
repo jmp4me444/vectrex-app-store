@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-11"
+VECPI_VERSION = "2026.12.31-12"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -72,6 +72,26 @@ relay_state = {
     "status": "Disconnected",
 }
 hdmi_state = {"sidebar": True}
+tv_udp_lock = threading.Lock()
+tv_udp_pkt = b""
+tv_udp_ts = 0.0
+
+def tv_udp_worker():
+    """Listen on UDP 4242 so vectv_wifi.um2 can stream PC video directly through VecPi!"""
+    global tv_udp_pkt, tv_udp_ts
+    while True:
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("0.0.0.0", 4242))
+            while True:
+                data, _addr = s.recvfrom(4096)
+                if len(data) >= 5 and data[0] == 0xAA and data[1] == 0x55:
+                    with tv_udp_lock:
+                        tv_udp_pkt = data
+                        tv_udp_ts = time.monotonic()
+        except Exception:
+            time.sleep(2.0)
 vm_lock = threading.Lock()
 vm_front = {"segs": [], "texts": [], "ts": 0.0}
 _vm_b_segs = []
@@ -235,6 +255,17 @@ def serial_worker():
                         continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
+                    elif line == "TV_STREAM_START":
+                        serial_write(f"TV_STREAM_OK {get_ip()} 4242\n")
+                    elif line == "TV_FRAME":
+                        with tv_udp_lock:
+                            pkt = tv_udp_pkt if (time.monotonic() - tv_udp_ts < 2.0) else b""
+                        with ser_lock:
+                            if ser_conn and ser_conn.is_open:
+                                ser_conn.write(pkt if pkt else b"\xAA\x55\x00\x00\x00")
+                                ser_conn.flush()
+                    elif line == "TV_STREAM_STOP":
+                        pass
                     elif line == "UPLOAD_POLL":
                         with upload_lock:
                             if upload_ready and upload_buf:
@@ -1774,6 +1805,7 @@ if __name__ == "__main__":
     threading.Thread(target=keyboard_worker, daemon=True).start()
     threading.Thread(target=frame_writer_worker, daemon=True).start()
     threading.Thread(target=drop_folder_worker, daemon=True).start()
+    threading.Thread(target=tv_udp_worker, daemon=True).start()
     if vecpi_drive:
         vecpi_drive.start(serial_write)
     if vecpi_earth:

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-11",
+  "version": "2026.12.31-12",
   "date": "Jan 1, 2027",
-  "notes": "PiEarth auto-curve spline streaming (PES): renders Earth continents, graticules, and Day/Night terminator as continuous SDK v1.6.0 fast curves"
+  "notes": "Added VecTV UDP 4242 bridge to VecPi + SDK v1.6.0 Smooth Curves Mode 3 for vectv_wifi.um2"
 }
