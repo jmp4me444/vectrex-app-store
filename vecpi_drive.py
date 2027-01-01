@@ -404,7 +404,8 @@ async def drive_ws_loop():
                                     dz = opp_d - _my_dist
                                     drive_state["live_rival_x"] = opp_x
                                     drive_state["live_rival_dz"] = dz
-                                    _serial_write(f"DRIVAL {opp_x} {dz}\n")
+                                    if drive_state.get("live_active"):
+                                        _serial_write(f"DRIVAL {opp_x} {dz}\n")
                             except Exception:
                                 pass
                 finally:
