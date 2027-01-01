@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VecSpace Companion — Live ISS, Space Weather &amp; NASA Mission Control Audio</title>
+<style>
+  :root{--bg:#04070f;--card:#0b1222;--border:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--ok:#34d399}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:780px;margin:0 auto}
+  a.back{color:var(--accent);text-decoration:none;font-size:.9rem;display:inline-block;margin-bottom:10px}
+  h1{margin:0 0 6px;font-size:1.55rem}
+  .sub{color:var(--muted);font-size:.92rem;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 10px;font-size:1.08rem;color:#f8fafc}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:10px}
+  .kv{background:#060b14;border:1px solid #1e293b;border-radius:8px;padding:10px}
+  .k{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .v{font-size:1.05rem;font-weight:700;color:#f8fafc;font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:2px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button,a.btn{background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:.86rem;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+  button:hover,a.btn:hover{border-color:#64748b}
+  button.ok,a.btn.ok{background:var(--ok);color:#042016;border-color:var(--ok)}
+  button.danger{background:#ef4444;color:#fff;border-color:#ef4444}
+  .note{margin-top:10px;font-size:.82rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">&larr; Back to Vectrex App Store</a>
+  <h1>🛰️ VecSpace Companion — Mission Control</h1>
+  <div class="sub">Works with <strong>ESP32-S3 VecWiFi</strong> and <strong>Raspberry Pi Zero 2 W (VecPi)</strong> — live ISS telemetry, NOAA Space Weather, and NASA Mission Control radio alongside your 1982 Vectrex CRT!</div>
+
+  <div class="card">
+    <h2>🎧 Live NASA Mission Control &amp; Space Radio (SomaFM)</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button class="ok" onclick="playRadio(0)">▶ Mission Control (Live NASA Audio)</button>
+      <button onclick="playRadio(1)">▶ Deep Space One</button>
+      <button onclick="playRadio(2)">▶ Space Station Soma</button>
+      <button class="danger" onclick="stopRadio()">⏹ Stop</button>
+    </div>
+    <audio id="aud" controls style="width:100%;height:36px"></audio>
+    <div class="note" id="radSt">Pick a station above for authentic NASA Apollo/ISS mission control chatter &amp; ambient space audio.</div>
+  </div>
+
+  <div class="card">
+    <h2>🛰️ Live International Space Station Telemetry</h2>
+    <div class="grid">
+      <div class="kv"><div class="k">Latitude</div><div class="v" id="issLat">Loading...</div></div>
+      <div class="kv"><div class="k">Longitude</div><div class="v" id="issLon">---</div></div>
+      <div class="kv"><div class="k">Altitude</div><div class="v" id="issAlt">---</div></div>
+      <div class="kv"><div class="k">Speed</div><div class="v" id="issVel">---</div></div>
+      <div class="kv"><div class="k">Sunlight</div><div class="v" id="issVis">---</div></div>
+      <div class="kv"><div class="k">NOAA Kp Index</div><div class="v" id="kpVal">Loading...</div></div>
+    </div>
+    <div class="row">
+      <a id="issMapBtn" class="btn ok" href="https://www.google.com/maps" target="_blank" rel="noopener">🌍 View ISS Over Earth</a>
+      <a class="btn" href="https://www.youtube.com/results?search_query=NASA+live+ISS+earth+view" target="_blank" rel="noopener">📺 NASA ISS Live Earth Cam</a>
+      <a class="btn" href="https://eyes.nasa.gov/apps/solar-system/" target="_blank" rel="noopener">🪐 NASA 3D Solar System</a>
+    </div>
+    <div class="note" id="issSt">Auto-refreshing live ISS orbital telemetry every 5 seconds.</div>
+  </div>
+</div>
+
+<script>
+const STATIONS = [
+  { name: 'SomaFM Mission Control (NASA Audio + Ambient)', url: 'https://ice2.somafm.com/missioncontrol-128-mp3' },
+  { name: 'SomaFM Deep Space One', url: 'https://ice2.somafm.com/deepspaceone-128-mp3' },
+  { name: 'SomaFM Space Station Soma', url: 'https://ice2.somafm.com/spacestation-128-mp3' }
+];
+const aud = document.getElementById('aud');
+function playRadio(i) {
+  const s = STATIONS[i];
+  aud.src = s.url;
+  aud.play().catch(()=>{});
+  document.getElementById('radSt').textContent = '🟢 Playing: ' + s.name;
+}
+function stopRadio() {
+  aud.pause();
+  aud.removeAttribute('src');
+  aud.load();
+  document.getElementById('radSt').textContent = 'Stopped.';
+}
+
+async function pollIss() {
+  try {
+    const r = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+    const d = await r.json();
+    const lat = d.latitude.toFixed(2), lon = d.longitude.toFixed(2);
+    document.getElementById('issLat').textContent = lat + '°';
+    document.getElementById('issLon').textContent = lon + '°';
+    document.getElementById('issAlt').textContent = Math.round(d.altitude) + ' km';
+    document.getElementById('issVel').textContent = Math.round(d.velocity * 0.621371).toLocaleString() + ' mph';
+    document.getElementById('issVis').textContent = (d.visibility || '').toUpperCase();
+    document.getElementById('issMapBtn').href = `https://www.google.com/maps/@${lat},${lon},5z`;
+    document.getElementById('issSt').textContent = '🟢 Live ISS telemetry updated ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById('issSt').textContent = 'Retrying ISS telemetry...';
+  }
+}
+
+async function pollKp() {
+  try {
+    const r = await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json');
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows.length > 1) {
+      const last = rows[rows.length - 1];
+      const kp = parseFloat(last[1]);
+      const lvl = kp >= 5 ? 'STORM' : (kp >= 4 ? 'ACTIVE' : 'QUIET');
+      document.getElementById('kpVal').textContent = kp.toFixed(1) + ' (' + lvl + ')';
+    }
+  } catch (e) {
+    document.getElementById('kpVal').textContent = 'N/A';
+  }
+}
+
+pollIss();
+pollKp();
+setInterval(pollIss, 5000);
+setInterval(pollKp, 180000);
+</script>
+</body>
+</html>
