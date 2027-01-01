@@ -9,6 +9,7 @@ import math
 import os
 import random
 import re
+import subprocess
 import threading
 import time
 import urllib.request
@@ -427,17 +428,50 @@ Rules:
 - Always include a score, collision/gameplay loop, and B1 restart on Game Over."""
 
 
+_gen_ver = 0
+_gen_proc = None
+
+
+def _http_post_json(url: str, payload: dict, headers: dict, max_sec: int = 35) -> dict:
+    """Wall-clock bounded HTTP POST via curl --max-time so keep-alive spaces can NEVER hang the build!"""
+    global _gen_proc
+    cmd = ["curl", "-sS", "--max-time", str(max_sec), "-w", "\n%{http_code}", "-X", "POST", url]
+    for k, v in headers.items():
+        cmd += ["-H", f"{k}: {v}"]
+    cmd += ["--data-binary", "@-"]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    _gen_proc = p
+    try:
+        out, err = p.communicate(input=json.dumps(payload).encode("utf-8"), timeout=max_sec + 3)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.communicate()
+        raise TimeoutError(f"AI timed out after {max_sec}s — tap Generate again (free router can be busy)")
+    finally:
+        if _gen_proc is p:
+            _gen_proc = None
+    if p.returncode != 0:
+        msg = err.decode("utf-8", errors="ignore").strip()
+        if p.returncode == 28:
+            raise TimeoutError(f"AI timed out after {max_sec}s — tap Generate again!")
+        raise RuntimeError(msg or f"HTTP failed (curl rc={p.returncode})")
+    txt = out.decode("utf-8", errors="ignore")
+    body, _, code_s = txt.rpartition("\n")
+    code = int(code_s.strip()) if code_s.strip().isdigit() else 0
+    if code >= 400 or code == 0:
+        raise RuntimeError(f"HTTP {code}: {body.strip()[:100]}")
+    return json.loads(body.strip())
+
+
 def _call_llm(api_key: str, user_prompt: str) -> str:
     if api_key.startswith("AIza"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
         payload = {
             "system_instruction": {"parts": [{"text": _SYSTEM_PROMPT}]},
             "contents": [{"parts": [{"text": user_prompt}]}],
-            "generationConfig": {"temperature": 0.4},
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
         }
-        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=35) as r:
-            d = json.loads(r.read().decode("utf-8"))
+        d = _http_post_json(url, payload, {"Content-Type": "application/json"}, max_sec=35)
         return d["candidates"][0]["content"]["parts"][0]["text"]
     elif api_key.startswith("sk-or-"):
         url = "https://openrouter.ai/api/v1/chat/completions"
@@ -457,19 +491,16 @@ def _call_llm(api_key: str, user_prompt: str) -> str:
         payload = {
             "model": model,
             "temperature": 0.4,
+            "max_tokens": 1800,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
             ],
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode(),
-            headers=headers,
-        )
+        if api_key.startswith("sk-or-"):
+            payload["reasoning"] = {"exclude": True}
         try:
-            with urllib.request.urlopen(req, timeout=45) as r:
-                d = json.loads(r.read().decode("utf-8"))
+            d = _http_post_json(url, payload, headers, max_sec=35)
             return d["choices"][0]["message"]["content"]
         except Exception as e:
             last_err = e
@@ -484,7 +515,7 @@ def _extract_code(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def _generate_worker(prompt: str, tweak: bool):
+def _generate_worker(prompt: str, tweak: bool, my_ver: int):
     maker_state["busy"] = True
     maker_state["build_ok"] = False
     t_start = time.monotonic()
@@ -495,33 +526,42 @@ def _generate_worker(prompt: str, tweak: bool):
         if not key:
             maker_state["status"] = "⚠️ Enter an OpenRouter, Gemini, Groq, or OpenAI API key first!"
             return
-        maker_state["status"] = f"✨ {'Tweaking' if tweak else 'Building'} game via {maker_state['provider']}..."
+        maker_state["status"] = f"Step 1/3: Contacting {maker_state['provider']} AI (max 35s)..."
         full_prompt = (
             f"Modify this existing Vectrex game based on the user's request:\nREQUEST: {prompt}\n\nCURRENT CODE:\n{_current_code}"
             if (tweak and _current_code)
             else f"Create a brand-new Vectrex game:\n{prompt}"
         )
         raw = _call_llm(key, full_prompt)
+        if my_ver != _gen_ver:
+            return
+        maker_state["status"] = "Step 2/3: Testing & loading game onto Vectrex..."
         code = _extract_code(raw)
         title = re.sub(r"[^A-Za-z0-9 ]+", "", prompt).strip()[:18] or "AI GAME"
         try:
             _compile_and_load(title, code)
         except Exception as e1:
-            # 1 automatic self-heal retry with exact traceback!
-            maker_state["status"] = f"🔧 Auto-fixing code ({str(e1)[:40]})..."
+            if my_ver != _gen_ver:
+                return
+            maker_state["status"] = f"Step 2/3: Auto-fixing code ({str(e1)[:36]})..."
             fix_raw = _call_llm(key, f"Fix this error in the Vectrex game code: {e1}\n\nCODE:\n{code}")
+            if my_ver != _gen_ver:
+                return
             _compile_and_load(title, _extract_code(fix_raw))
         elapsed = round(time.monotonic() - t_start, 1)
         maker_state["last_build_sec"] = elapsed
         maker_state["build_sec"] = elapsed
         maker_state["build_ok"] = True
-        maker_state["status"] = f"✅ BUILT & LIVE ON VECTREX: {maker_state['game_name']} ({elapsed}s)!"
+        maker_state["status"] = f"✅ Step 3/3: BUILT & LIVE ON VECTREX: {maker_state['game_name']} ({elapsed}s)!"
     except Exception as e:
+        if my_ver != _gen_ver:
+            return
         maker_state["build_sec"] = round(time.monotonic() - t_start, 1)
         maker_state["build_ok"] = False
-        maker_state["status"] = f"❌ Build failed ({maker_state['build_sec']}s): {str(e)[:80]}"
+        maker_state["status"] = f"❌ Build failed ({maker_state['build_sec']}s): {str(e)[:85]}"
     finally:
-        maker_state["busy"] = False
+        if my_ver == _gen_ver:
+            maker_state["busy"] = False
 
 
 def get_mirror_frame() -> dict:
@@ -650,14 +690,26 @@ def update_config(data: dict) -> dict:
         nm = str(data.get("name", "ASTEROIDS")).upper()
         if nm in STARTER_GAMES:
             _compile_and_load(nm, STARTER_GAMES[nm])
+    elif act == "cancel":
+        global _gen_ver
+        _gen_ver += 1
+        if _gen_proc is not None:
+            try:
+                _gen_proc.kill()
+            except Exception:
+                pass
+        maker_state["busy"] = False
+        maker_state["status"] = "⏹ Build cancelled."
     elif act == "generate" and not maker_state["busy"]:
         prompt = str(data.get("prompt", "")).strip()
         if prompt:
-            threading.Thread(target=_generate_worker, args=(prompt, False), daemon=True).start()
+            _gen_ver += 1
+            threading.Thread(target=_generate_worker, args=(prompt, False, _gen_ver), daemon=True).start()
     elif act == "tweak" and not maker_state["busy"]:
         prompt = str(data.get("prompt", "")).strip()
         if prompt:
-            threading.Thread(target=_generate_worker, args=(prompt, True), daemon=True).start()
+            _gen_ver += 1
+            threading.Thread(target=_generate_worker, args=(prompt, True, _gen_ver), daemon=True).start()
     elif act == "save_game":
         nm = re.sub(r"[^A-Za-z0-9_-]+", "_", str(data.get("name") or maker_state["game_name"]).strip())[:24] or "MY_GAME"
         if _current_code:

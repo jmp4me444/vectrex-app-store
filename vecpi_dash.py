@@ -1406,6 +1406,7 @@ DASH_HTML = """<!doctype html>
       <input type="text" id="mkPrompt" placeholder="e.g. Make a Space Invaders shooter with shields &amp; boss wave" style="flex:1;min-width:200px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.55rem .7rem;font-size:.82rem" />
       <button class="btn ok" id="mkGenBtn" onclick="mkGenerate(false)">✨ Generate Game</button>
       <button class="btn sec" id="mkTweakBtn" onclick="mkGenerate(true)">🔧 Tweak Current</button>
+      <button class="btn danger" id="mkCancelBtn" onclick="mkAct({action:'cancel'})" style="display:none">⏹ Cancel</button>
       <button class="btn sec" onclick="mkSaveGame()">💾 Save</button>
     </div>
     <div class="row" style="margin-bottom:.45rem">
@@ -1765,8 +1766,10 @@ async function refresh() {
       }
       const gb = document.getElementById('mkGenBtn');
       const tb = document.getElementById('mkTweakBtn');
+      const cb = document.getElementById('mkCancelBtn');
       if (gb) { gb.disabled = !!mk.busy; gb.textContent = mk.busy ? ('⏳ Building ' + (mk.build_sec || 0).toFixed(0) + 's...') : '✨ Generate Game'; }
       if (tb) tb.disabled = !!mk.busy;
+      if (cb) cb.style.display = mk.busy ? '' : 'none';
       const sr = document.getElementById('mkSavedRow');
       if (sr && Array.isArray(mk.saved)) {
         sr.innerHTML = mk.saved.length ? ('<span style="font-size:.76rem;color:#94a3b8;align-self:center">My Games:</span>' + mk.saved.map(n => `<button class="btn ok" style="padding:.3rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_saved',name:'${n}'})">▶ ${n}</button>`).join('')) : '';
