@@ -1421,6 +1421,9 @@ DASH_HTML = """<!doctype html>
       <input type="password" id="mkKeyIn" placeholder="🔑 OpenRouter (sk-or-..), Gemini (AIza..), Groq (gsk_..), or OpenAI key" style="flex:1;min-width:190px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.45rem .65rem;font-family:monospace;font-size:.78rem" />
       <button class="btn sec" onclick="mkSaveKey()">Save Key</button>
     </div>
+    <div style="margin:.45rem 0;background:#07101a;border:1px solid #1e3a52;border-radius:8px;height:14px;overflow:hidden">
+      <div id="mkBar" style="height:100%;width:0%;background:#38e8ff;transition:width .35s ease,background .3s ease"></div>
+    </div>
     <div class="status" id="mkSt">Ready — pick a starter game or enter an API key to invent new games!</div>
   </div>
 
@@ -1742,10 +1745,27 @@ async function refresh() {
     if (d.maker) {
       const mk = d.maker;
       const st = document.getElementById('mkSt');
-      if (st) st.textContent = (mk.active ? '🟢 VECTREX LIVE • ' : 'Idle • ') + '[' + mk.game_name + '] ' + (mk.status || '') + (mk.has_key ? (' • Key: ' + mk.provider) : '');
+      const bar = document.getElementById('mkBar');
+      const secTxt = mk.busy ? (' (' + (mk.build_sec || 0).toFixed(1) + 's elapsed)') : '';
+      if (st) st.textContent = (mk.active ? '🟢 VECTREX LIVE • ' : 'Idle • ') + '[' + mk.game_name + '] ' + (mk.status || '') + secTxt + (mk.has_key ? (' • Key: ' + mk.provider) : '');
+      if (bar) {
+        if (mk.busy) {
+          const pct = Math.min(92, Math.max(12, Math.round((mk.build_sec || 0) * 6.5)));
+          bar.style.width = pct + '%';
+          bar.style.background = '#38e8ff';
+        } else if (mk.build_ok) {
+          bar.style.width = '100%';
+          bar.style.background = '#10b981';
+        } else if ((mk.status || '').startsWith('❌')) {
+          bar.style.width = '100%';
+          bar.style.background = '#ef4444';
+        } else {
+          bar.style.width = '0%';
+        }
+      }
       const gb = document.getElementById('mkGenBtn');
       const tb = document.getElementById('mkTweakBtn');
-      if (gb) { gb.disabled = !!mk.busy; gb.textContent = mk.busy ? '⏳ Building...' : '✨ Generate Game'; }
+      if (gb) { gb.disabled = !!mk.busy; gb.textContent = mk.busy ? ('⏳ Building ' + (mk.build_sec || 0).toFixed(0) + 's...') : '✨ Generate Game'; }
       if (tb) tb.disabled = !!mk.busy;
       const sr = document.getElementById('mkSavedRow');
       if (sr && Array.isArray(mk.saved)) {

@@ -320,6 +320,10 @@ class VectrexGameAPI:
 maker_state = {
     "active": False,
     "busy": False,
+    "build_started": 0.0,
+    "build_sec": 0.0,
+    "last_build_sec": 0.0,
+    "build_ok": False,
     "game_name": "ASTEROIDS",
     "status": "Ready! Pick a starter game or type any game idea to generate live.",
     "has_key": False,
@@ -482,12 +486,16 @@ def _extract_code(text: str) -> str:
 
 def _generate_worker(prompt: str, tweak: bool):
     maker_state["busy"] = True
+    maker_state["build_ok"] = False
+    t_start = time.monotonic()
+    maker_state["build_started"] = t_start
+    maker_state["build_sec"] = 0.0
     try:
         key = _load_key()
         if not key:
-            maker_state["status"] = "⚠️ Enter a free Gemini (AIza...), Groq (gsk_...), or OpenAI (sk-...) API key first!"
+            maker_state["status"] = "⚠️ Enter an OpenRouter, Gemini, Groq, or OpenAI API key first!"
             return
-        maker_state["status"] = f"✨ {'Tweaking' if tweak else 'Generating'} game via {maker_state['provider']}..."
+        maker_state["status"] = f"✨ {'Tweaking' if tweak else 'Building'} game via {maker_state['provider']}..."
         full_prompt = (
             f"Modify this existing Vectrex game based on the user's request:\nREQUEST: {prompt}\n\nCURRENT CODE:\n{_current_code}"
             if (tweak and _current_code)
@@ -500,11 +508,18 @@ def _generate_worker(prompt: str, tweak: bool):
             _compile_and_load(title, code)
         except Exception as e1:
             # 1 automatic self-heal retry with exact traceback!
-            maker_state["status"] = f"🔧 Fixing bug automatically ({str(e1)[:45]})..."
+            maker_state["status"] = f"🔧 Auto-fixing code ({str(e1)[:40]})..."
             fix_raw = _call_llm(key, f"Fix this error in the Vectrex game code: {e1}\n\nCODE:\n{code}")
             _compile_and_load(title, _extract_code(fix_raw))
+        elapsed = round(time.monotonic() - t_start, 1)
+        maker_state["last_build_sec"] = elapsed
+        maker_state["build_sec"] = elapsed
+        maker_state["build_ok"] = True
+        maker_state["status"] = f"✅ BUILT & LIVE ON VECTREX: {maker_state['game_name']} ({elapsed}s)!"
     except Exception as e:
-        maker_state["status"] = f"❌ Generate error: {str(e)[:90]}"
+        maker_state["build_sec"] = round(time.monotonic() - t_start, 1)
+        maker_state["build_ok"] = False
+        maker_state["status"] = f"❌ Build failed ({maker_state['build_sec']}s): {str(e)[:80]}"
     finally:
         maker_state["busy"] = False
 
@@ -593,6 +608,8 @@ def _worker():
     last_t = time.monotonic()
     while True:
         now = time.monotonic()
+        if maker_state["busy"] and maker_state["build_started"] > 0:
+            maker_state["build_sec"] = round(now - maker_state["build_started"], 1)
         if now - _last_hb < 1.5:
             maker_state["active"] = True
             dt = max(0.015, min(0.10, now - last_t))
