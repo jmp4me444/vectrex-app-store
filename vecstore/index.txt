@@ -1,4 +1,3 @@
-PITEMPEST PI ZERO|PI APP|166|PORTS/UM2/pitempest.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pitempest.um2
 PISCOPE PI ZERO|PI APP|107|PORTS/UM2/piscope.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piscope.um2
 PISKY PI ZERO|PI APP|161|PORTS/UM2/pisky.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pisky.um2
 PIEARTH PI ZERO|PI APP|126|PORTS/UM2/piearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piearth.um2
