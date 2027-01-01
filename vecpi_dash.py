@@ -190,13 +190,18 @@ last_upload_io_ts = 0.0
 _bt_radio_lock = threading.Lock()
 _bt_radio_proc = None
 _bt_radio_url = ""
+_bt_radio_last_hb = 0.0
+_bt_radio_timeout = 12.0
 
 
-def bt_radio_play(url: str):
-    """Play an MP3/Internet Radio URL on the Pi's paired Bluetooth/ALSA speaker via mpg123."""
-    global _bt_radio_proc, _bt_radio_url
+def bt_radio_play(url: str, timeout_s: float = 12.0):
+    """Play an MP3/Internet Radio URL on the Pi's paired Bluetooth/ALSA speaker via mpg123 with auto-stop watchdog."""
+    global _bt_radio_proc, _bt_radio_url, _bt_radio_last_hb, _bt_radio_timeout
     import shutil, signal
     with _bt_radio_lock:
+        if url:
+            _bt_radio_last_hb = time.monotonic()
+            _bt_radio_timeout = timeout_s
         if url == _bt_radio_url and _bt_radio_proc is not None and _bt_radio_proc.poll() is None:
             return
         if _bt_radio_proc is not None:
@@ -213,10 +218,11 @@ def bt_radio_play(url: str):
                 pass
             _bt_radio_proc = None
         if not url:
-            try:
-                subprocess.run(["pkill", "-9", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except Exception:
-                pass
+            for pname in ("mpg123", "aplay"):
+                try:
+                    subprocess.run(["pkill", "-9", pname], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
         _bt_radio_url = url
         if url and shutil.which("mpg123"):
             try:
@@ -229,6 +235,16 @@ def bt_radio_play(url: str):
             except Exception:
                 _bt_radio_proc = None
                 _bt_radio_url = ""
+
+
+def _bt_radio_watchdog():
+    while True:
+        time.sleep(0.5)
+        if _bt_radio_url and (time.monotonic() - _bt_radio_last_hb) > _bt_radio_timeout:
+            bt_radio_play("")
+
+
+threading.Thread(target=_bt_radio_watchdog, daemon=True).start()
 
 bt_speaker_state = {
     "scanning": False,
@@ -624,12 +640,13 @@ def serial_worker():
                                 ser_conn.flush()
                     elif line.startswith("RADIO_PLAY "):
                         rurl = line[11:].strip()
-                        bt_radio_play(rurl)
+                        bt_radio_play(rurl, timeout_s=4.0)
                         serial_write("RADIO_OK\n")
                     elif line == "RADIO_STOP":
                         bt_radio_play("")
                     elif line.startswith("RADIO_PULL2 "):
-                        pass
+                        if _bt_radio_url:
+                            bt_radio_play(_bt_radio_url, timeout_s=3.0)
                     elif line == "TV_STREAM_STOP":
                         pass
                     elif line.startswith("FETCH_URL "):
@@ -637,7 +654,7 @@ def serial_worker():
                         if "adsb.fi" in url:
                             _update_radar_airport_from_url(url)
                         elif any(k in url for k in ("wheretheiss", "open-notify", "swpc.noaa.gov")):
-                            bt_radio_play("https://ice2.somafm.com/missioncontrol-128-mp3")
+                            bt_radio_play("https://ice2.somafm.com/missioncontrol-128-mp3", timeout_s=11.0)
                         def _do_fetch(u=url):
                             global upload_buf, upload_crc, upload_ready, upload_path, upload_status
                             import urllib.request
@@ -680,6 +697,8 @@ def serial_worker():
                         threading.Thread(target=_do_fetch, daemon=True).start()
                     elif line.startswith("HTTP_GET "):
                         url = line[9:].strip()
+                        if any(k in url for k in ("wheretheiss", "open-notify", "swpc.noaa.gov")):
+                            bt_radio_play("https://ice2.somafm.com/missioncontrol-128-mp3", timeout_s=11.0)
                         def _do_http_get(u=url):
                             import urllib.request
                             try:
@@ -1309,6 +1328,7 @@ DASH_HTML = """<!doctype html>
     <div class="row" style="margin-bottom:.45rem">
       <button class="btn ok" id="btScanBtn" onclick="btSpkAction('scan')">🔍 Scan Bluetooth</button>
       <button class="btn sec" onclick="btSpkAction('test')">🔔 Test Speaker</button>
+      <button class="btn danger" onclick="btSpkAction('stop_audio')">⏹ Stop Audio</button>
     </div>
     <div id="btDevs" class="row" style="margin-bottom:.4rem"></div>
     <div class="status" id="btSpkSt">Put any Bluetooth speaker, PS4/Xbox/8BitDo gamepad, or keyboard in pairing mode, tap Scan, then tap its name!</div>
@@ -2433,6 +2453,9 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=_bt_speaker_pair_worker, args=(str(data["mac"]).upper(), str(data.get("name", ""))), daemon=True).start()
             elif act == "test" and not bt_speaker_state["busy"]:
                 threading.Thread(target=_bt_speaker_test_worker, daemon=True).start()
+            elif act == "stop_audio":
+                bt_radio_play("")
+                bt_speaker_state["status"] = "⏹ Bluetooth audio stopped."
             elif act == "disconnect" and data.get("mac") and not bt_speaker_state["busy"]:
                 threading.Thread(target=_bt_speaker_disconnect_worker, args=(str(data["mac"]).upper(),), daemon=True).start()
             self._json({"ok": True, "bt_speaker": bt_speaker_state})
