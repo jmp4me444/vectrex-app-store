@@ -35,6 +35,16 @@ except ImportError:
     vecpi_earth = None
 
 try:
+    import vecpi_scope
+except ImportError:
+    vecpi_scope = None
+
+try:
+    import vecpi_sky
+except ImportError:
+    vecpi_sky = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -44,7 +54,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-12"
+VECPI_VERSION = "2026.12.31-13"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"
@@ -252,6 +262,10 @@ def serial_worker():
                     if vecpi_drive and vecpi_drive.handle_vectrex_line(line):
                         continue
                     if vecpi_earth and vecpi_earth.handle_vectrex_line(line):
+                        continue
+                    if vecpi_scope and vecpi_scope.handle_vectrex_line(line):
+                        continue
+                    if vecpi_sky and vecpi_sky.handle_vectrex_line(line):
                         continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
@@ -791,6 +805,37 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🎵 PiScope (Curved CRT Oscilloscope + Radio)</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <button class="btn sec" onclick="scopeSet({mode_idx:0})">Lissajous</button>
+      <button class="btn sec" onclick="scopeSet({mode_idx:1})">Wave</button>
+      <button class="btn sec" onclick="scopeSet({mode_idx:2})">Radial</button>
+      <button class="btn sec" onclick="scopeSet({mode_idx:3})">Spirograph</button>
+      <button class="btn sec" onclick="scopeSet({mode_idx:4})">Ribbons</button>
+    </div>
+    <div class="row" style="margin-bottom:.4rem">
+      <button class="btn ok" onclick="scopePlay(0)">▶ Nightride Synth</button>
+      <button class="btn sec" onclick="scopePlay(1)">▶ Groove Salad</button>
+      <button class="btn sec" onclick="scopePlay(2)">▶ DEF CON</button>
+      <button class="btn sec" onclick="scopePlay(3)">▶ Deep Space</button>
+      <button class="btn danger" onclick="scopeStop()">⏹ Mute</button>
+    </div>
+    <audio id="scopeAudio" style="display:none"></audio>
+    <div class="status" id="scopeSt">Launch piscope.um2 on Vectrex for SDK 1.6 fast-curve oscilloscope.</div>
+  </div>
+
+  <div class="card">
+    <h2>🌌 PiSky (Live Night-Sky Planetarium &amp; Telescope)</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <button class="btn ok" onclick="skySet({target_idx:0})">🌌 Sky Dome</button>
+      <button class="btn sec" onclick="skySet({target_idx:1})">🪐 Saturn 3D</button>
+      <button class="btn sec" onclick="skySet({target_idx:2})">🟠 Jupiter</button>
+      <button class="btn sec" onclick="skySet({target_idx:3})">🌙 Moon Phase</button>
+    </div>
+    <div class="status" id="skySt">Launch pisky.um2 on Vectrex for live stars, planets &amp; curved Saturn rings.</div>
+  </div>
+
+  <div class="card">
     <h2>🏎️ PiDrive (BT Pad + 2P + Leaderboard + Audio)</h2>
     <div class="grid" style="margin-bottom:.6rem">
       <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
@@ -991,6 +1036,14 @@ async function refresh() {
       const bdn = document.getElementById('earthDnBtn');
       if (bdn) { bdn.textContent = e.day_night ? '🌗 Day/Night: ON' : '🌗 Day/Night: OFF'; bdn.className = e.day_night ? 'btn ok' : 'btn sec'; }
     }
+    if (d.scope) {
+      const s = d.scope;
+      document.getElementById('scopeSt').textContent = (s.active ? '🟢 LIVE • ' : 'Idle • ') + s.mode + ' • ' + s.station;
+    }
+    if (d.sky) {
+      const k = d.sky;
+      document.getElementById('skySt').textContent = (k.active ? '🟢 LIVE • ' : 'Idle • ') + k.target + ' • Az ' + Math.round(k.az) + '° • Zoom ' + k.zoom + 'x';
+    }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
       document.getElementById('drvTop').textContent = d.drive.top_score ? (d.drive.top_name + ' • ' + d.drive.top_score) : 'No scores yet';
@@ -1055,6 +1108,30 @@ async function earthFind() {
   const j = await r.json();
   if (!j.ok) document.getElementById('earthSt').textContent = '❌ ' + (j.error || 'Not found');
   else refresh();
+}
+const SCOPE_URLS = [
+  'https://stream.nightride.fm/nightride.m4a',
+  'https://ice2.somafm.com/groovesalad-128-mp3',
+  'https://ice2.somafm.com/defcon-128-mp3',
+  'https://ice2.somafm.com/deepspaceone-128-mp3'
+];
+async function scopeSet(body) {
+  await fetch('/api/scope', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refresh();
+}
+function scopePlay(idx) {
+  scopeSet({station_idx:idx});
+  const a = document.getElementById('scopeAudio');
+  a.src = SCOPE_URLS[idx];
+  a.play().catch(()=>{});
+}
+function scopeStop() {
+  const a = document.getElementById('scopeAudio');
+  a.pause(); a.src = '';
+}
+async function skySet(body) {
+  await fetch('/api/sky', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refresh();
 }
 async function toggleDrv2p() {
   const room = document.getElementById('drvRoom').value.trim() || '1234';
@@ -1644,15 +1721,32 @@ class Handler(BaseHTTPRequestHandler):
                 "upload_status": upload_status,
                 "drive": vecpi_drive.drive_state if vecpi_drive else {},
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
+                "scope": vecpi_scope.scope_state if vecpi_scope else {},
+                "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "hdmi": hdmi_state,
             })
         elif self.path == "/api/mirror":
             ef = vecpi_earth.get_mirror_frame() if (vecpi_earth and hasattr(vecpi_earth, "get_mirror_frame")) else {"active": False}
+            sf = vecpi_scope.get_mirror_frame() if (vecpi_scope and hasattr(vecpi_scope, "get_mirror_frame")) else {"active": False}
+            kf = vecpi_sky.get_mirror_frame() if (vecpi_sky and hasattr(vecpi_sky, "get_mirror_frame")) else {"active": False}
             df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
             with vm_lock:
                 vm_act = (time.monotonic() - vm_front["ts"]) < 2.2
                 vm = {"active": vm_act, "segs": list(vm_front["segs"]) if vm_act else [], "texts": list(vm_front["texts"]) if vm_act else []}
-            app = "earth" if ef.get("active") else ("drive" if df.get("active") else ("vm" if vm_act else "idle"))
+            if ef.get("active"):
+                app = "earth"
+            elif sf.get("active"):
+                app = "earth"
+                ef = sf
+            elif kf.get("active"):
+                app = "earth"
+                ef = kf
+            elif df.get("active"):
+                app = "drive"
+            elif vm_act:
+                app = "vm"
+            else:
+                app = "idle"
             self._json({"app": app, "earth": ef, "drive": df, "vm": vm, "hdmi": hdmi_state})
         elif self.path.startswith("/mirror"):
             self._html(MIRROR_HTML)
@@ -1694,6 +1788,18 @@ class Handler(BaseHTTPRequestHandler):
             elif "sidebar" in data:
                 hdmi_state["sidebar"] = bool(data["sidebar"])
             self._json({"ok": True, "hdmi": hdmi_state})
+        elif self.path == "/api/scope":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            self._json(vecpi_scope.update_config(data) if vecpi_scope else {"ok": False})
+        elif self.path == "/api/sky":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            self._json(vecpi_sky.update_config(data) if vecpi_sky else {"ok": False})
         elif self.path == "/api/earth":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -1738,7 +1844,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_hdmi.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_hdmi.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})
@@ -1810,4 +1916,8 @@ if __name__ == "__main__":
         vecpi_drive.start(serial_write)
     if vecpi_earth:
         vecpi_earth.start(serial_write, None)
+    if vecpi_scope:
+        vecpi_scope.start(serial_write)
+    if vecpi_sky:
+        vecpi_sky.start(serial_write)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()

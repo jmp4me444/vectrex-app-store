@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-12",
+  "version": "2026.12.31-13",
   "date": "Jan 1, 2027",
-  "notes": "Added VecTV UDP 4242 bridge to VecPi + SDK v1.6.0 Smooth Curves Mode 3 for vectv_wifi.um2"
+  "notes": "Added PiScope (SDK v1.6.0 Curved CRT Oscilloscope + Radio) and PiSky (Real-Time Night-Sky Planetarium & Curved Saturn Rings Telescope) with full HDMI & Web Mirror support"
 }

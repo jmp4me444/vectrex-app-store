@@ -1,3 +1,5 @@
+PISCOPE PI ZERO|PI APP|107|PORTS/UM2/piscope.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piscope.um2
+PISKY PI ZERO|PI APP|161|PORTS/UM2/pisky.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pisky.um2
 PIEARTH PI ZERO|PI APP|126|PORTS/UM2/piearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piearth.um2
 PIDRIVE PI ZERO|PI APP|149|PORTS/UM2/pidrive.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pidrive.um2
 VECRSS WIFI|WIFI APP|77|PORTS/UM2/vecrss.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecrss.um2
