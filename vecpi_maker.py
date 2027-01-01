@@ -475,7 +475,7 @@ def _call_llm(api_key: str, user_prompt: str) -> str:
         return d["candidates"][0]["content"]["parts"][0]["text"]
     elif api_key.startswith("sk-or-"):
         url = "https://openrouter.ai/api/v1/chat/completions"
-        models = ("openrouter/free", "openrouter/auto")
+        models = ("openrouter/free", "openrouter/free", "openrouter/auto")
     elif api_key.startswith("gsk_"):
         url = "https://api.groq.com/openai/v1/chat/completions"
         models = ("llama-3.3-70b-versatile",)
@@ -491,23 +491,26 @@ def _call_llm(api_key: str, user_prompt: str) -> str:
         payload = {
             "model": model,
             "temperature": 0.4,
-            "max_tokens": 1800,
+            "max_tokens": 3500,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
             ],
         }
-        if api_key.startswith("sk-or-"):
-            payload["reasoning"] = {"exclude": True}
         try:
             d = _http_post_json(url, payload, headers, max_sec=35)
-            return d["choices"][0]["message"]["content"]
+            msg = ((d.get("choices") or [{}])[0]).get("message") or {}
+            content = (msg.get("content") or "").strip()
+            if not content:
+                raise RuntimeError(f"{model} returned empty content")
+            return content
         except Exception as e:
             last_err = e
     raise last_err
 
 
 def _extract_code(text: str) -> str:
+    text = text or ""
     m = re.search(r"```(?:python)?\s*(.*?)```", text, re.S)
     code = m.group(1) if m else text
     # Strip accidental import statements (math & random are pre-injected in sandbox)
