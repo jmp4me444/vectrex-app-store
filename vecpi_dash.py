@@ -44,7 +44,7 @@ try:
 except ImportError:
     AESGCM = None
 
-VECPI_VERSION = "2026.12.31-9"
+VECPI_VERSION = "2026.12.31-10"
 VECPI_DATE = "Dec 31, 2026"
 SERIAL_DEV = "/dev/ttyGS0"
 DEFAULT_RELAY = "wss://veccam-relay.jmp4me.workers.dev/ws"

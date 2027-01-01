@@ -931,14 +931,20 @@ def _render_globe_mode():
     sun_lat, sun_lon, (sx_u, sy_u, sz_u) = _solar_position()
     do_dn = bool(earth_state["day_night"])
 
-    # 1. Outer Earth horizon circle (proportional)
+    # 1. Outer Earth horizon circle (proportional):
+    #    When fully inside viewport (r <= 74), send as a single SDK v1.6.0 fast curve (PE_CIR)
+    #    on the Vectrex CRT (saves 32 straight segments!), while keeping mirror_segs complete.
+    fast_cir_r = int(round(radius)) if radius <= 74.0 else 0
+    cir_segs = []
     for i in range(32):
         a0 = (i / 32.0) * 2.0 * math.pi
         a1 = ((i + 1) / 32.0) * 2.0 * math.pi
         cl = _clip_line(math.cos(a0) * radius, math.sin(a0) * radius,
                         math.cos(a1) * radius, math.sin(a1) * radius)
         if cl:
-            segs.append((*cl, 58))
+            cir_segs.append((*cl, 58))
+    if not fast_cir_r:
+        segs.extend(cir_segs)
 
     # 2. Equator + +/-40 deg graticule
     for lat_g in (-40, 0, 40):
@@ -1065,7 +1071,7 @@ def _render_globe_mode():
         bot = _kbd_msg[:25]
     else:
         bot = f"{earth_state['target'][:10]} B1/2:ZM B4:3D"
-    return segs, pins, top, bot
+    return segs, pins, top, bot, fast_cir_r, cir_segs
 
 
 def _render_frame():
@@ -1127,19 +1133,23 @@ def _render_frame():
     earth_state["lon"] = round(_cur_lon, 4 if in_street else 1)
     earth_state["zoom"] = round(_zoom, 2)
 
+    fast_cir_r = 0
+    mirror_extra = []
     if in_street:
         segs, pins, top, bot = _render_street_mode()
     else:
-        segs, pins, top, bot = _render_globe_mode()
+        segs, pins, top, bot, fast_cir_r, mirror_extra = _render_globe_mode()
 
     segs = segs[:195]
     with _frame_lock:
-        _last_frame["segs"] = segs
+        _last_frame["segs"] = (mirror_extra + segs) if fast_cir_r else segs
         _last_frame["pins"] = pins[:4]
         _last_frame["top"] = top[:25]
         _last_frame["bot"] = bot[:25]
         _last_frame["ts"] = time.monotonic()
     out = ["PE_CLR\n"]
+    if fast_cir_r > 0:
+        out.append(f"PE_CIR 0 0 {fast_cir_r} 64\n")
     chunk = []
     for x0, y0, x1, y1, inten in segs:
         x0 = max(-116, min(116, int(x0)))
