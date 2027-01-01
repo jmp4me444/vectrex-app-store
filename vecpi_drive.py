@@ -186,27 +186,36 @@ def set_lightbar(r: int, g: int, b: int):
                 pass
 
 
+_rumble_eff_id = -1
+
+
 def trigger_rumble(strong: int = 0xC000, weak: int = 0x6000, duration_ms: int = 250):
     """Send Linux EVIOCSFF FF_RUMBLE effect to paired PS4/PS5/Xbox controller."""
+    global _rumble_eff_id
     with _pad_lock:
         fd = _pad_fd
+        eff_id = _rumble_eff_id
     if fd is None:
         return
     try:
         # struct ff_effect (48 bytes on 64-bit Linux):
-        # u16 type(0x50=FF_RUMBLE), s16 id(-1), u16 dir(0),
+        # u16 type(0x50=FF_RUMBLE), s16 id, u16 dir(0),
         # trigger(u16 button, u16 interval), replay(u16 length, u16 delay),
-        # union u: rumble(u16 strong_magnitude, u16 weak_magnitude) + padding
+        # 2 bytes alignment pad (union u is 8-byte aligned on 64-bit aarch64!),
+        # union u: rumble(u16 strong_magnitude, u16 weak_magnitude)
         EVIOCSFF = 0x40304580
         effect = bytearray(48)
-        struct.pack_into("<HhHHHHHHH", effect, 0, 0x50, -1, 0, 0, 0, duration_ms, 0, strong, weak)
-        res = fcntl.ioctl(fd, EVIOCSFF, effect)
-        eff_id = struct.unpack_from("<h", res, 2)[0]
+        struct.pack_into("<HhHHHHHxxHH", effect, 0, 0x50, eff_id, 0, 0, 0, duration_ms, 0, strong, weak)
+        fcntl.ioctl(fd, EVIOCSFF, effect)
+        eff_id = struct.unpack_from("<h", effect, 2)[0]
+        with _pad_lock:
+            _rumble_eff_id = eff_id
         # Play effect: EV_FF (0x15), code=eff_id, value=1
         ev = struct.pack("<qqHHi", 0, 0, 0x15, eff_id, 1)
         os.write(fd, ev)
     except Exception:
-        pass
+        with _pad_lock:
+            _rumble_eff_id = -1
 
 
 def find_gamepad_event():
@@ -255,6 +264,7 @@ def gamepad_worker():
             fd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
             with _pad_lock:
                 _pad_fd = fd
+                _rumble_eff_id = -1
             drive_state["pad_connected"] = True
             drive_state["pad_name"] = name
             set_lightbar(0, 180, 255)
