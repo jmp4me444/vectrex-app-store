@@ -6,8 +6,47 @@ for the exact current UTC time and observer location, streaming fast curves to p
 """
 import datetime
 import math
+import os
+import shutil
+import signal
+import subprocess
 import threading
 import time
+
+_sky_radio_lock = threading.Lock()
+_sky_radio_proc = None
+
+
+def _sync_sky_radio(active: bool):
+    global _sky_radio_proc
+    with _sky_radio_lock:
+        if active:
+            if _sky_radio_proc is not None and _sky_radio_proc.poll() is None:
+                return
+            if shutil.which("mpg123"):
+                try:
+                    _sky_radio_proc = subprocess.Popen(
+                        ["mpg123", "-q", "-b", "1024", "--preload", "0.25", "https://ice2.somafm.com/deepspaceone-128-mp3"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                except Exception:
+                    _sky_radio_proc = None
+        else:
+            if _sky_radio_proc is not None:
+                try:
+                    os.killpg(_sky_radio_proc.pid, signal.SIGKILL)
+                except Exception:
+                    try:
+                        _sky_radio_proc.kill()
+                    except Exception:
+                        pass
+                try:
+                    _sky_radio_proc.wait(timeout=0.5)
+                except Exception:
+                    pass
+                _sky_radio_proc = None
 
 # Major bright stars: name -> (RA_hours, Dec_deg, brightness)
 STARS = {
@@ -385,6 +424,7 @@ def _worker():
     while True:
         if time.monotonic() - _last_hb < 3.0:
             sky_state["active"] = True
+            _sync_sky_radio(True)
             try:
                 _render_frame()
             except Exception:
@@ -392,6 +432,7 @@ def _worker():
             time.sleep(0.065)
         else:
             sky_state["active"] = False
+            _sync_sky_radio(False)
             time.sleep(0.4)
 
 

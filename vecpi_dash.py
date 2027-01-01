@@ -187,6 +187,48 @@ def get_uptime():
 
 
 last_upload_io_ts = 0.0
+_bt_radio_lock = threading.Lock()
+_bt_radio_proc = None
+_bt_radio_url = ""
+
+
+def bt_radio_play(url: str):
+    """Play an MP3/Internet Radio URL on the Pi's paired Bluetooth/ALSA speaker via mpg123."""
+    global _bt_radio_proc, _bt_radio_url
+    import shutil, signal
+    with _bt_radio_lock:
+        if url == _bt_radio_url and _bt_radio_proc is not None and _bt_radio_proc.poll() is None:
+            return
+        if _bt_radio_proc is not None:
+            try:
+                os.killpg(_bt_radio_proc.pid, signal.SIGKILL)
+            except Exception:
+                try:
+                    _bt_radio_proc.kill()
+                except Exception:
+                    pass
+            try:
+                _bt_radio_proc.wait(timeout=0.5)
+            except Exception:
+                pass
+            _bt_radio_proc = None
+        if not url:
+            try:
+                subprocess.run(["pkill", "-9", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+        _bt_radio_url = url
+        if url and shutil.which("mpg123"):
+            try:
+                _bt_radio_proc = subprocess.Popen(
+                    ["mpg123", "-q", "-b", "1024", "--preload", "0.25", url],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except Exception:
+                _bt_radio_proc = None
+                _bt_radio_url = ""
 radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0, "planes": []}
 _ATC_HUBS = [
     ("KJFK", "New York JFK", 40.6413, -73.7781),
@@ -314,12 +356,22 @@ def serial_worker():
                             if ser_conn and ser_conn.is_open:
                                 ser_conn.write(pkt if pkt else b"\xAA\x55\x00\x00\x00")
                                 ser_conn.flush()
+                    elif line.startswith("RADIO_PLAY "):
+                        rurl = line[11:].strip()
+                        bt_radio_play(rurl)
+                        serial_write("RADIO_OK\n")
+                    elif line == "RADIO_STOP":
+                        bt_radio_play("")
+                    elif line.startswith("RADIO_PULL2 "):
+                        pass
                     elif line == "TV_STREAM_STOP":
                         pass
                     elif line.startswith("FETCH_URL "):
                         url = line[10:].strip()
                         if "adsb.fi" in url:
                             _update_radar_airport_from_url(url)
+                        elif any(k in url for k in ("wheretheiss", "open-notify", "swpc.noaa.gov")):
+                            bt_radio_play("https://ice2.somafm.com/missioncontrol-128-mp3")
                         def _do_fetch(u=url):
                             global upload_buf, upload_crc, upload_ready, upload_path, upload_status
                             import urllib.request
