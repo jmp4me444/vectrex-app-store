@@ -937,10 +937,13 @@ DASH_HTML = """<!doctype html>
       <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
       <div class="kv"><div class="k">Global #1 Record</div><div class="v" id="drvTop">---</div></div>
     </div>
-    <div class="row" style="margin-bottom:.55rem">
+    <div class="row" style="margin-bottom:.35rem">
       <input type="text" id="drvName" value="VECPI" maxlength="10" placeholder="Name" style="width:95px" />
       <input type="text" id="drvRoom" value="1234" maxlength="12" placeholder="2P Room" style="width:80px" />
       <button class="btn ok" id="drv2pBtn" onclick="toggleDrv2p()">2P Online: OFF</button>
+    </div>
+    <div style="font-size:.74rem;color:#94a3b8;margin-bottom:.55rem">
+      <strong>2P Online:</strong> Both players enter the same 4-digit room code here and click <strong>2P Online: ON</strong>, then launch <strong>PiDrive</strong> on Vectrex to race live!
     </div>
     <div class="row">
       <button class="btn sec" id="drvVoiceBtn" onclick="toggleDrvVoice()">Voice Callouts: ON</button>
