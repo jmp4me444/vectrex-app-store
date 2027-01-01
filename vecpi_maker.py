@@ -437,33 +437,39 @@ def _call_llm(api_key: str, user_prompt: str) -> str:
         return d["candidates"][0]["content"]["parts"][0]["text"]
     elif api_key.startswith("sk-or-"):
         url = "https://openrouter.ai/api/v1/chat/completions"
-        model = "google/gemini-2.5-flash"
+        models = ("openrouter/free", "openrouter/auto")
     elif api_key.startswith("gsk_"):
         url = "https://api.groq.com/openai/v1/chat/completions"
-        model = "llama-3.3-70b-versatile"
+        models = ("llama-3.3-70b-versatile",)
     else:
         url = "https://api.openai.com/v1/chat/completions"
-        model = "gpt-4o-mini"
+        models = ("gpt-4o-mini",)
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     if api_key.startswith("sk-or-"):
         headers["HTTP-Referer"] = "https://jmp4me444.github.io/vectrex-app-store/"
         headers["X-Title"] = "PiMaker Vectrex Game Studio"
-    payload = {
-        "model": model,
-        "temperature": 0.4,
-        "messages": [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode(),
-        headers=headers,
-    )
-    with urllib.request.urlopen(req, timeout=35) as r:
-        d = json.loads(r.read().decode("utf-8"))
-    return d["choices"][0]["message"]["content"]
+    last_err = None
+    for model in models:
+        payload = {
+            "model": model,
+            "temperature": 0.4,
+            "messages": [
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode(),
+            headers=headers,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            return d["choices"][0]["message"]["content"]
+        except Exception as e:
+            last_err = e
+    raise last_err
 
 
 def _extract_code(text: str) -> str:
