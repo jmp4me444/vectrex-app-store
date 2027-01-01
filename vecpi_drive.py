@@ -269,44 +269,51 @@ def gamepad_worker():
             drive_state["pad_name"] = name
             set_lightbar(0, 180, 255)
             trigger_rumble(0x4000, 0x4000, 140)
+            prev_tx = None
             while True:
+                # Drain ALL queued DualShock 4 events every tick so evdev never lags behind!
                 try:
-                    raw = os.read(fd, sz * 16)
-                    if not raw:
-                        break
-                    for off in range(0, len(raw) - (len(raw) % sz), sz):
-                        _s, _u, et, code, val = struct.unpack_from(fmt, raw, off)
-                        if et == 3:  # EV_ABS
-                            if code == 0:  # ABS_X (0..255 on DS4/DS5, -32768..32767 on Xbox)
-                                if val > 255 or val < 0:
-                                    steer = max(-127, min(127, int(val / 256)))
-                                else:
-                                    steer = max(-127, min(127, val - 128))
-                                if abs(steer) < 10:
-                                    steer = 0
-                            elif code in (5, 9):  # ABS_RZ / ABS_GAS (R2)
-                                gas = max(0, min(255, val if val <= 255 else val // 4))
-                            elif code in (2, 10):  # ABS_Z / ABS_BRAKE (L2)
-                                brake = max(0, min(255, val if val <= 255 else val // 4))
-                            elif code == 16:  # ABS_HAT0X (D-pad L/R)
-                                steer = -120 if val < 0 else (120 if val > 0 else 0)
-                        elif et == 1:  # EV_KEY
-                            if code in (304, 305):  # BTN_SOUTH (Cross/A) -> Gas + Start
-                                gas = 255 if val else 0
-                                start_btn = 1 if val else 0
-                            elif code in (307, 308):  # BTN_WEST (Square/X) -> Brake
-                                brake = 255 if val else 0
-                            elif code in (315, 313):  # BTN_START / Options
-                                start_btn = 1 if val else 0
-                            elif code == 316:  # BTN_MODE (PS / Xbox button)
-                                ps_btn = 1 if val else 0
+                    while True:
+                        raw = os.read(fd, sz * 64)
+                        if not raw:
+                            raise EOFError("pad closed")
+                        for off in range(0, len(raw) - (len(raw) % sz), sz):
+                            _s, _u, et, code, val = struct.unpack_from(fmt, raw, off)
+                            if et == 3:  # EV_ABS
+                                if code == 0:  # ABS_X (0..255 on DS4/DS5, -32768..32767 on Xbox)
+                                    if val > 255 or val < 0:
+                                        steer = max(-127, min(127, int(val / 256)))
+                                    else:
+                                        steer = max(-127, min(127, val - 128))
+                                    if abs(steer) < 10:
+                                        steer = 0
+                                elif code in (5, 9):  # ABS_RZ / ABS_GAS (R2)
+                                    gas = max(0, min(255, val if val <= 255 else val // 4))
+                                elif code in (2, 10):  # ABS_Z / ABS_BRAKE (L2)
+                                    brake = max(0, min(255, val if val <= 255 else val // 4))
+                                elif code == 16:  # ABS_HAT0X (D-pad L/R)
+                                    steer = -120 if val < 0 else (120 if val > 0 else 0)
+                            elif et == 1:  # EV_KEY
+                                if code in (304, 305):  # BTN_SOUTH (Cross/A) -> Gas + Start
+                                    gas = 255 if val else 0
+                                    start_btn = 1 if val else 0
+                                elif code in (307, 308):  # BTN_WEST (Square/X) -> Brake
+                                    brake = 255 if val else 0
+                                elif code in (315, 313):  # BTN_START / Options
+                                    start_btn = 1 if val else 0
+                                elif code == 316:  # BTN_MODE (PS / Xbox button)
+                                    ps_btn = 1 if val else 0
                 except BlockingIOError:
                     pass
+                except EOFError:
+                    break
                 now = time.monotonic()
-                if now - last_tx >= 0.03 and _serial_write:
+                cur_tx = (steer, gas, brake, start_btn, ps_btn)
+                if _serial_write and ((cur_tx != prev_tx and now - last_tx >= 0.014) or (now - last_tx >= 0.035)):
                     last_tx = now
+                    prev_tx = cur_tx
                     _serial_write(f"DPAD {steer} {gas} {brake} {start_btn} {ps_btn}\n")
-                time.sleep(0.01)
+                time.sleep(0.005)
         except Exception:
             time.sleep(1.5)
         finally:
