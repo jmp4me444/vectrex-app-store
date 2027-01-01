@@ -284,6 +284,7 @@ def serial_worker():
                         url = line[10:].strip()
                         def _do_fetch(u=url):
                             global upload_buf, upload_crc, upload_ready, upload_path, upload_status
+                            import urllib.request
                             try:
                                 req = urllib.request.Request(u, headers={"User-Agent": "VecPi/1.0"})
                                 with urllib.request.urlopen(req, timeout=12) as resp:
