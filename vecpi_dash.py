@@ -280,6 +280,24 @@ def serial_worker():
                                 ser_conn.flush()
                     elif line == "TV_STREAM_STOP":
                         pass
+                    elif line.startswith("FETCH_URL "):
+                        url = line[10:].strip()
+                        def _do_fetch(u=url):
+                            global upload_buf, upload_crc, upload_ready, upload_path, upload_status
+                            try:
+                                req = urllib.request.Request(u, headers={"User-Agent": "VecPi/1.0"})
+                                with urllib.request.urlopen(req, timeout=12) as resp:
+                                    data = resp.read(2 * 1024 * 1024)
+                                crc = zlib.crc32(data) & 0xFFFFFFFF
+                                with upload_lock:
+                                    upload_buf = data
+                                    upload_crc = crc
+                                    upload_path = "FETCH"
+                                    upload_ready = True
+                                serial_write(f"FETCH_OK {len(data)} {crc:08X}\n")
+                            except Exception as e:
+                                serial_write(f"FETCH_ERR {str(e)[:24]}\n")
+                        threading.Thread(target=_do_fetch, daemon=True).start()
                     elif line == "UPLOAD_POLL":
                         with upload_lock:
                             if upload_ready and upload_buf:
