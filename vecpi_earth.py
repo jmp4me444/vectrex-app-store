@@ -618,6 +618,103 @@ def _proj3d(wx, wy, wz, cy, sy_a, cp, sp):
     return (rx * inv, dy * inv + 4.0)
 
 
+def _convex_hull_2d(pts):
+    """Monotone-chain 2D convex hull for fast solid-building screen-space occlusion."""
+    pts = sorted(set((round(x, 1), round(y, 1)) for x, y in pts))
+    if len(pts) <= 2:
+        return pts
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _clip_seg_outside_convex(x0, y0, x1, y1, poly, bbox):
+    """Cyrus-Beck hidden-line removal: return the visible piece(s) of segment (x0,y0)-(x1,y1)
+    that lie OUTSIDE a foreground convex polygon `poly` (CCW)."""
+    minx, miny, maxx, maxy = bbox
+    if (x0 < minx and x1 < minx) or (x0 > maxx and x1 > maxx) or (y0 < miny and y1 < miny) or (y0 > maxy and y1 > maxy):
+        return [(x0, y0, x1, y1)]
+    dx, dy = x1 - x0, y1 - y0
+    t_enter, t_leave = 0.0, 1.0
+    n = len(poly)
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        # Inward normal for CCW polygon: (-(by-ay), bx-ax)
+        nx, ny = -(by - ay), (bx - ax)
+        num = nx * (x0 - ax) + ny * (y0 - ay)
+        den = nx * dx + ny * dy
+        if abs(den) < 1e-6:
+            if num < 0.0:
+                return [(x0, y0, x1, y1)]  # completely outside this edge
+        else:
+            t = -num / den
+            if den > 0.0:
+                if t > t_enter:
+                    t_enter = t
+            else:
+                if t < t_leave:
+                    t_leave = t
+            if t_enter >= t_leave:
+                return [(x0, y0, x1, y1)]  # no intersection with interior
+    out = []
+    if t_enter > 0.02:
+        out.append((x0, y0, x0 + dx * t_enter, y0 + dy * t_enter))
+    if t_leave < 0.98:
+        out.append((x0 + dx * t_leave, y0 + dy * t_leave, x1, y1))
+    return out
+
+
+def _apply_hlr(x0, y0, x1, y1, occluders):
+    """Clip a 2D screen segment against all foreground building occluders."""
+    pieces = [(x0, y0, x1, y1)]
+    for poly, bbox in occluders:
+        next_pieces = []
+        for ax, ay, bx, by in pieces:
+            next_pieces.extend(_clip_seg_outside_convex(ax, ay, bx, by, poly, bbox))
+        pieces = next_pieces
+        if not pieces:
+            break
+    return pieces
+
+
+def _sort_beam_segs(segs):
+    """Greedy nearest-endpoint ordering to minimize CRT blank beam jumps (F Flight style!)."""
+    if len(segs) <= 2:
+        return segs
+    rem = list(segs)
+    out = [rem.pop(0)]
+    while rem:
+        cx, cy = out[-1][2], out[-1][3]
+        best_i = 0
+        best_d = 1e9
+        best_flip = False
+        for i, (x0, y0, x1, y1, inten) in enumerate(rem):
+            d0 = (x0 - cx) ** 2 + (y0 - cy) ** 2
+            if d0 < best_d:
+                best_d = d0
+                best_i = i
+                best_flip = False
+            d1 = (x1 - cx) ** 2 + (y1 - cy) ** 2
+            if d1 < best_d:
+                best_d = d1
+                best_i = i
+                best_flip = True
+        x0, y0, x1, y1, inten = rem.pop(best_i)
+        out.append((x1, y1, x0, y0, inten) if best_flip else (x0, y0, x1, y1, inten))
+    return out
+
+
 def _draw_plane_chevron(segs, x, y, heading_deg, size=5.5, inten=126):
     """Draw a crisp directional vector airplane chevron rotated to its live compass heading."""
     # Compass heading: 0 deg = North (+y), 90 deg = East (+x)
@@ -704,14 +801,133 @@ def _render_street_mode():
         if ways:
             road_ways = [w for w in ways if w[0] != "bldg"]
             bldg_ways = [w for w in ways if w[0] == "bldg"]
-            bldg_ways.sort(key=lambda w: (w[3][0][0] - _cur_lat) ** 2 + (w[3][0][1] - _cur_lon) ** 2)
 
+            # F Flight-style 3D Pipeline:
+            # 1) Sort buildings front-to-back in camera space (dz ascending)
+            # 2) Backface-cull hidden back walls + Distance LOD (Near/Mid/Far)
+            # 3) True 2D Hidden-Line Removal (HLR) against foreground building silhouettes
+            # 4) Short-line culling + beam-jump sorting for rock-steady CRT output
+            h_boost = min(2.4, max(1.1, 0.0018 / max(0.00022, span)))
+            bldg_items = []
+            for _kind, bldg_h, _name, pts in bldg_ways:
+                wpts = []
+                for plat, plon in pts:
+                    wx = ((plon - _cur_lon) / d_lon) * 96.0
+                    wy = ((plat - _cur_lat) / span) * 86.0
+                    if abs(wx) <= 135.0 and abs(wy) <= 125.0:
+                        if not wpts or (wx - wpts[-1][0]) ** 2 + (wy - wpts[-1][1]) ** 2 >= 12.0:
+                            wpts.append((wx, wy))
+                if len(wpts) < 3:
+                    continue
+                if wpts[0] == wpts[-1]:
+                    wpts.pop()
+                if len(wpts) < 3:
+                    continue
+                # Ensure CCW winding so outward wall normals are consistent
+                area2 = sum(
+                    wpts[i][0] * wpts[(i + 1) % len(wpts)][1] - wpts[(i + 1) % len(wpts)][0] * wpts[i][1]
+                    for i in range(len(wpts))
+                )
+                if area2 < 0.0:
+                    wpts.reverse()
+                cx_w = sum(p[0] for p in wpts) / len(wpts)
+                cy_w = sum(p[1] for p in wpts) / len(wpts)
+                ry_c = cx_w * sy_a + cy_w * cy
+                dz_c = ry_c * cp + 195.0
+                if dz_c < 48.0:
+                    continue
+                bldg_items.append((dz_c, float(bldg_h) * h_boost, wpts))
+
+            bldg_items.sort(key=lambda it: it[0])  # Nearest to camera first!
+
+            occluders = []  # [(ccw_hull, (minx, miny, maxx, maxy)), ...]
+            bldg_segs = []
+
+            for dz_c, h, wpts in bldg_items:
+                if len(bldg_segs) >= 118:
+                    break
+                n_v = len(wpts)
+                bot_p = [_proj3d(wx, wy, 0.0, cy, sy_a, cp, sp) for wx, wy in wpts]
+                top_p = [_proj3d(wx, wy, h, cy, sy_a, cp, sp) for wx, wy in wpts]
+                if any(p is None for p in bot_p) or any(p is None for p in top_p):
+                    continue
+
+                # Distance LOD + Depth-Cued Brightness
+                # Near (dz < 215): full front walls + roof + pillars + mid-band
+                # Mid  (215..285): roof + front pillars
+                # Far  (>= 285):   roof outline only
+                depth_fade = max(0.58, min(1.0, 235.0 / max(120.0, dz_c)))
+                roof_br = int(124 * depth_fade)
+                wall_br = int(94 * depth_fade)
+                base_br = int(64 * depth_fade)
+
+                # Determine front-facing walls (outward normal facing toward camera in rotated XY)
+                # Camera looks along +ry, so viewer is at ry = -inf -> outward normal has ny_cam < 0!
+                front_edge = [False] * n_v
+                front_vert = [False] * n_v
+                for i in range(n_v):
+                    j = (i + 1) % n_v
+                    # Edge vector in world XY (CCW -> outward normal is (ey, -ex))
+                    ex = wpts[j][0] - wpts[i][0]
+                    ey = wpts[j][1] - wpts[i][1]
+                    nx_w, ny_w = ey, -ex
+                    # Rotate normal into camera Y (depth axis)
+                    ny_cam = nx_w * sy_a + ny_w * cy
+                    if ny_cam < 0.0:
+                        front_edge[i] = True
+                        front_vert[i] = True
+                        front_vert[j] = True
+
+                cand = []
+                # Rooftop (always visible from above)
+                for i in range(n_v):
+                    j = (i + 1) % n_v
+                    cand.append((top_p[i][0], top_p[i][1], top_p[j][0], top_p[j][1], roof_br))
+                # Front-facing walls & vertical edges (back walls culled!)
+                if dz_c < 285.0:
+                    for i in range(n_v):
+                        if front_vert[i]:
+                            cand.append((bot_p[i][0], bot_p[i][1], top_p[i][0], top_p[i][1], wall_br))
+                if dz_c < 225.0:
+                    for i in range(n_v):
+                        if front_edge[i]:
+                            j = (i + 1) % n_v
+                            cand.append((bot_p[i][0], bot_p[i][1], bot_p[j][0], bot_p[j][1], base_br))
+                            if h >= 34.0 and _zoom >= 5.2:
+                                ma = _proj3d(wpts[i][0], wpts[i][1], h * 0.5, cy, sy_a, cp, sp)
+                                mb = _proj3d(wpts[j][0], wpts[j][1], h * 0.5, cy, sy_a, cp, sp)
+                                if ma and mb:
+                                    cand.append((ma[0], ma[1], mb[0], mb[1], int(54 * depth_fade)))
+
+                # Clip every candidate edge against all closer buildings (true HLR!)
+                for x0, y0, x1, y1, inten in cand:
+                    if len(bldg_segs) >= 118:
+                        break
+                    cl = _clip_line(x0, y0, x1, y1)
+                    if not cl:
+                        continue
+                    for px0, py0, px1, py1 in _apply_hlr(cl[0], cl[1], cl[2], cl[3], occluders):
+                        if (px1 - px0) ** 2 + (py1 - py0) ** 2 >= 4.0:  # Short-line culling
+                            bldg_segs.append((int(round(px0)), int(round(py0)), int(round(px1)), int(round(py1)), inten))
+                            if len(bldg_segs) >= 118:
+                                break
+
+                # Register this building's solid screen silhouette as an occluder for farther buildings & roads!
+                hull = _convex_hull_2d(bot_p + top_p)
+                if len(hull) >= 3:
+                    xs_h = [p[0] for p in hull]
+                    ys_h = [p[1] for p in hull]
+                    if (max(xs_h) - min(xs_h)) >= 4.0 and (max(ys_h) - min(ys_h)) >= 4.0:
+                        occluders.append((hull, (min(xs_h), min(ys_h), max(xs_h), max(ys_h))))
+
+            # Roads (also hidden-line-clipped behind solid foreground buildings!)
+            road_segs = []
             for kind, _bh, _name, pts in road_ways:
-                if len(segs) >= 60:
+                if len(road_segs) >= 48:
                     break
                 px = py = None
                 for plat, plon in pts:
-                    if len(segs) >= 60:
+                    if len(road_segs) >= 48:
                         break
                     wx = ((plon - _cur_lon) / d_lon) * 96.0
                     wy = ((plat - _cur_lat) / span) * 86.0
@@ -726,54 +942,17 @@ def _render_street_mode():
                             if a and b:
                                 cl = _clip_line(a[0], a[1], b[0], b[1])
                                 if cl:
-                                    segs.append((*cl, 118 if kind == "road" else 84))
+                                    rbr = 114 if kind == "road" else 80
+                                    for px0, py0, px1, py1 in _apply_hlr(cl[0], cl[1], cl[2], cl[3], occluders):
+                                        if (px1 - px0) ** 2 + (py1 - py0) ** 2 >= 4.0:
+                                            road_segs.append((int(round(px0)), int(round(py0)), int(round(px1)), int(round(py1)), rbr))
+                                            if len(road_segs) >= 48:
+                                                break
                             px, py = wx, wy
                     else:
                         px, py = wx, wy
 
-            h_boost = min(2.4, max(1.1, 0.0018 / max(0.00022, span)))
-            for kind, bldg_h, _name, pts in bldg_ways:
-                if len(segs) >= 158:
-                    break
-                px = py = None
-                for plat, plon in pts:
-                    if len(segs) >= 158:
-                        break
-                    wx = ((plon - _cur_lon) / d_lon) * 96.0
-                    wy = ((plat - _cur_lat) / span) * 86.0
-                    if abs(wx) > 135.0 or abs(wy) > 125.0:
-                        px = py = None
-                        continue
-                    if px is not None:
-                        dx, dy = wx - px, wy - py
-                        if dx * dx + dy * dy >= 16.0:
-                            a = _proj3d(px, py, 0.0, cy, sy_a, cp, sp)
-                            b = _proj3d(wx, wy, 0.0, cy, sy_a, cp, sp)
-                            if a and b:
-                                h = float(bldg_h) * h_boost
-                                ta = _proj3d(px, py, h, cy, sy_a, cp, sp)
-                                tb = _proj3d(wx, wy, h, cy, sy_a, cp, sp)
-                                if ta and tb:
-                                    cl0 = _clip_line(a[0], a[1], b[0], b[1])
-                                    if cl0:
-                                        segs.append((*cl0, 62))
-                                    cl1 = _clip_line(ta[0], ta[1], tb[0], tb[1])
-                                    if cl1 and len(segs) < 158:
-                                        segs.append((*cl1, 122))
-                                    if len(segs) < 158:
-                                        cl2 = _clip_line(a[0], a[1], ta[0], ta[1])
-                                        if cl2:
-                                            segs.append((*cl2, 92))
-                                    if h >= 34.0 and _zoom >= 5.2 and len(segs) < 158:
-                                        ma = _proj3d(px, py, h * 0.5, cy, sy_a, cp, sp)
-                                        mb = _proj3d(wx, wy, h * 0.5, cy, sy_a, cp, sp)
-                                        if ma and mb:
-                                            clm = _clip_line(ma[0], ma[1], mb[0], mb[1])
-                                            if clm:
-                                                segs.append((*clm, 54))
-                            px, py = wx, wy
-                    else:
-                        px, py = wx, wy
+            segs.extend(_sort_beam_segs(road_segs + bldg_segs))
         else:
             for g in (-60.0, -30.0, 0.0, 30.0, 60.0):
                 p0 = _proj3d(g, -80.0, 0.0, cy, sy_a, cp, sp)
