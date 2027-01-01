@@ -4,6 +4,7 @@ vecpi_scope.py — PiScope Live CRT Oscilloscope & Curved Vector Visualizer (SDK
 Streams continuous fast-curve splines (SCS) to piscope.um2 + mirrors to 1080p HDMI TV & /mirror!
 """
 import array
+from collections import deque
 import math
 import os
 import shutil
@@ -52,6 +53,8 @@ _aud_rms = 0.0
 _aud_kick = 0.0
 _aud_hi = 0.0
 _aud_wave = [0.0] * 40
+_aud_ring = deque(maxlen=40)  # ~1.8s history for Bluetooth A2DP latency sync
+BT_AUDIO_DELAY_S = 0.62       # Matches aplay + bluealsa + BT speaker buffer (~620ms)
 
 
 def _kill_proc_tree(proc):
@@ -71,10 +74,12 @@ def _kill_proc_tree(proc):
 
 
 def _audio_tee_thread(my_ver: int, mproc, aproc):
-    """Read live 22050Hz 16-bit PCM from mpg123 -> analyze bass/treble/waveform -> forward to aplay!"""
+    """Read live 22050Hz 16-bit PCM from mpg123 -> low-pass bass/kick/waveform + BT delay ring -> aplay!"""
     global _aud_live, _aud_ts, _aud_rms, _aud_kick, _aud_hi, _aud_wave
-    avg_rms = 0.12
-    chunk_bytes = 2048  # 1024 samples (~46ms = 21.5 Hz)
+    avg_bass = 0.06
+    peak_rms = 0.15
+    lp = 0.0  # 1-pole low-pass state (~180 Hz bass isolator at 22050 Hz)
+    chunk_bytes = 2048  # 1024 samples (~46.4ms = 21.5 Hz)
     try:
         while my_ver == _radio_ver:
             raw = mproc.stdout.read(chunk_bytes)
@@ -90,37 +95,61 @@ def _audio_tee_thread(my_ver: int, mproc, aproc):
                 continue
             samples = array.array("h")
             samples.frombytes(raw[: n * 2])
-            # Subsample 40 waveform points + compute RMS loudness & high-freq sparkle
-            step = max(1, n // 40)
-            wave = []
+            # Extract real <180Hz bass energy, overall RMS, high-freq sparkle, and zero-crossing triggered waveform
             sq_sum = 0.0
+            bass_sq = 0.0
             diff_sum = 0.0
             prev = samples[0] / 32768.0
-            for i in range(0, min(n, step * 40), step):
+            for i in range(0, n, 2):
                 v = samples[i] / 32768.0
-                wave.append(v)
+                lp += 0.10 * (v - lp)  # ~180 Hz low-pass filter
                 sq_sum += v * v
+                bass_sq += lp * lp
                 diff_sum += abs(v - prev)
                 prev = v
-            while len(wave) < 40:
-                wave.append(0.0)
-            rms = math.sqrt(sq_sum / max(1, len(wave)))
-            hi = min(1.0, (diff_sum / max(1, len(wave))) * 2.8)
-            avg_rms = avg_rms * 0.90 + rms * 0.10
-            kick = max(0.0, min(1.6, (rms - avg_rms * 0.85) * 4.2))
+            cnt = max(1, (n + 1) // 2)
+            rms = math.sqrt(sq_sum / cnt)
+            bass = math.sqrt(bass_sq / cnt)
+            hi = min(1.0, (diff_sum / cnt) * 3.5)
+
+            # Auto-gain (AGC) so chill tracks (Groove Salad) & loud tracks (Nightride) both punch clearly!
+            peak_rms = max(rms, peak_rms * 0.985, 0.05)
+            norm_rms = min(1.0, rms / peak_rms)
+            avg_bass = avg_bass * 0.86 + bass * 0.14
+            bass_ratio = (bass - avg_bass * 0.82) / max(0.025, avg_bass)
+            kick = max(0.0, min(1.8, bass_ratio * 1.45))
+
+            # Rising zero-crossing trigger for rock-steady Scope Wave oscilloscope trace
+            trig = 0
+            limit = max(1, n - 160)
+            for i in range(1, limit):
+                if samples[i - 1] <= 0 and samples[i] > 0:
+                    trig = i
+                    break
+            wave = []
+            step = max(1, min(4, (n - trig) // 40))
+            inv_gain = 1.0 / max(0.08, peak_rms * 1.6)
+            for i in range(40):
+                idx = trig + i * step
+                v = (samples[idx] / 32768.0) * inv_gain if idx < n else 0.0
+                wave.append(max(-1.0, min(1.0, v)))
+
+            now = time.monotonic()
             with _aud_lock:
                 _aud_live = True
-                _aud_ts = time.monotonic()
-                _aud_rms = min(1.0, rms * 2.6)
+                _aud_ts = now
+                _aud_rms = norm_rms
                 _aud_kick = kick
                 _aud_hi = hi
                 _aud_wave = wave
+                _aud_ring.append((now, norm_rms, kick, hi, wave))
     except Exception:
         pass
     finally:
         with _aud_lock:
             if my_ver == _radio_ver:
                 _aud_live = False
+                _aud_ring.clear()
 
 
 def _sync_bt_radio(want_url: str):
@@ -187,17 +216,33 @@ def _render_frame():
     t = time.monotonic() - _t0
     st = STATIONS[scope_state["station_idx"]]
     bpm = st["bpm"]
+    now = time.monotonic()
     with _aud_lock:
-        live_aud = _aud_live and (time.monotonic() - _aud_ts < 0.8)
+        live_aud = _aud_live and (now - _aud_ts < 0.8)
         a_rms = _aud_rms
         a_kick = _aud_kick
         a_hi = _aud_hi
         a_wave = list(_aud_wave)
+        if live_aud and _aud_ring:
+            target_ts = now - BT_AUDIO_DELAY_S
+            # Pick the PCM frame closest to what is ACTUALLY playing out of the BT speaker right now!
+            best = _aud_ring[0]
+            for item in _aud_ring:
+                if item[0] <= target_ts:
+                    best = item
+                else:
+                    break
+            _, a_rms, a_kick, a_hi, w_ref = best
+            a_wave = list(w_ref)
+
+    scope_state["audio_live"] = live_aud
+    scope_state["audio_level"] = round(a_rms, 2) if live_aud else 0.0
+    scope_state["audio_kick"] = round(a_kick, 2) if live_aud else 0.0
 
     if live_aud:
-        # True real-time audio-reactive beat & loudness from live music!
-        beat = min(1.35, 0.25 + a_rms * 0.75 + a_kick * 0.65)
-        pulse = 0.68 + a_rms * 0.38 + a_kick * 0.34
+        # Dramatic real-time bass-kick & loudness pump synchronized to BT speaker latency!
+        beat = min(1.6, 0.15 + a_rms * 0.65 + a_kick * 0.85)
+        pulse = 0.54 + a_rms * 0.36 + a_kick * 0.42
     else:
         beat = 0.5 + 0.5 * math.sin(t * (bpm / 60.0) * math.pi)
         pulse = 0.85 + 0.22 * (beat ** 2)
