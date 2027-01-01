@@ -1349,6 +1349,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" onclick="skySet({target_idx:1})">🪐 Saturn 3D</button>
       <button class="btn sec" onclick="skySet({target_idx:2})">🟠 Jupiter</button>
       <button class="btn sec" onclick="skySet({target_idx:3})">🌙 Moon Phase</button>
+      <button class="btn sec" id="skyAudBtn" onclick="toggleBrowserRadio('sky')">🎧 Listen in Browser</button>
     </div>
     <div class="status" id="skySt">Launch pisky.um2 on Vectrex for live stars, planets &amp; curved Saturn rings.</div>
   </div>
@@ -1362,6 +1363,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" onclick="spaceSet({view_idx:1,craft_idx:2})">🚀 Saturn V</button>
       <button class="btn sec" onclick="spaceSet({view_idx:2})">🔥 Launchpad</button>
       <button class="btn sec" onclick="spaceSet({view_idx:3})">🪐 Orrery</button>
+      <button class="btn sec" id="spaceAudBtn" onclick="toggleBrowserRadio('space')">🎧 Listen in Browser</button>
     </div>
     <div class="status" id="spaceSt">Launch pispace.um2 on Vectrex for live Starlink trains, 3D spacecraft, Aurora &amp; NASA BT audio!</div>
   </div>
@@ -1799,6 +1801,27 @@ async function skySet(body) {
 async function spaceSet(body) {
   await fetch('/api/space', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
+}
+let browserRadioMode = '';
+function toggleBrowserRadio(kind) {
+  const a = document.getElementById('scopeAudio');
+  const skyBtn = document.getElementById('skyAudBtn');
+  const spBtn = document.getElementById('spaceAudBtn');
+  if (browserRadioMode === kind) {
+    a.pause(); a.src = ''; browserRadioMode = '';
+  } else {
+    a.src = (kind === 'sky') ? 'https://ice2.somafm.com/deepspaceone-128-mp3' : 'https://ice2.somafm.com/missioncontrol-128-mp3';
+    a.play().catch(()=>{});
+    browserRadioMode = kind;
+  }
+  if (skyBtn) {
+    skyBtn.textContent = (browserRadioMode === 'sky') ? '⏹ Mute Browser Audio' : '🎧 Listen in Browser';
+    skyBtn.className = (browserRadioMode === 'sky') ? 'btn danger' : 'btn sec';
+  }
+  if (spBtn) {
+    spBtn.textContent = (browserRadioMode === 'space') ? '⏹ Mute Browser Audio' : '🎧 Listen in Browser';
+    spBtn.className = (browserRadioMode === 'space') ? 'btn danger' : 'btn sec';
+  }
 }
 async function toggleDrv2p() {
   const room = document.getElementById('drvRoom').value.trim() || '1234';
