@@ -45,6 +45,11 @@ except ImportError:
     vecpi_sky = None
 
 try:
+    import vecpi_space
+except ImportError:
+    vecpi_space = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -626,6 +631,8 @@ def serial_worker():
                     if vecpi_scope and vecpi_scope.handle_vectrex_line(line):
                         continue
                     if vecpi_sky and vecpi_sky.handle_vectrex_line(line):
+                        continue
+                    if vecpi_space and vecpi_space.handle_vectrex_line(line):
                         continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
@@ -1347,6 +1354,19 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🚀 PiSpace (Live 3D Orbital Command, Starlink &amp; Spacecraft)</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <button class="btn ok" onclick="spaceSet({view_idx:0})">🌍 Orbit Globe</button>
+      <button class="btn sec" onclick="spaceSet({view_idx:1,craft_idx:0})">🛰️ 3D ISS</button>
+      <button class="btn sec" onclick="spaceSet({view_idx:1,craft_idx:1})">🔭 3D JWST</button>
+      <button class="btn sec" onclick="spaceSet({view_idx:1,craft_idx:2})">🚀 Saturn V</button>
+      <button class="btn sec" onclick="spaceSet({view_idx:2})">🔥 Launchpad</button>
+      <button class="btn sec" onclick="spaceSet({view_idx:3})">🪐 Orrery</button>
+    </div>
+    <div class="status" id="spaceSt">Launch pispace.um2 on Vectrex for live Starlink trains, 3D spacecraft, Aurora &amp; NASA BT audio!</div>
+  </div>
+
+  <div class="card">
     <h2>✈️ VecRadar Live ATC Radio (LiveATC.net)</h2>
     <div class="row" style="margin-bottom:.45rem">
       <button class="btn ok" id="atcAutoBtn" onclick="openAtc(radarIcao)">🎧 Listen Live ATC (KJFK)</button>
@@ -1641,6 +1661,10 @@ async function refresh() {
       const k = d.sky;
       document.getElementById('skySt').textContent = (k.active ? '🟢 LIVE • ' : 'Idle • ') + k.target + ' • Az ' + Math.round(k.az) + '° • Zoom ' + k.zoom + 'x';
     }
+    if (d.space) {
+      const sp = d.space;
+      document.getElementById('spaceSt').textContent = (sp.active ? '🟢 LIVE • ' : 'Idle • ') + sp.view + ' • ' + sp.craft + ' • Kp ' + sp.kp + ' • Next: ' + (sp.launch_name || '');
+    }
     if (d.radar) {
       radarIcao = d.radar.icao || 'KJFK';
       const ab = document.getElementById('atcAutoBtn');
@@ -1770,6 +1794,10 @@ async function addonAction(action) {
 }
 async function skySet(body) {
   await fetch('/api/sky', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refresh();
+}
+async function spaceSet(body) {
+  await fetch('/api/space', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
 }
 async function toggleDrv2p() {
@@ -2364,6 +2392,7 @@ class Handler(BaseHTTPRequestHandler):
                 "bt_speaker": bt_speaker_state,
                 "addons": addons_state,
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
+                "space": vecpi_space.space_state if vecpi_space else {},
                 "radar": {
                     "icao": radar_state["icao"],
                     "airport": radar_state["airport"],
@@ -2376,6 +2405,7 @@ class Handler(BaseHTTPRequestHandler):
             ef = vecpi_earth.get_mirror_frame() if (vecpi_earth and hasattr(vecpi_earth, "get_mirror_frame")) else {"active": False}
             sf = vecpi_scope.get_mirror_frame() if (vecpi_scope and hasattr(vecpi_scope, "get_mirror_frame")) else {"active": False}
             kf = vecpi_sky.get_mirror_frame() if (vecpi_sky and hasattr(vecpi_sky, "get_mirror_frame")) else {"active": False}
+            spf = vecpi_space.get_mirror_frame() if (vecpi_space and hasattr(vecpi_space, "get_mirror_frame")) else {"active": False}
             df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
             with vm_lock:
                 vm_act = (time.monotonic() - vm_front["ts"]) < 2.2
@@ -2388,6 +2418,9 @@ class Handler(BaseHTTPRequestHandler):
             elif kf.get("active"):
                 app = "earth"
                 ef = kf
+            elif spf.get("active"):
+                app = "earth"
+                ef = spf
             elif df.get("active"):
                 app = "drive"
             elif vm_act:
@@ -2478,6 +2511,12 @@ class Handler(BaseHTTPRequestHandler):
             try: data = json.loads(raw.decode("utf-8"))
             except Exception: data = {}
             self._json(vecpi_sky.update_config(data) if vecpi_sky else {"ok": False})
+        elif self.path == "/api/space":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            self._json(vecpi_space.update_config(data) if vecpi_space else {"ok": False})
         elif self.path == "/api/earth":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -2522,7 +2561,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_hdmi.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_space.py", "vecpi_hdmi.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})
@@ -2598,4 +2637,6 @@ if __name__ == "__main__":
         vecpi_scope.start(serial_write)
     if vecpi_sky:
         vecpi_sky.start(serial_write)
+    if vecpi_space:
+        vecpi_space.start(serial_write)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()

@@ -1,3 +1,4 @@
+PISPACE PI ZERO|PI APP|161|PORTS/UM2/pispace.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pispace.um2
 PISCOPE PI ZERO|PI APP|108|PORTS/UM2/piscope.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piscope.um2
 PISKY PI ZERO|PI APP|161|PORTS/UM2/pisky.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pisky.um2
 PIEARTH PI ZERO|PI APP|126|PORTS/UM2/piearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piearth.um2
@@ -13,7 +14,7 @@ VECCAM WIFI|WIFI APP|126|PORTS/UM2/veccam_wifi.um2|https://jmp4me444.github.io/v
 VECSTOCKS WIFI|WIFI APP|94|PORTS/UM2/vecstocks_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecstocks_wifi.um2
 VECRADIO FM|WIFI READY|134|PORTS/UM2/vecradio_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradio_wifi.um2
 
-VECSPACE WIFI|WIFI READY|153|PORTS/UM2/vecspace_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace_wifi.um2
+VECSPACE WIFI|WIFI READY|158|PORTS/UM2/vecspace_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace_wifi.um2
 
 VECRADAR WIFI|WIFI READY|170|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
 
