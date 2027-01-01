@@ -299,6 +299,83 @@ def serial_worker():
                             except Exception as e:
                                 serial_write(f"FETCH_ERR {str(e)[:24]}\n")
                         threading.Thread(target=_do_fetch, daemon=True).start()
+                    elif line.startswith("HTTP_GET "):
+                        url = line[9:].strip()
+                        def _do_http_get(u=url):
+                            import urllib.request
+                            try:
+                                req = urllib.request.Request(u, headers={"User-Agent": "VecPi/1.0"})
+                                with urllib.request.urlopen(req, timeout=10) as resp:
+                                    data = resp.read(32768)
+                                serial_write_bytes(f"HTTP_BEGIN 200 {len(data)}\n".encode("ascii") + data)
+                            except Exception:
+                                serial_write("HTTP_BEGIN 500 0\n")
+                        threading.Thread(target=_do_http_get, daemon=True).start()
+                    elif line.startswith("OSM_MAP "):
+                        parts = line.split()
+                        if len(parts) >= 4:
+                            def _do_osm(la=float(parts[1]), lo=float(parts[2]), sp=float(parts[3])):
+                                import urllib.request, urllib.parse, math
+                                cos_lat = max(0.2, math.cos(math.radians(la)))
+                                sp_lon = sp / cos_lat
+                                s, w_, n, e = la - sp, lo - sp_lon, la + sp, lo + sp_lon
+                                q = f'[out:json][timeout:10];(way["highway"]({s:.5f},{w_:.5f},{n:.5f},{e:.5f});way["building"]({s:.5f},{w_:.5f},{n:.5f},{e:.5f}););out body geom 90;'
+                                data = None
+                                for ep in ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"):
+                                    try:
+                                        req = urllib.request.Request(ep, data=("data=" + urllib.parse.quote(q)).encode("utf-8"), headers={"User-Agent": "VecPi/1.0"})
+                                        with urllib.request.urlopen(req, timeout=12) as resp:
+                                            data = json.loads(resp.read(512 * 1024).decode("utf-8", errors="ignore"))
+                                        break
+                                    except Exception:
+                                        continue
+                                if not data:
+                                    serial_write("OSM_ERR TIMEOUT\n")
+                                    return
+                                out_lines = []
+                                lbls = []
+                                seg_cnt = 0
+                                def proj(pla, plo):
+                                    vx = int(max(-108, min(108, ((plo - lo) / max(1e-6, sp_lon)) * 100.0)))
+                                    vy = int(max(-84, min(90, ((pla - la) / max(1e-6, sp)) * 84.0 + 4.0)))
+                                    return vx, vy
+                                for el in data.get("elements", []):
+                                    geom = el.get("geometry") or []
+                                    if len(geom) < 2:
+                                        continue
+                                    tags = el.get("tags") or {}
+                                    is_bldg = "building" in tags
+                                    br = 58 if is_bldg else 105
+                                    bh = 0
+                                    if is_bldg:
+                                        try:
+                                            lv = float(tags.get("building:levels", 0))
+                                            bh = int(max(14, min(52, lv * 6))) if lv > 0 else (18 + (el.get("id", 0) % 20))
+                                        except Exception:
+                                            bh = 22
+                                    nm = tags.get("name:en") or tags.get("name") or ""
+                                    if nm and not is_bldg and len(lbls) < 6:
+                                        mid = geom[len(geom) // 2]
+                                        lx, ly = proj(mid["lat"], mid["lon"])
+                                        lbls.append(f"LBL {lx} {ly} {nm[:18]}\n")
+                                    step = 2 if len(geom) > 12 else 1
+                                    pts = [proj(g["lat"], g["lon"]) for g in geom[::step]]
+                                    if is_bldg and pts[0] != pts[-1]:
+                                        pts.append(pts[0])
+                                    for i in range(len(pts) - 1):
+                                        if seg_cnt >= 220:
+                                            break
+                                        x1, y1 = pts[i]
+                                        x2, y2 = pts[i + 1]
+                                        if x1 != x2 or y1 != y2:
+                                            out_lines.append(f"SEG {x1} {y1} {x2} {y2} {br} {bh}\n")
+                                            seg_cnt += 1
+                                    if seg_cnt >= 220:
+                                        break
+                                out_lines.extend(lbls)
+                                out_lines.append(f"OSM_END {seg_cnt}\n")
+                                serial_write("".join(out_lines))
+                            threading.Thread(target=_do_osm, daemon=True).start()
                     elif line == "UPLOAD_POLL":
                         with upload_lock:
                             if upload_ready and upload_buf:
