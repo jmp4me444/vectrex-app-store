@@ -1418,7 +1418,7 @@ DASH_HTML = """<!doctype html>
     </div>
     <div id="mkSavedRow" class="row" style="margin-bottom:.45rem"></div>
     <div class="row" style="margin-bottom:.4rem">
-      <input type="password" id="mkKeyIn" placeholder="🔑 Free Gemini (AIza..), Groq (gsk_..), or OpenAI (sk-..) key" style="flex:1;min-width:190px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.45rem .65rem;font-family:monospace;font-size:.78rem" />
+      <input type="password" id="mkKeyIn" placeholder="🔑 OpenRouter (sk-or-..), Gemini (AIza..), Groq (gsk_..), or OpenAI key" style="flex:1;min-width:190px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.45rem .65rem;font-family:monospace;font-size:.78rem" />
       <button class="btn sec" onclick="mkSaveKey()">Save Key</button>
     </div>
     <div class="status" id="mkSt">Ready — pick a starter game or enter an API key to invent new games!</div>
