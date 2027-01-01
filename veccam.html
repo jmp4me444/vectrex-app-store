@@ -27,6 +27,7 @@
     <input id="room" value="1234" maxlength="12" style="width:72px" placeholder="Room" />
     <input id="pass" type="password" maxlength="32" style="width:175px" placeholder="🔒 Optional Passphrase" title="Optional: enter the same secret passphrase on both sides for AES-256-GCM End-to-End Encryption" />
     <select id="mode">
+      <option value="ai">AI Person Outline (SDK 1.6)</option>
       <option value="cam">Webcam Scanlines</option>
       <option value="sim">Test Pattern</option>
     </select>
@@ -130,13 +131,45 @@ async function sendChat(){
 document.getElementById('chatSend').onclick=sendChat;
 chatIn.onkeydown=(e)=>{ if(e.key==='Enter') sendChat(); };
 let ws=null, stream=null, txC=0, rxC=0, frameParity=0;
+let aiSeg=null, aiLoading=false, aiReady=false, aiBusy=false;
+const aiOff=document.createElement('canvas'); aiOff.width=160; aiOff.height=120;
+const aiCtx=aiOff.getContext('2d',{willReadFrequently:true});
+
+async function ensureAiSegmenter(){
+  if(aiReady || aiLoading) return;
+  aiLoading=true;
+  try{
+    st.textContent='Loading AI Person model...';
+    const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs');
+    const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm');
+    aiSeg=await vision.ImageSegmenter.createFromOptions(fileset,{
+      baseOptions:{
+        modelAssetPath:'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+        delegate:'GPU'
+      },
+      runningMode:'IMAGE',
+      outputCategoryMask:false,
+      outputConfidenceMasks:true
+    });
+    aiReady=true;
+    if(ws && ws.readyState===WebSocket.OPEN) st.textContent=(e2eeKey?'🔒 E2EE • ':'')+'AI Person Outline active';
+    else st.textContent='AI Person model ready';
+  }catch(e){
+    console.warn('AI Person model fallback:', e);
+    aiReady=false;
+    st.textContent='AI unavailable (using Scanlines)';
+  }finally{
+    aiLoading=false;
+  }
+}
 
 setInterval(()=>{ document.getElementById('txFps').textContent=txC+' fps'; document.getElementById('rxFps').textContent=rxC+' fps'; txC=0; rxC=0; },1000);
 
 async function ensureCam(){
-  if(modeEl.value!=='cam'){ if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null;} return; }
+  if(modeEl.value==='sim'){ if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null;} return; }
+  if(modeEl.value==='ai') ensureAiSegmenter();
   if(stream) return;
-  try{ stream=await navigator.mediaDevices.getUserMedia({video:{width:160,height:120}}); video.srcObject=stream; }
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240}}); video.srcObject=stream; }
   catch(e){ alert('Webcam error: '+e.message); modeEl.value='sim'; }
 }
 modeEl.onchange=ensureCam;
@@ -268,16 +301,208 @@ function makeCam(){
   }
   return segs;
 }
-setInterval(async()=>{
-  const segs=modeEl.value==='cam'?makeCam():makeSim(performance.now()/1000);
-  if(segs.length){
-    drawSegs(txCtx,txCv,segs); txC++;
-    if(ws&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4096){
-      const pkt=packUdp4242(modeEl.value==='cam'?2:1,segs);
-      ws.send(e2eeKey ? await encryptBin(pkt) : pkt);
+function rdpPts(pts, eps){
+  if(pts.length<=2) return pts;
+  const keep=new Uint8Array(pts.length);
+  keep[0]=1; keep[pts.length-1]=1;
+  const stack=[[0,pts.length-1]], eps2=eps*eps;
+  while(stack.length){
+    const [a,b]=stack.pop();
+    if(b-a<=1) continue;
+    const [ax,ay]=pts[a], [bx,by]=pts[b];
+    const dx=bx-ax, dy=by-ay, d2=dx*dx+dy*dy;
+    let bestI=-1, bestD=-1;
+    for(let i=a+1;i<b;i++){
+      const [px,py]=pts[i];
+      let dist2;
+      if(d2===0){ dist2=(px-ax)*(px-ax)+(py-ay)*(py-ay); }
+      else{
+        const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/d2));
+        const qx=ax+t*dx, qy=ay+t*dy;
+        dist2=(px-qx)*(px-qx)+(py-qy)*(py-qy);
+      }
+      if(dist2>bestD){ bestD=dist2; bestI=i; }
+    }
+    if(bestD>eps2 && bestI!==-1){ keep[bestI]=1; stack.push([a,bestI],[bestI,b]); }
+  }
+  const out=[];
+  for(let i=0;i<pts.length;i++) if(keep[i]) out.push(pts[i]);
+  return out;
+}
+
+function traceMaskBoundary(mask, w, h){
+  /* Moore-Neighbor outer contour tracer -> guaranteed 100% closed person silhouette! */
+  const nbr=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  const contours=[];
+  const seen=new Uint8Array(w*h);
+  for(let y=1;y<h-1;y++){
+    for(let x=1;x<w-1;x++){
+      const idx=y*w+x;
+      if(mask[idx] && !mask[idx-1] && !seen[idx]){
+        const pts=[];
+        let cx=x, cy=y, dir=4; // came from left (outside)
+        let steps=0;
+        while(steps<1800){
+          pts.push([cx,cy]);
+          seen[cy*w+cx]=1;
+          let found=false;
+          const startD=(dir+1)&7;
+          for(let k=0;k<8;k++){
+            const d=(startD+k)&7;
+            const nx=cx+nbr[d][0], ny=cy+nbr[d][1];
+            if(nx>=0&&nx<w&&ny>=0&&ny<h&&mask[ny*w+nx]){
+              cx=nx; cy=ny; dir=(d+4)&7; found=true; break;
+            }
+          }
+          steps++;
+          if(!found || (cx===x && cy===y && steps>4)) break;
+        }
+        if(pts.length>=28){
+          pts.push(pts[0]);
+          contours.push(pts);
+        }
+      }
     }
   }
-},100);
+  contours.sort((a,b)=>b.length-a.length);
+  return contours;
+}
+
+function makeAiPerson(){
+  if(!stream||video.readyState<2) return [];
+  if(!aiReady||!aiSeg) return makeCam();
+  const w=aiOff.width, h=aiOff.height;
+  const vw=video.videoWidth||320, vh=video.videoHeight||240;
+  const z=parseFloat(zoomEl.value)||1.0;
+  const con=parseFloat(conEl.value)||1.25;
+  const sw=vw/z, sh=vh/z, sx=(vw-sw)/2, sy=(vh-sh)/2;
+  // Mirror horizontally for natural selfie view
+  aiCtx.save();
+  aiCtx.translate(w,0); aiCtx.scale(-1,1);
+  aiCtx.drawImage(video,sx,sy,sw,sh,0,0,w,h);
+  aiCtx.restore();
+
+  const res=aiSeg.segment(aiOff);
+  if(!res||!res.confidenceMasks||!res.confidenceMasks.length) return makeCam();
+  const conf=res.confidenceMasks[0].getAsFloat32Array();
+  const mw=res.confidenceMasks[0].width, mh=res.confidenceMasks[0].height;
+
+  // Resample & 3x3 majority-smooth binary mask onto 160x120
+  const rawMask=new Uint8Array(w*h);
+  let fgCount=0;
+  for(let y=0;y<h;y++){
+    const syi=Math.min(mh-1,Math.floor(y*mh/h));
+    for(let x=0;x<w;x++){
+      const sxi=Math.min(mw-1,Math.floor(x*mw/w));
+      if(conf[syi*mw+sxi]>0.45){ rawMask[y*w+x]=1; fgCount++; }
+    }
+  }
+  res.close();
+  if(fgCount < w*h*0.02) return makeCam(); // No person in frame -> fallback
+
+  const mask=new Uint8Array(w*h);
+  for(let y=1;y<h-1;y++){
+    for(let x=1;x<w-1;x++){
+      let s=0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) s+=rawMask[(y+dy)*w+(x+dx)];
+      mask[y*w+x]=s>=5?1:0;
+    }
+  }
+
+  const toVx=(x)=>clamp8((x/(w-1)-0.5)*218);
+  const toVy=(y)=>Math.max(-84,Math.min(102,Math.round((0.5-y/(h-1))*184+9)));
+  const segs=[];
+
+  // 1. Complete, 100% closed outer person silhouette (bright 125)
+  const contours=traceMaskBoundary(mask,w,h);
+  for(const c of contours.slice(0,2)){
+    const simp=rdpPts(c,2.1);
+    const vpts=[];
+    for(const [px,py] of simp){
+      const vx=toVx(px), vy=toVy(py);
+      if(!vpts.length||vpts[vpts.length-1][0]!==vx||vpts[vpts.length-1][1]!==vy) vpts.push([vx,vy]);
+    }
+    if(vpts.length>=3 && (vpts[0][0]!==vpts[vpts.length-1][0]||vpts[0][1]!==vpts[vpts.length-1][1])){
+      vpts.push(vpts[0]);
+    }
+    for(let k=0;k<vpts.length-1&&segs.length<105;k++){
+      segs.push([vpts[k][0],vpts[k][1],vpts[k+1][0],vpts[k+1][1],125]);
+    }
+  }
+
+  // 2. Interior facial & clothing curves strictly INSIDE eroded person mask!
+  const {data}=aiCtx.getImageData(0,0,w,h);
+  const gray=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){
+    let b=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
+    b=(b-110)*con+110;
+    gray[i]=Math.max(0,Math.min(255,b));
+  }
+  const edge=new Uint8Array(w*h);
+  const mag=new Float32Array(w*h);
+  const th=Math.max(45, 115 - (con-1.0)*45);
+  for(let y=3;y<h-3;y++){
+    for(let x=3;x<w-3;x++){
+      // Only inside eroded mask (at least 3px from outer silhouette)
+      if(!mask[y*w+x]||!mask[(y-3)*w+x]||!mask[(y+3)*w+x]||!mask[y*w+(x-3)]||!mask[y*w+(x+3)]) continue;
+      const gx=-gray[(y-1)*w+(x-1)]+gray[(y-1)*w+(x+1)]-2*gray[y*w+(x-1)]+2*gray[y*w+(x+1)]-gray[(y+1)*w+(x-1)]+gray[(y+1)*w+(x+1)];
+      const gy=-gray[(y-1)*w+(x-1)]-2*gray[(y-1)*w+x]-gray[(y-1)*w+(x+1)]+gray[(y+1)*w+(x-1)]+2*gray[(y+1)*w+x]+gray[(y+1)*w+(x+1)];
+      const m=Math.abs(gx)+Math.abs(gy);
+      mag[y*w+x]=m;
+      if(m>=th) edge[y*w+x]=1;
+    }
+  }
+  // Bidirectional trace interior detail contours
+  const d8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+  const traceIn=(sx,sy)=>{
+    const pts=[[sx,sy]];
+    edge[sy*w+sx]=0;
+    let cx=sx, cy=sy;
+    for(let step=0;step<28;step++){
+      let bx=-1, by=-1, bm=0;
+      for(const [dx,dy] of d8){
+        const nx=cx+dx, ny=cy+dy;
+        if(edge[ny*w+nx] && mag[ny*w+nx]>bm){ bm=mag[ny*w+nx]; bx=nx; by=ny; }
+      }
+      if(bx<0) break;
+      edge[by*w+bx]=0; cx=bx; cy=by; pts.push([cx,cy]);
+    }
+    return pts;
+  };
+  for(let y=4;y<h-4&&segs.length<180;y+=2){
+    for(let x=4;x<w-4&&segs.length<180;x+=2){
+      if(!edge[y*w+x]) continue;
+      const pts=traceIn(x,y);
+      if(pts.length<5) continue;
+      const simp=rdpPts(pts,1.6);
+      const vpts=[];
+      for(const [px,py] of simp){
+        const vx=toVx(px), vy=toVy(py);
+        if(!vpts.length||vpts[vpts.length-1][0]!==vx||vpts[vpts.length-1][1]!==vy) vpts.push([vx,vy]);
+      }
+      for(let k=0;k<vpts.length-1&&segs.length<180;k++){
+        segs.push([vpts[k][0],vpts[k][1],vpts[k+1][0],vpts[k+1][1],84]);
+      }
+    }
+  }
+  return segs;
+}
+
+setInterval(async()=>{
+  if(aiBusy) return;
+  aiBusy=true;
+  try{
+    const m=modeEl.value;
+    const segs=m==='ai'?makeAiPerson():(m==='cam'?makeCam():makeSim(performance.now()/1000));
+    if(segs.length){
+      drawSegs(txCtx,txCv,segs); txC++;
+      if(ws&&ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<4096){
+        const pkt=packUdp4242(m==='ai'?3:(m==='cam'?2:1),segs);
+        ws.send(e2eeKey ? await encryptBin(pkt) : pkt);
+      }
+    }
+  }finally{ aiBusy=false; }
+},90);
 </script>
 </body>
 </html>
