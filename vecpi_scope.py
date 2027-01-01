@@ -4,12 +4,14 @@ vecpi_scope.py — PiScope Live CRT Oscilloscope & Curved Vector Visualizer (SDK
 Streams continuous fast-curve splines (SCS) to piscope.um2 + mirrors to 1080p HDMI TV & /mirror!
 """
 import math
+import shutil
+import subprocess
 import threading
 import time
 
 MODES = ["LISSAJOUS", "SCOPE WAVE", "RADIAL", "SPIROGRAPH", "RIBBONS"]
 STATIONS = [
-    {"id": "SYNTH",  "name": "NIGHTRIDE FM",  "url": "https://stream.nightride.fm/nightride.m4a",      "bpm": 118.0},
+    {"id": "SYNTH",  "name": "NIGHTRIDE FM",  "url": "https://stream.nightride.fm/nightride.mp3",      "bpm": 118.0},
     {"id": "GROOVE", "name": "GROOVE SALAD",  "url": "https://ice2.somafm.com/groovesalad-128-mp3",    "bpm": 102.0},
     {"id": "DEFCON", "name": "DEF CON RADIO", "url": "https://ice2.somafm.com/defcon-128-mp3",         "bpm": 128.0},
     {"id": "SPACE",  "name": "DEEP SPACE 1",  "url": "https://ice2.somafm.com/deepspaceone-128-mp3",   "bpm": 82.0},
@@ -24,6 +26,7 @@ scope_state = {
     "station_idx": 0,
     "stream_url": STATIONS[0]["url"],
     "auto_morph": True,
+    "bt_radio": True,
     "freq_a": 3.0,
     "freq_b": 2.0,
 }
@@ -34,6 +37,40 @@ _vec_in = {"jx": 0, "jy": 0}
 _t0 = time.monotonic()
 _frame_lock = threading.Lock()
 _last_frame = {"segs": [], "pins": [], "top": "PISCOPE", "bot": "", "ts": 0.0}
+_radio_lock = threading.Lock()
+_radio_proc = None
+_radio_url = ""
+
+
+def _sync_bt_radio(want_url: str):
+    """Play or stop live Internet Radio directly on paired Bluetooth / ALSA speaker via mpg123."""
+    global _radio_proc, _radio_url
+    if not scope_state.get("bt_radio", True) or not shutil.which("mpg123"):
+        want_url = ""
+    with _radio_lock:
+        if want_url == _radio_url and (_radio_proc is None or _radio_proc.poll() is None):
+            return
+        if _radio_proc is not None:
+            try:
+                _radio_proc.terminate()
+                _radio_proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    _radio_proc.kill()
+                except Exception:
+                    pass
+            _radio_proc = None
+        _radio_url = want_url
+        if want_url:
+            try:
+                _radio_proc = subprocess.Popen(
+                    ["mpg123", "-q", want_url],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                _radio_proc = None
+                _radio_url = ""
 
 
 def get_mirror_frame() -> dict:
@@ -192,6 +229,7 @@ def _worker():
     while True:
         if time.monotonic() - _last_hb < 3.0:
             scope_state["active"] = True
+            _sync_bt_radio(scope_state["stream_url"])
             try:
                 _render_frame()
             except Exception:
@@ -199,6 +237,7 @@ def _worker():
             time.sleep(0.042)  # ~24 fps smooth oscilloscope curves!
         else:
             scope_state["active"] = False
+            _sync_bt_radio("")
             time.sleep(0.4)
 
 
