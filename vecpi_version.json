@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-10",
+  "version": "2026.12.31-11",
   "date": "Jan 1, 2027",
-  "notes": "Upgraded PiEarth, PiDrive, and VecCam 2-Way to Vectrex Studio SDK v1.6.0 with Alberto Nanini fast curves & uvm2_bright_low"
+  "notes": "PiEarth auto-curve spline streaming (PES): renders Earth continents, graticules, and Day/Night terminator as continuous SDK v1.6.0 fast curves"
 }

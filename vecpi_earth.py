@@ -946,23 +946,41 @@ def _render_globe_mode():
     if not fast_cir_r:
         segs.extend(cir_segs)
 
-    # 2. Equator + +/-40 deg graticule
+    # 2. Equator + +/-40 deg graticule (as smooth SDK v1.6.0 fast-curve splines!)
+    splines = []   # list of (inten, [(x, y), ...])
+    mirror_extra = list(cir_segs) if fast_cir_r else []
+
+    def _emit_chain(chain, inten):
+        if len(chain) < 2:
+            return
+        # Always add segments to mirror_extra so HDMI TV & web mirror see the exact curve
+        for k in range(len(chain) - 1):
+            cl = _clip_line(chain[k][0], chain[k][1], chain[k + 1][0], chain[k + 1][1])
+            if cl:
+                mirror_extra.append((*cl, inten))
+        # On Vectrex CRT, send chains of >=4 inside-viewport points as a single smooth fast spline!
+        inside = [(int(x), int(y)) for (x, y) in chain if -112 <= x <= 112 and -76 <= y <= 92]
+        if len(inside) >= 4 and len(splines) < 22:
+            splines.append((inten, inside[:26]))
+        else:
+            for k in range(len(chain) - 1):
+                cl = _clip_line(chain[k][0], chain[k][1], chain[k + 1][0], chain[k + 1][1])
+                if cl:
+                    segs.append((*cl, inten))
+
     for lat_g in (-40, 0, 40):
-        prev = None
+        chain = []
         for lon_g in range(-180, 181, 20):
             x, y, z = _project_globe(lat_g, lon_g, _cur_lat, _cur_lon, radius)
             if z > 0.02:
-                if prev is not None:
-                    cl = _clip_line(prev[0], prev[1], x, y)
-                    if cl:
-                        segs.append((*cl, 34 if lat_g else 44))
-                prev = (x, y)
+                chain.append((x, y))
             else:
-                prev = None
+                _emit_chain(chain, 34 if lat_g else 44)
+                chain = []
+        _emit_chain(chain, 34 if lat_g else 44)
 
-    # 3. Real-Time Day/Night Terminator Great Circle!
+    # 3. Real-Time Day/Night Terminator Great Circle (as a smooth fast-curve spline!)
     if do_dn:
-        # Build orthonormal basis (u, v) perpendicular to sun vector S
         if abs(sy_u) < 0.9:
             ux, uy, uz = -sz_u, 0.0, sx_u
         else:
@@ -972,7 +990,7 @@ def _render_globe_mode():
         vx = sy_u * uz - sz_u * uy
         vy = sz_u * ux - sx_u * uz
         vz = sx_u * uy - sy_u * ux
-        prev = None
+        chain = []
         for k in range(37):
             ang = (k / 36.0) * 2.0 * math.pi
             ca, sa = math.cos(ang), math.sin(ang)
@@ -983,36 +1001,41 @@ def _render_globe_mode():
             tlon = math.degrees(math.atan2(px, pz))
             gx, gy, gz = _project_globe(tlat, tlon, _cur_lat, _cur_lon, radius)
             if gz > 0.02:
-                if prev is not None:
-                    cl = _clip_line(prev[0], prev[1], gx, gy)
-                    if cl:
-                        segs.append((*cl, 74))
-                prev = (gx, gy)
+                chain.append((gx, gy))
             else:
-                prev = None
+                _emit_chain(chain, 74)
+                chain = []
+        _emit_chain(chain, 74)
 
-    # 4. Continents shaded by real-time Sunlit (bright) vs Night-side (dim twilight)!
+    # 4. Continents shaded by real-time Sunlit vs Night-side (smooth fast-curve splines!)
     for poly in CONTINENTS:
-        prev = None
+        chain = []
+        chain_inten = 114
         for lat_p, lon_p in poly:
             x, y, z = _project_globe(lat_p, lon_p, _cur_lat, _cur_lon, radius)
             if z > -0.02:
-                if prev is not None:
-                    cl = _clip_line(prev[0], prev[1], x, y)
-                    if cl:
-                        if do_dn:
-                            lr, lo = math.radians(lat_p), math.radians(lon_p)
-                            px_u = math.cos(lr) * math.sin(lo)
-                            py_u = math.sin(lr)
-                            pz_u = math.cos(lr) * math.cos(lo)
-                            sun_dot = px_u * sx_u + py_u * sy_u + pz_u * sz_u
-                            inten = 114 + int(max(0.0, sun_dot) * 12.0) if sun_dot >= 0.0 else 44
-                        else:
-                            inten = 85 + int(max(0.0, z) * 40.0)
-                        segs.append((*cl, inten))
-                prev = (x, y)
+                if do_dn:
+                    lr, lo = math.radians(lat_p), math.radians(lon_p)
+                    px_u = math.cos(lr) * math.sin(lo)
+                    py_u = math.sin(lr)
+                    pz_u = math.cos(lr) * math.cos(lo)
+                    sun_dot = px_u * sx_u + py_u * sy_u + pz_u * sz_u
+                    inten = 114 + int(max(0.0, sun_dot) * 12.0) if sun_dot >= 0.0 else 46
+                else:
+                    inten = 85 + int(max(0.0, z) * 40.0)
+                if chain and abs(inten - chain_inten) > 25:
+                    chain.append((x, y))
+                    _emit_chain(chain, chain_inten)
+                    chain = [(x, y)]
+                    chain_inten = inten
+                else:
+                    if not chain:
+                        chain_inten = inten
+                    chain.append((x, y))
             else:
-                prev = None
+                _emit_chain(chain, chain_inten)
+                chain = []
+        _emit_chain(chain, chain_inten)
 
     # 5. Live ISS Marker + Orbit Trail
     if earth_state["iss_ok"]:
@@ -1071,7 +1094,7 @@ def _render_globe_mode():
         bot = _kbd_msg[:25]
     else:
         bot = f"{earth_state['target'][:10]} B1/2:ZM B4:3D"
-    return segs, pins, top, bot, fast_cir_r, cir_segs
+    return segs, pins, top, bot, fast_cir_r, mirror_extra, splines
 
 
 def _render_frame():
@@ -1135,14 +1158,15 @@ def _render_frame():
 
     fast_cir_r = 0
     mirror_extra = []
+    splines = []
     if in_street:
         segs, pins, top, bot = _render_street_mode()
     else:
-        segs, pins, top, bot, fast_cir_r, mirror_extra = _render_globe_mode()
+        segs, pins, top, bot, fast_cir_r, mirror_extra, splines = _render_globe_mode()
 
     segs = segs[:195]
     with _frame_lock:
-        _last_frame["segs"] = (mirror_extra + segs) if fast_cir_r else segs
+        _last_frame["segs"] = (mirror_extra + segs) if mirror_extra else segs
         _last_frame["pins"] = pins[:4]
         _last_frame["top"] = top[:25]
         _last_frame["bot"] = bot[:25]
@@ -1150,6 +1174,9 @@ def _render_frame():
     out = ["PE_CLR\n"]
     if fast_cir_r > 0:
         out.append(f"PE_CIR 0 0 {fast_cir_r} 64\n")
+    for s_inten, s_pts in splines[:24]:
+        hex_pts = "".join(f"{max(-116, min(116, int(px))) & 0xFF:02X}{max(-102, min(102, int(py))) & 0xFF:02X}" for px, py in s_pts[:26])
+        out.append(f"PES {int(s_inten) & 0xFF:02X}{hex_pts}\n")
     chunk = []
     for x0, y0, x1, y1, inten in segs:
         x0 = max(-116, min(116, int(x0)))
