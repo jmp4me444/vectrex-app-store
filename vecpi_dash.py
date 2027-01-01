@@ -271,9 +271,15 @@ def serial_write(text):
             return False
         try:
             ser_conn.write(text.encode("ascii", errors="ignore"))
-            ser_conn.flush()
             ser_state["tx_lines"] += text.count("\n")
             return True
+        except serial.SerialTimeoutException:
+            # Vectrex exited app (back on UVMC2 menu) and stopped draining USB-CDC — drop frame cleanly!
+            try:
+                ser_conn.reset_output_buffer()
+            except Exception:
+                pass
+            return False
         except Exception as e:
             ser_state["last_err"] = str(e)
             ser_state["connected"] = False
@@ -322,7 +328,7 @@ def serial_worker():
         try:
             with ser_lock:
                 if ser_conn is None or not ser_conn.is_open:
-                    ser_conn = serial.Serial(SERIAL_DEV, 921600, timeout=0.02)
+                    ser_conn = serial.Serial(SERIAL_DEV, 921600, timeout=0.02, write_timeout=0.15)
                     ser_state["connected"] = True
                     ser_state["last_err"] = ""
             chunk = ser_conn.read(ser_conn.in_waiting or 1)

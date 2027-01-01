@@ -140,10 +140,11 @@ def _sync_bt_radio(want_url: str):
         with _aud_lock:
             _aud_live = False
         if not want_url:
-            try:
-                subprocess.run(["pkill", "-9", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except Exception:
-                pass
+            for pname in ("mpg123", "aplay"):
+                try:
+                    subprocess.run(["pkill", "-9", pname], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
         _radio_url = want_url
         if want_url:
             try:
@@ -341,20 +342,28 @@ def _render_frame():
         _serial_write("".join(out))
 
 
-def _worker():
+def _audio_watchdog():
+    """Independent thread so Bluetooth radio ALWAYS stops within 1.5s of exiting PiScope, even if USB-CDC stalls."""
     while True:
-        if time.monotonic() - _last_hb < 3.0:
+        if time.monotonic() - _last_hb < 1.5:
             scope_state["active"] = True
             _sync_bt_radio(scope_state["stream_url"])
+        else:
+            scope_state["active"] = False
+            _sync_bt_radio("")
+        time.sleep(0.25)
+
+
+def _worker():
+    while True:
+        if time.monotonic() - _last_hb < 1.5:
             try:
                 _render_frame()
             except Exception:
                 pass
             time.sleep(0.042)  # ~24 fps smooth oscilloscope curves!
         else:
-            scope_state["active"] = False
-            _sync_bt_radio("")
-            time.sleep(0.4)
+            time.sleep(0.3)
 
 
 def handle_vectrex_line(line: str) -> bool:
@@ -397,4 +406,5 @@ def update_config(data: dict) -> dict:
 def start(serial_write_fn):
     global _serial_write
     _serial_write = serial_write_fn
+    threading.Thread(target=_audio_watchdog, daemon=True).start()
     threading.Thread(target=_worker, daemon=True).start()
