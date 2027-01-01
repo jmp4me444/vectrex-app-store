@@ -186,8 +186,14 @@ def get_uptime():
         return "?"
 
 
+last_upload_io_ts = 0.0
+
+
 def serial_write(text):
     global ser_conn
+    # Never let background BT gamepad / rival chatter corrupt active VecWiFi binary chunk transfers!
+    if (time.monotonic() - last_upload_io_ts) < 2.5 and text.startswith(("DPAD ", "DRIVAL ", "DGHOST ", "DTOP ")):
+        return False
     with ser_lock:
         if ser_conn is None or not ser_conn.is_open:
             return False
@@ -229,7 +235,7 @@ def serial_write_bytes(data: bytes):
 
 
 def serial_worker():
-    global ser_conn, upload_ready, upload_status, relay_cmd_ver, upload_src_file
+    global ser_conn, upload_ready, upload_status, relay_cmd_ver, upload_src_file, last_upload_io_ts
     buf = b""
     while True:
         if serial is None:
@@ -383,6 +389,7 @@ def serial_worker():
                             else:
                                 serial_write("UPLOAD_NONE\n")
                     elif line.startswith("UPLOAD_CHUNK "):
+                        last_upload_io_ts = time.monotonic()
                         parts = line.split()
                         with upload_lock:
                             if not upload_ready or not upload_buf:
