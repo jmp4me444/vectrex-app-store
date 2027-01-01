@@ -187,6 +187,36 @@ def get_uptime():
 
 
 last_upload_io_ts = 0.0
+radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0}
+_ATC_HUBS = [
+    ("KJFK", "New York JFK", 40.6413, -73.7781),
+    ("KLGA", "New York LGA", 40.7769, -73.8740),
+    ("KEWR", "Newark EWR",   40.6895, -74.1745),
+    ("KLAX", "Los Angeles",  33.9416, -118.4085),
+    ("KORD", "Chicago ORD",  41.9742, -87.9073),
+    ("KATL", "Atlanta ATL",  33.6407, -84.4277),
+    ("KMIA", "Miami MIA",    25.7959, -80.2870),
+    ("KSFO", "San Francisco",37.6213, -122.3790),
+    ("KBOS", "Boston BOS",   42.3656, -71.0096),
+    ("KDCA", "Washington",   38.8512, -77.0402),
+    ("EGLL", "London LHR",   51.4700, -0.4543),
+    ("RJTT", "Tokyo HND",    35.5494, 139.7798),
+    ("LFPG", "Paris CDG",    49.0097, 2.5479),
+    ("OMDB", "Dubai DXB",    25.2532, 55.3657),
+]
+
+
+def _update_radar_airport_from_url(u: str):
+    import re
+    m = re.search(r"/lat/(-?\d+(?:\.\d+)?)/lon/(-?\d+(?:\.\d+)?)", u)
+    if not m:
+        return
+    la, lo = float(m.group(1)), float(m.group(2))
+    best = min(_ATC_HUBS, key=lambda h: (h[2] - la) ** 2 + (h[3] - lo) ** 2)
+    radar_state["icao"] = best[0]
+    radar_state["airport"] = best[1]
+    radar_state["active"] = True
+    radar_state["ts"] = time.monotonic()
 
 
 def serial_write(text):
@@ -288,6 +318,8 @@ def serial_worker():
                         pass
                     elif line.startswith("FETCH_URL "):
                         url = line[10:].strip()
+                        if "adsb.fi" in url:
+                            _update_radar_airport_from_url(url)
                         def _do_fetch(u=url):
                             global upload_buf, upload_crc, upload_ready, upload_path, upload_status
                             import urllib.request
@@ -939,6 +971,26 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>✈️ VecRadar Live ATC Radio (LiveATC.net)</h2>
+    <div class="row" style="margin-bottom:.45rem">
+      <button class="btn ok" id="atcAutoBtn" onclick="openAtc(radarIcao)">🎧 Listen Live ATC (KJFK)</button>
+      <input type="text" id="atcIcao" value="KJFK" maxlength="4" placeholder="ICAO" style="width:72px;text-transform:uppercase" />
+      <button class="btn sec" onclick="openAtc(document.getElementById('atcIcao').value)">Tune ICAO</button>
+    </div>
+    <div class="row" style="margin-bottom:.4rem">
+      <button class="btn sec" onclick="openAtc('KJFK')">JFK</button>
+      <button class="btn sec" onclick="openAtc('KLAX')">LAX</button>
+      <button class="btn sec" onclick="openAtc('KORD')">ORD</button>
+      <button class="btn sec" onclick="openAtc('KATL')">ATL</button>
+      <button class="btn sec" onclick="openAtc('KMIA')">MIA</button>
+      <button class="btn sec" onclick="openAtc('KSFO')">SFO</button>
+      <button class="btn sec" onclick="openAtc('KBOS')">BOS</button>
+      <button class="btn sec" onclick="openAtc('KEWR')">EWR</button>
+    </div>
+    <div class="status" id="atcSt">Auto-detects your active VecRadar airport &amp; opens the free LiveATC.net tower player!</div>
+  </div>
+
+  <div class="card">
     <h2>🏎️ PiDrive (BT Pad + 2P + Leaderboard + Audio)</h2>
     <div class="grid" style="margin-bottom:.6rem">
       <div class="kv"><div class="k">BT Controller</div><div class="v" id="drvPad">None</div></div>
@@ -1150,6 +1202,12 @@ async function refresh() {
       const k = d.sky;
       document.getElementById('skySt').textContent = (k.active ? '🟢 LIVE • ' : 'Idle • ') + k.target + ' • Az ' + Math.round(k.az) + '° • Zoom ' + k.zoom + 'x';
     }
+    if (d.radar) {
+      radarIcao = d.radar.icao || 'KJFK';
+      const ab = document.getElementById('atcAutoBtn');
+      if (ab) ab.textContent = '🎧 Listen Live ATC (' + radarIcao + ' • ' + (d.radar.airport || '') + ')';
+      document.getElementById('atcSt').textContent = (d.radar.active ? '🟢 VecRadar Active: ' + d.radar.airport + ' (' + radarIcao + ') — click to hear live tower!' : 'Auto-detects your active VecRadar airport & opens the free LiveATC.net tower player!');
+    }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
       document.getElementById('drvTop').textContent = d.drive.top_score ? (d.drive.top_name + ' • ' + d.drive.top_score) : 'No scores yet';
@@ -1171,6 +1229,13 @@ async function refresh() {
   } catch (e) {
     document.getElementById('usb').textContent = 'Offline / Rebooting...';
   }
+}
+let radarIcao = 'KJFK';
+function openAtc(code) {
+  const icao = (code || radarIcao || 'KJFK').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (!icao) return;
+  document.getElementById('atcIcao').value = icao;
+  window.open('https://www.liveatc.net/search/?icao=' + encodeURIComponent(icao), 'vecpi_atc', 'width=520,height=640');
 }
 async function toggleRelay() {
   const room = document.getElementById('roomIn').value.trim() || '1234';
@@ -1829,6 +1894,11 @@ class Handler(BaseHTTPRequestHandler):
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
                 "scope": vecpi_scope.scope_state if vecpi_scope else {},
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
+                "radar": {
+                    "icao": radar_state["icao"],
+                    "airport": radar_state["airport"],
+                    "active": (time.monotonic() - radar_state["ts"]) < 25.0,
+                },
                 "hdmi": hdmi_state,
             })
         elif self.path == "/api/mirror":
