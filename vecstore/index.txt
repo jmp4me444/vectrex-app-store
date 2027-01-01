@@ -15,7 +15,7 @@ VECRADIO FM|WIFI READY|134|PORTS/UM2/vecradio_wifi.um2|https://jmp4me444.github.
 
 VECSPACE WIFI|WIFI READY|153|PORTS/UM2/vecspace_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecspace_wifi.um2
 
-VECRADAR WIFI|WIFI READY|143|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
+VECRADAR WIFI|WIFI READY|168|PORTS/UM2/vecradar_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecradar_wifi.um2
 
 VECEARTH WIFI|WIFI READY|145|PORTS/UM2/vecearth_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecearth_wifi.um2
 
