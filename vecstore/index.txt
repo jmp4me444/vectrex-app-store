@@ -1,3 +1,4 @@
+PIMAKER AI STUDIO|PI APP|161|PORTS/UM2/pimaker.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pimaker.um2
 PISCOPE PI ZERO|PI APP|108|PORTS/UM2/piscope.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piscope.um2
 PISKY PI ZERO|PI APP|161|PORTS/UM2/pisky.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pisky.um2
 PIEARTH PI ZERO|PI APP|126|PORTS/UM2/piearth.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piearth.um2

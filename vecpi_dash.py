@@ -50,6 +50,11 @@ except ImportError:
     vecpi_space = None
 
 try:
+    import vecpi_maker
+except ImportError:
+    vecpi_maker = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -654,6 +659,8 @@ def serial_worker():
                     if vecpi_sky and vecpi_sky.handle_vectrex_line(line):
                         continue
                     if vecpi_space and vecpi_space.handle_vectrex_line(line):
+                        continue
+                    if vecpi_maker and vecpi_maker.handle_vectrex_line(line):
                         continue
                     if line == "STATUS":
                         serial_write(f"STATUS STA {get_ip()}\n")
@@ -1391,6 +1398,33 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🕹️✨ PiMaker — AI Vectrex Game Studio</h2>
+    <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.5rem;line-height:1.45">
+      Launch <code>pimaker.um2</code> on your Vectrex, then pick an instant starter game or type <strong>any game idea</strong> below — it appears live on your 1982 Vectrex CRT in ~3 seconds!
+    </div>
+    <div class="row" style="margin-bottom:.45rem">
+      <input type="text" id="mkPrompt" placeholder="e.g. Make a Space Invaders shooter with shields &amp; boss wave" style="flex:1;min-width:200px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.55rem .7rem;font-size:.82rem" />
+      <button class="btn ok" id="mkGenBtn" onclick="mkGenerate(false)">✨ Generate Game</button>
+      <button class="btn sec" id="mkTweakBtn" onclick="mkGenerate(true)">🔧 Tweak Current</button>
+      <button class="btn sec" onclick="mkSaveGame()">💾 Save</button>
+    </div>
+    <div class="row" style="margin-bottom:.45rem">
+      <span style="font-size:.76rem;color:#94a3b8;align-self:center">Starters:</span>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_starter',name:'ASTEROIDS'})">☄️ Asteroids</button>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_starter',name:'LUNAR LANDER'})">🌙 Lunar Lander</button>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_starter',name:'TRON CYCLES'})">🏍️ Tron</button>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_starter',name:'BREAKOUT'})">🧱 Breakout</button>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_starter',name:'SNAKE'})">🐍 Snake</button>
+    </div>
+    <div id="mkSavedRow" class="row" style="margin-bottom:.45rem"></div>
+    <div class="row" style="margin-bottom:.4rem">
+      <input type="password" id="mkKeyIn" placeholder="🔑 Free Gemini (AIza..), Groq (gsk_..), or OpenAI (sk-..) key" style="flex:1;min-width:190px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.45rem .65rem;font-family:monospace;font-size:.78rem" />
+      <button class="btn sec" onclick="mkSaveKey()">Save Key</button>
+    </div>
+    <div class="status" id="mkSt">Ready — pick a starter game or enter an API key to invent new games!</div>
+  </div>
+
+  <div class="card">
     <h2>🚀 PiSpace (Live 3D Orbital Command, Starlink &amp; Spacecraft)</h2>
     <div class="row" style="margin-bottom:.5rem">
       <button class="btn ok" onclick="spaceSet({view_idx:0})">🌍 Orbit Globe</button>
@@ -1705,6 +1739,19 @@ async function refresh() {
       const sp = d.space;
       document.getElementById('spaceSt').textContent = (sp.active ? '🟢 LIVE • ' : 'Idle • ') + sp.view + ' • ' + sp.craft + ' • Kp ' + sp.kp + ' • Next: ' + (sp.launch_name || '');
     }
+    if (d.maker) {
+      const mk = d.maker;
+      const st = document.getElementById('mkSt');
+      if (st) st.textContent = (mk.active ? '🟢 VECTREX LIVE • ' : 'Idle • ') + '[' + mk.game_name + '] ' + (mk.status || '') + (mk.has_key ? (' • Key: ' + mk.provider) : '');
+      const gb = document.getElementById('mkGenBtn');
+      const tb = document.getElementById('mkTweakBtn');
+      if (gb) { gb.disabled = !!mk.busy; gb.textContent = mk.busy ? '⏳ Building...' : '✨ Generate Game'; }
+      if (tb) tb.disabled = !!mk.busy;
+      const sr = document.getElementById('mkSavedRow');
+      if (sr && Array.isArray(mk.saved)) {
+        sr.innerHTML = mk.saved.length ? ('<span style="font-size:.76rem;color:#94a3b8;align-self:center">My Games:</span>' + mk.saved.map(n => `<button class="btn ok" style="padding:.3rem .55rem;font-size:.76rem" onclick="mkAct({action:'load_saved',name:'${n}'})">▶ ${n}</button>`).join('')) : '';
+      }
+    }
     if (d.radar) {
       radarIcao = d.radar.icao || 'KJFK';
       const ab = document.getElementById('atcAutoBtn');
@@ -1898,6 +1945,24 @@ async function skySet(body) {
 async function spaceSet(body) {
   await fetch('/api/space', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
+}
+async function mkAct(body) {
+  await fetch('/api/maker', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refresh();
+}
+function mkGenerate(tweak) {
+  const p = (document.getElementById('mkPrompt').value || '').trim();
+  if (!p) { document.getElementById('mkSt').textContent = 'Type a game idea first!'; return; }
+  mkAct({ action: tweak ? 'tweak' : 'generate', prompt: p });
+}
+function mkSaveGame() {
+  const nm = prompt('Save current game as:', '') || '';
+  mkAct({ action: 'save_game', name: nm });
+}
+function mkSaveKey() {
+  const k = (document.getElementById('mkKeyIn').value || '').trim();
+  document.getElementById('mkKeyIn').value = '';
+  mkAct({ action: 'save_key', api_key: k });
 }
 let browserRadioMode = '';
 function toggleBrowserRadio(kind) {
@@ -2514,6 +2579,7 @@ class Handler(BaseHTTPRequestHandler):
                 "remote_cam": _load_remote_cam_cfg(),
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "space": vecpi_space.space_state if vecpi_space else {},
+                "maker": vecpi_maker.maker_state if vecpi_maker else {},
                 "radar": {
                     "icao": radar_state["icao"],
                     "airport": radar_state["airport"],
@@ -2527,6 +2593,7 @@ class Handler(BaseHTTPRequestHandler):
             sf = vecpi_scope.get_mirror_frame() if (vecpi_scope and hasattr(vecpi_scope, "get_mirror_frame")) else {"active": False}
             kf = vecpi_sky.get_mirror_frame() if (vecpi_sky and hasattr(vecpi_sky, "get_mirror_frame")) else {"active": False}
             spf = vecpi_space.get_mirror_frame() if (vecpi_space and hasattr(vecpi_space, "get_mirror_frame")) else {"active": False}
+            mkf = vecpi_maker.get_mirror_frame() if (vecpi_maker and hasattr(vecpi_maker, "get_mirror_frame")) else {"active": False}
             df = vecpi_drive.get_mirror_state() if (vecpi_drive and hasattr(vecpi_drive, "get_mirror_state")) else {"active": False}
             with vm_lock:
                 vm_act = (time.monotonic() - vm_front["ts"]) < 2.2
@@ -2542,6 +2609,9 @@ class Handler(BaseHTTPRequestHandler):
             elif spf.get("active"):
                 app = "earth"
                 ef = spf
+            elif mkf.get("active"):
+                app = "earth"
+                ef = mkf
             elif df.get("active"):
                 app = "drive"
             elif vm_act:
@@ -2648,6 +2718,12 @@ class Handler(BaseHTTPRequestHandler):
             try: data = json.loads(raw.decode("utf-8"))
             except Exception: data = {}
             self._json(vecpi_space.update_config(data) if vecpi_space else {"ok": False})
+        elif self.path == "/api/maker":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            self._json(vecpi_maker.update_config(data) if vecpi_maker else {"ok": False})
         elif self.path == "/api/earth":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -2692,7 +2768,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_space.py", "vecpi_hdmi.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_space.py", "vecpi_maker.py", "vecpi_hdmi.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})
@@ -2770,4 +2846,6 @@ if __name__ == "__main__":
         vecpi_sky.start(serial_write)
     if vecpi_space:
         vecpi_space.start(serial_write)
+    if vecpi_maker:
+        vecpi_maker.start(serial_write)
     ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()

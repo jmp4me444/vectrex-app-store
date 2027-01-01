@@ -14,6 +14,7 @@ sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_earth.py -o 
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_scope.py -o /opt/vecpi/vecpi_scope.py
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_sky.py -o /opt/vecpi/vecpi_sky.py
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_space.py -o /opt/vecpi/vecpi_space.py
+sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_maker.py -o /opt/vecpi/vecpi_maker.py
 sudo chmod +x /opt/vecpi/vecpi_dash.py /opt/vecpi/vecpi_drive.py
 
 # Create Windows File Explorer drop share (\\vecpi.local\vectrex)
