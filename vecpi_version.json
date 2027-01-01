@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.31-13",
+  "version": "2026.12.31-14",
   "date": "Jan 1, 2027",
-  "notes": "Added PiScope (SDK v1.6.0 Curved CRT Oscilloscope + Radio) and PiSky (Real-Time Night-Sky Planetarium & Curved Saturn Rings Telescope) with full HDMI & Web Mirror support"
+  "notes": "Added PiTempest (SDK v1.6.0 Fast-Curve 3D Web Tube Shooter) with DualShock 4 haptic rumble, level-colored PS4 lightbar, and 1:1 1080p TV mirror"
 }

@@ -407,6 +407,30 @@ async def drive_ws_loop():
 def handle_vectrex_line(line: str) -> bool:
     """Called by vecpi_dash.py for every line from /dev/ttyGS0. Returns True if handled."""
     global _my_dist, _my_x, _my_ghost_rec, _last_rec_t, _ghost_idx, _drive_ws_ver, _last_drv_hb
+    if line.startswith("TP_EVT "):
+        ev = line[7:].strip()
+        if ev == "HIT":
+            trigger_rumble(0x2800, 0x1800, 55)
+        elif ev == "ZAP":
+            set_lightbar(255, 255, 255)
+            trigger_rumble(0xFFFF, 0xD000, 380)
+            threading.Timer(0.6, lambda: set_lightbar(0, 180, 255)).start()
+        elif ev == "DIE":
+            set_lightbar(255, 0, 0)
+            trigger_rumble(0xFFFF, 0xC000, 420)
+            threading.Timer(1.0, lambda: set_lightbar(0, 180, 255)).start()
+        elif ev == "WARP":
+            set_lightbar(180, 0, 255)
+            trigger_rumble(0x6000, 0x8000, 260)
+        elif ev.startswith("LVL"):
+            cols = [(0, 140, 255), (255, 40, 40), (255, 210, 0), (0, 240, 255), (200, 40, 255), (40, 255, 90)]
+            p = ev.split()
+            c = cols[(int(p[1]) - 1) % len(cols)] if len(p) >= 2 and p[1].isdigit() else cols[0]
+            set_lightbar(*c)
+        elif ev == "START":
+            set_lightbar(0, 140, 255)
+            trigger_rumble(0x4000, 0x3000, 140)
+        return True
     if line.startswith("DRV_EVT "):
         _last_drv_hb = time.monotonic()
         ev = line[8:].strip()
