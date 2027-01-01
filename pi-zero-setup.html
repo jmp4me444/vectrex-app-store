@@ -166,21 +166,14 @@ sudo reboot</pre>
   </div>
 
   <div class="card">
-    <h2>Step 6 — Optional: Pair a Bluetooth Keyboard for Live Vectrex Chat</h2>
-    <p>You can pair any Bluetooth keyboard directly to the Pi Zero 2 W so typing on the keyboard appears live on your 1982 Vectrex CRT and sends on Enter:</p>
-    <pre>sudo rfkill unblock bluetooth
-sudo bluetoothctl</pre>
-    <p>Put your Bluetooth keyboard into pairing mode, then inside <code>[bluetoothctl]&gt;</code>:</p>
-    <pre>power on
-agent DisplayOnly
-default-agent
-scan on
-# Wait for your keyboard's MAC address to appear, then:
-scan off
-pair &lt;KEYBOARD_MAC&gt;     # Type the 6-digit passkey on the BT keyboard + Enter
-trust &lt;KEYBOARD_MAC&gt;    # Enables automatic reconnect on every future boot
-connect &lt;KEYBOARD_MAC&gt;
-quit</pre>
+    <h2>Step 6 — Optional: 1-Click Bluetooth Devices (Speakers, Gamepads &amp; Keyboards)</h2>
+    <p>Pair any <strong>Bluetooth Speaker</strong> (for PiScope, VecRadio, PiSky &amp; VecSpace), <strong>PS4 / Xbox / 8BitDo Gamepad</strong> (for PiDrive), or <strong>Bluetooth Keyboard</strong> (for VecCam chat) with zero terminal commands:</p>
+    <ol>
+      <li>Put your Bluetooth speaker, gamepad, or keyboard into <strong>pairing mode</strong>.</li>
+      <li>Open <strong><code>http://vecpi.local</code></strong> and scroll to <strong>🔊🎮⌨️ 1-Click Bluetooth Manager</strong>.</li>
+      <li>Tap <strong>🔍 Scan Bluetooth</strong>, wait ~6 seconds, and tap your device's name — VecPi automatically pairs, trusts, connects, and configures ALSA audio if it's a speaker!</li>
+    </ol>
+    <div class="note"><strong>Pi Zero 2 W Radio Tip:</strong> The Pi Zero 2 W shares one 2.4 GHz radio chip for Wi-Fi, Bluetooth audio, and Bluetooth gamepads. Turn off Bluetooth gamepads while playing Bluetooth speaker music for stutter-free audio.</div>
   </div>
 
   <div class="card">
@@ -200,9 +193,7 @@ quit</pre>
     <p>You can mirror supported Pi-powered apps (like <strong>PiEarth</strong> and <strong>PiDrive</strong>) in glowing Vectrex phosphor style to a second screen or TV:</p>
     <ul>
       <li><strong>Zero-Cable Browser Mirror (Built-In):</strong> Open <code>http://vecpi.local/mirror</code> on any PC, tablet, phone, or Smart TV browser — works immediately with no HDMI cable needed, and includes phosphor color switching, fullscreen mode, and a synced live map / telemetry panel.</li>
-      <li><strong>Direct Mini-HDMI TV Mirror (1080p Kiosk):</strong> Plug a <strong>Mini-HDMI &rarr; HDMI</strong> cable from your Pi Zero 2 W into any TV or monitor, and run this optional 1-line installer over SSH (uses ~25 MB RAM via direct <code>/dev/fb0</code> framebuffer — no heavy desktop needed):
-        <pre>curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi_hdmi.sh | bash</pre>
-      </li>
+      <li><strong>Direct Mini-HDMI TV Mirror (1-Click):</strong> Plug a <strong>Mini-HDMI &rarr; HDMI</strong> cable from your Pi Zero 2 W into any TV or monitor, open <code>http://vecpi.local</code>, and tap <strong>📺 Install / Enable HDMI Mirror</strong> under <strong>⚡ 1-Click Add-Ons</strong> (uses ~25 MB RAM via direct <code>/dev/fb0</code> framebuffer — no terminal needed!).</li>
       <li><strong>Pure CRT vs. Telemetry Sidebar Toggle:</strong> On <code>http://vecpi.local</code>, tap <strong>📺 TV Sidebar: ON / OFF</strong> anytime to switch between a centered pure Vectrex screen or a side-by-side telemetry/leaderboard HUD.</li>
     </ul>
     <div class="note">
@@ -221,29 +212,13 @@ quit</pre>
       <li><strong>Remote File Queuing:</strong> Upload new <code>.um2</code>, <code>.bin</code>, <code>.vec</code>, or <code>.zip</code> files to your Pi remotely so they're queued and ready to auto-beam as soon as <strong>VecWiFi</strong> is opened on your Vectrex.</li>
       <li><strong>Remote Control &amp; Maintenance:</strong> Fly <strong>PiEarth</strong>, switch <strong>PiScope</strong> modes, run <strong>🔄 Update VecPi</strong>, SSH into your Pi, or trigger <strong>Safe Shutdown Pi</strong> from anywhere.</li>
     </ul>
-    <p><strong>How to install (takes ~1 minute over SSH):</strong></p>
-    <pre>curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up --hostname=vecpi</pre>
+    <p><strong>How to enable (1-Click from <code>http://vecpi.local</code>):</strong></p>
     <ol>
-      <li>Copy and open the <code>https://login.tailscale.com/a/...</code> link printed by the Pi and sign in to your free Tailscale account (install the Tailscale app on your phone/PC with the same account).</li>
-      <li>Find your Pi's permanent private IP with:
-        <pre>tailscale ip -4</pre>
-      </li>
-      <li>Open <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> from any device on your Tailscale account — it automatically reconnects on every reboot!</li>
+      <li>Open <strong><code>http://vecpi.local</code></strong>, scroll to <strong>⚡ 1-Click Add-Ons</strong>, and tap <strong>🌍 Install Tailscale</strong>.</li>
+      <li>Wait ~45 seconds — a green <strong>🔑 Click to Approve Tailscale</strong> button will appear right on the page. Click it and sign in to your free Tailscale account (install the Tailscale app on your phone/PC with the same account).</li>
+      <li>Once approved, your permanent clickable <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> link appears right on the dashboard and auto-reconnects on every reboot!</li>
     </ol>
     <div class="note"><strong>Browser Tip:</strong> Some desktop browsers automatically upgrade <code>http://</code> to <code>https://</code>. If the page doesn't load on your PC, type <code>http://&lt;your-tailscale-ip&gt;:80</code> explicitly (all traffic is already encrypted end-to-end inside Tailscale's WireGuard tunnel).</div>
-  </div>
-
-  <div class="card">
-    <h2>Step 10 — Optional: Pair a Bluetooth Speaker (1-Click, No Terminal!)</h2>
-    <p>Stream live music and NASA audio directly from your Pi to any Bluetooth speaker while running <strong>PiScope</strong> (real-time beat &amp; waveform synced!), <strong>VecRadio</strong>, <strong>PiSky</strong>, and <strong>VecSpace</strong> — no extra commands required:</p>
-    <ol>
-      <li>Turn on your Bluetooth speaker and put it into <strong>pairing mode</strong>.</li>
-      <li>Open <strong><code>http://vecpi.local</code></strong> and scroll to the <strong>🔊 Bluetooth Speaker</strong> card.</li>
-      <li>Tap <strong>🔍 Scan for Speakers</strong>, wait ~6 seconds, then tap your speaker's name — VecPi automatically pairs, trusts, connects, and configures ALSA (<code>/etc/asound.conf</code>) for you!</li>
-      <li>Tap <strong>🔔 Test Audio</strong> to confirm sound plays out of your speaker. It will auto-reconnect on future sessions.</li>
-    </ol>
-    <div class="note"><strong>Pi Zero 2 W Radio Tip:</strong> The Pi Zero 2 W shares one 2.4 GHz radio chip for Wi-Fi, Bluetooth audio, and Bluetooth gamepads. If audio stutters while a PS4/Xbox Bluetooth controller is also connected, simply power off the controller while listening to music (or add an inexpensive GPIO I2S Audio DAC for simultaneous controller + wired audio).</div>
   </div>
 </body>
 </html>

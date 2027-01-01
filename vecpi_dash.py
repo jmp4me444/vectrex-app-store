@@ -320,18 +320,43 @@ def _bt_speaker_pair_worker(mac: str, name: str):
     try:
         subprocess.run(["rfkill", "unblock", "bluetooth"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["bluetoothctl", "power", "on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
-        subprocess.run(["bluetoothctl", "pair", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
+        subprocess.run(["bluetoothctl", "pair", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=14)
         subprocess.run(["bluetoothctl", "trust", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)
-        r = subprocess.run(["bluetoothctl", "connect", mac], capture_output=True, text=True, timeout=12)
-        _write_asound_conf(mac)
-        bt_speaker_state["paired_mac"] = mac
-        bt_speaker_state["paired_name"] = name or mac
-        if r.returncode == 0 or "Connection successful" in (r.stdout + r.stderr):
-            bt_speaker_state["status"] = f"🟢 Connected & set as default speaker: {name or mac}!"
+        r = subprocess.run(["bluetoothctl", "connect", mac], capture_output=True, text=True, timeout=14)
+        info = ""
+        try:
+            info = subprocess.check_output(["bluetoothctl", "info", mac], text=True, timeout=4, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        is_audio = ("0000110b" in info.lower()) or ("audio sink" in info.lower())
+        is_hid = ("00001124" in info.lower()) or any(k in (name or "").lower() for k in ("controller", "gamepad", "xbox", "8bitdo", "keyboard", "kbd", "dualsense", "joy-con"))
+        if is_audio or not is_hid:
+            _write_asound_conf(mac)
+            bt_speaker_state["paired_mac"] = mac
+            bt_speaker_state["paired_name"] = name or mac
+            if r.returncode == 0 or "Connection successful" in (r.stdout + r.stderr):
+                bt_speaker_state["status"] = f"🟢 Speaker connected & set as default audio: {name or mac}!"
+            else:
+                bt_speaker_state["status"] = f"Saved speaker {name or mac} in /etc/asound.conf (ensure it is in pairing mode if not yet connected)."
         else:
-            bt_speaker_state["status"] = f"Saved {name or mac} in /etc/asound.conf (ensure speaker is on & in pairing mode if not yet connected)."
+            if r.returncode == 0 or "Connection successful" in (r.stdout + r.stderr):
+                bt_speaker_state["status"] = f"🟢 Gamepad / Keyboard connected & trusted: {name or mac}!"
+            else:
+                bt_speaker_state["status"] = f"Trusted {name or mac} — press its button/keys to finish connecting."
     except Exception as e:
         bt_speaker_state["status"] = f"Pair error: {e}"
+    finally:
+        bt_speaker_state["busy"] = False
+
+
+def _bt_speaker_disconnect_worker(mac: str):
+    bt_speaker_state["busy"] = True
+    bt_speaker_state["status"] = f"Disconnecting {mac}..."
+    try:
+        subprocess.run(["bluetoothctl", "disconnect", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+        bt_speaker_state["status"] = f"Disconnected {mac}."
+    except Exception as e:
+        bt_speaker_state["status"] = f"Disconnect error: {e}"
     finally:
         bt_speaker_state["busy"] = False
 
@@ -355,7 +380,115 @@ def _bt_speaker_test_worker():
         bt_speaker_state["busy"] = False
 
 
+addons_state = {
+    "hdmi_active": False,
+    "hdmi_busy": False,
+    "hdmi_status": "Checking...",
+    "ts_installed": False,
+    "ts_ip": "",
+    "ts_auth_url": "",
+    "ts_busy": False,
+    "ts_status": "Checking...",
+}
+
+
+def _refresh_addons_status():
+    import shutil
+    try:
+        r = subprocess.run(["systemctl", "is-active", "vecpi-hdmi"], capture_output=True, text=True, timeout=3)
+        addons_state["hdmi_active"] = (r.stdout.strip() == "active")
+        if not addons_state["hdmi_busy"]:
+            addons_state["hdmi_status"] = "🟢 1080p HDMI TV Mirror running" if addons_state["hdmi_active"] else "Not running — tap Install / Enable."
+    except Exception:
+        pass
+    try:
+        has_ts = bool(shutil.which("tailscale"))
+        addons_state["ts_installed"] = has_ts
+        if has_ts:
+            r = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=3)
+            ip4 = r.stdout.strip().splitlines()[0].strip() if r.returncode == 0 and r.stdout.strip() else ""
+            addons_state["ts_ip"] = ip4
+            if ip4:
+                addons_state["ts_auth_url"] = ""
+                if not addons_state["ts_busy"]:
+                    addons_state["ts_status"] = f"🟢 Tailscale online: http://{ip4}:80"
+            elif not addons_state["ts_busy"]:
+                addons_state["ts_status"] = "Installed — tap Connect Tailscale to sign in."
+        elif not addons_state["ts_busy"]:
+            addons_state["ts_status"] = "Optional: access VecPi from anywhere (tap Install Tailscale)."
+    except Exception:
+        pass
+
+
+def _addon_hdmi_worker(action: str):
+    addons_state["hdmi_busy"] = True
+    try:
+        if action == "stop":
+            addons_state["hdmi_status"] = "Stopping HDMI TV Mirror..."
+            subprocess.run(["systemctl", "disable", "--now", "vecpi-hdmi"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        else:
+            if os.path.exists("/etc/systemd/system/vecpi-hdmi.service"):
+                addons_state["hdmi_status"] = "Starting 1080p HDMI TV Mirror..."
+                subprocess.run(["systemctl", "enable", "--now", "vecpi-hdmi"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+            else:
+                addons_state["hdmi_status"] = "⏳ Installing 1080p HDMI TV Mirror (~30s)..."
+                r = subprocess.run(
+                    ["bash", "-c", "curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi_hdmi.sh | bash"],
+                    capture_output=True, text=True, timeout=240,
+                )
+                if r.returncode != 0:
+                    addons_state["hdmi_status"] = f"HDMI install error: {(r.stderr or r.stdout)[-120:]}"
+                    return
+        _refresh_addons_status()
+    except Exception as e:
+        addons_state["hdmi_status"] = f"HDMI error: {e}"
+    finally:
+        addons_state["hdmi_busy"] = False
+        _refresh_addons_status()
+
+
+def _addon_tailscale_worker():
+    import re, shutil
+    addons_state["ts_busy"] = True
+    addons_state["ts_auth_url"] = ""
+    try:
+        if not shutil.which("tailscale"):
+            addons_state["ts_status"] = "⏳ Installing Tailscale (~45s)..."
+            r = subprocess.run(
+                ["bash", "-c", "curl -fsSL https://tailscale.com/install.sh | sh"],
+                capture_output=True, text=True, timeout=240,
+            )
+            if r.returncode != 0:
+                addons_state["ts_status"] = f"Tailscale install error: {(r.stderr or r.stdout)[-120:]}"
+                return
+        addons_state["ts_status"] = "🔗 Starting Tailscale & requesting sign-in link..."
+        p = subprocess.Popen(
+            ["tailscale", "up", "--hostname=vecpi"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 120:
+            line = p.stdout.readline() if p.stdout else ""
+            if line:
+                m = re.search(r"(https://login\.tailscale\.com/\S+)", line)
+                if m:
+                    addons_state["ts_auth_url"] = m.group(1)
+                    addons_state["ts_status"] = "🔑 Click the green Tailscale Approve link above to sign in!"
+            if p.poll() is not None:
+                break
+        try:
+            p.terminate()
+        except Exception:
+            pass
+    except Exception as e:
+        addons_state["ts_status"] = f"Tailscale error: {e}"
+    finally:
+        addons_state["ts_busy"] = False
+        _refresh_addons_status()
+
+
 _read_bt_speaker_conf()
+_refresh_addons_status()
 radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0, "planes": []}
 _ATC_HUBS = [
     ("KJFK", "New York JFK", 40.6413, -73.7781),
@@ -1168,14 +1301,14 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
-    <h2>🔊 Bluetooth Speaker (PiScope, VecRadio, PiSky, VecSpace)</h2>
+    <h2>🔊🎮⌨️ 1-Click Bluetooth Manager (Speakers, Gamepads &amp; Keyboards)</h2>
     <div class="row" style="margin-bottom:.45rem">
-      <button class="btn ok" id="btScanBtn" onclick="btSpkAction('scan')">🔍 Scan for Speakers</button>
-      <button class="btn sec" onclick="btSpkAction('test')">🔔 Test Audio</button>
+      <button class="btn ok" id="btScanBtn" onclick="btSpkAction('scan')">🔍 Scan Bluetooth</button>
+      <button class="btn sec" onclick="btSpkAction('test')">🔔 Test Speaker</button>
     </div>
     <div id="btDevs" class="row" style="margin-bottom:.4rem"></div>
-    <div class="status" id="btSpkSt">Put your Bluetooth speaker in pairing mode, tap Scan, then tap its name!</div>
-    <div class="status" style="margin-top:.25rem;opacity:.85">💡 Tip: Turn off Bluetooth gamepads when playing BT speaker audio on Pi Zero 2 W for stutter-free sound.</div>
+    <div class="status" id="btSpkSt">Put any Bluetooth speaker, PS4/Xbox/8BitDo gamepad, or keyboard in pairing mode, tap Scan, then tap its name!</div>
+    <div class="status" style="margin-top:.25rem;opacity:.85">💡 Speakers auto-configure ALSA audio for PiScope, VecRadio, PiSky &amp; VecSpace. Turn off BT gamepads during BT audio for smooth sound.</div>
   </div>
 
   <div class="card">
@@ -1256,6 +1389,19 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" onclick="sendStatus()">Send STATUS</button>
     </div>
     <div class="status" id="msg">Ready.</div>
+  </div>
+
+  <div class="card">
+    <h2>⚡ 1-Click Add-Ons (HDMI TV Mirror &amp; Tailscale Remote)</h2>
+    <div class="row" style="margin-bottom:.45rem">
+      <button class="btn ok" id="addonHdmiBtn" onclick="addonAction('hdmi_enable')">📺 Install / Enable HDMI Mirror</button>
+      <button class="btn sec" id="addonHdmiStopBtn" onclick="addonAction('hdmi_stop')" style="display:none">⏹ Stop HDMI</button>
+      <button class="btn ok" id="addonTsBtn" onclick="addonAction('tailscale_up')">🌍 Install / Connect Tailscale</button>
+      <a class="btn ok" id="addonTsAuthLink" href="#" target="_blank" style="display:none;text-decoration:none">🔑 Click to Approve Tailscale</a>
+      <a class="btn sec" id="addonTsIpLink" href="#" target="_blank" style="display:none;text-decoration:none">🌐 Open Remote URL</a>
+    </div>
+    <div class="status" id="addonHdmiSt">HDMI TV Mirror: checking...</div>
+    <div class="status" id="addonTsSt" style="margin-top:.3rem">Tailscale Remote: checking...</div>
   </div>
 
   <div class="card">
@@ -1428,7 +1574,7 @@ async function refresh() {
       const st = document.getElementById('btSpkSt');
       if (st) st.textContent = b.status || 'Ready';
       const sb = document.getElementById('btScanBtn');
-      if (sb) { sb.disabled = !!(b.scanning || b.busy); sb.textContent = b.scanning ? '⏳ Scanning (6s)...' : '🔍 Scan for Speakers'; }
+      if (sb) { sb.disabled = !!(b.scanning || b.busy); sb.textContent = b.scanning ? '⏳ Scanning (6s)...' : '🔍 Scan Bluetooth'; }
       const dv = document.getElementById('btDevs');
       if (dv && Array.isArray(b.devices)) {
         dv.innerHTML = b.devices.map(dev => {
@@ -1436,6 +1582,35 @@ async function refresh() {
           const escName = (dev.name || dev.mac).replace(/'/g, "\\'");
           return `<button class="btn ${isCur ? 'ok' : 'sec'}" style="padding:.35rem .6rem;font-size:.78rem" onclick="btSpkPair('${dev.mac}','${escName}')">${isCur ? '🔊 ' : '➕ '}${dev.name}</button>`;
         }).join('');
+      }
+    }
+    if (d.addons) {
+      const a = d.addons;
+      const hb = document.getElementById('addonHdmiBtn');
+      const hsb = document.getElementById('addonHdmiStopBtn');
+      const hst = document.getElementById('addonHdmiSt');
+      if (hst) hst.textContent = 'HDMI TV Mirror: ' + (a.hdmi_status || '');
+      if (hb) {
+        hb.disabled = !!a.hdmi_busy;
+        hb.textContent = a.hdmi_busy ? '⏳ Working...' : (a.hdmi_active ? '🟢 HDMI Mirror Running' : '📺 Install / Enable HDMI Mirror');
+      }
+      if (hsb) hsb.style.display = a.hdmi_active ? '' : 'none';
+      const tb = document.getElementById('addonTsBtn');
+      const tst = document.getElementById('addonTsSt');
+      const tal = document.getElementById('addonTsAuthLink');
+      const til = document.getElementById('addonTsIpLink');
+      if (tst) tst.textContent = 'Tailscale Remote: ' + (a.ts_status || '');
+      if (tb) {
+        tb.disabled = !!a.ts_busy;
+        tb.textContent = a.ts_busy ? '⏳ Setting up Tailscale...' : (a.ts_ip ? '🟢 Tailscale Connected' : (a.ts_installed ? '🌍 Connect Tailscale' : '🌍 Install Tailscale'));
+      }
+      if (tal) {
+        if (a.ts_auth_url) { tal.href = a.ts_auth_url; tal.style.display = ''; }
+        else tal.style.display = 'none';
+      }
+      if (til) {
+        if (a.ts_ip) { til.href = 'http://' + a.ts_ip + ':80'; til.textContent = '🌐 http://' + a.ts_ip + ':80'; til.style.display = ''; }
+        else til.style.display = 'none';
       }
     }
     if (d.sky) {
@@ -1563,6 +1738,10 @@ async function btSpkAction(action) {
 }
 async function btSpkPair(mac, name) {
   await fetch('/api/bt_speaker', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'pair', mac, name}) });
+  refresh();
+}
+async function addonAction(action) {
+  await fetch('/api/addons', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action}) });
   refresh();
 }
 async function skySet(body) {
@@ -2159,6 +2338,7 @@ class Handler(BaseHTTPRequestHandler):
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
                 "scope": vecpi_scope.scope_state if vecpi_scope else {},
                 "bt_speaker": bt_speaker_state,
+                "addons": addons_state,
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "radar": {
                     "icao": radar_state["icao"],
@@ -2249,7 +2429,22 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=_bt_speaker_pair_worker, args=(str(data["mac"]).upper(), str(data.get("name", ""))), daemon=True).start()
             elif act == "test" and not bt_speaker_state["busy"]:
                 threading.Thread(target=_bt_speaker_test_worker, daemon=True).start()
+            elif act == "disconnect" and data.get("mac") and not bt_speaker_state["busy"]:
+                threading.Thread(target=_bt_speaker_disconnect_worker, args=(str(data["mac"]).upper(),), daemon=True).start()
             self._json({"ok": True, "bt_speaker": bt_speaker_state})
+        elif self.path == "/api/addons":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            act = str(data.get("action", "")).strip()
+            if act == "hdmi_enable" and not addons_state["hdmi_busy"]:
+                threading.Thread(target=_addon_hdmi_worker, args=("enable",), daemon=True).start()
+            elif act == "hdmi_stop" and not addons_state["hdmi_busy"]:
+                threading.Thread(target=_addon_hdmi_worker, args=("stop",), daemon=True).start()
+            elif act == "tailscale_up" and not addons_state["ts_busy"]:
+                threading.Thread(target=_addon_tailscale_worker, daemon=True).start()
+            self._json({"ok": True, "addons": addons_state})
         elif self.path == "/api/sky":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
