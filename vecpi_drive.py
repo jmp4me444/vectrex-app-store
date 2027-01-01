@@ -442,6 +442,12 @@ def handle_vectrex_line(line: str) -> bool:
             set_lightbar(0, 140, 255)
             trigger_rumble(0x4000, 0x3000, 140)
         return True
+    if line.startswith("DRV_MUTE "):
+        muted = line[9:].strip() == "1"
+        drive_state["voice_on"] = not muted
+        if muted:
+            drive_state["music_on"] = False
+        return True
     if line.startswith("DRV_EVT "):
         _last_drv_hb = time.monotonic()
         ev = line[8:].strip()
