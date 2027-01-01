@@ -4,7 +4,9 @@ vecpi_scope.py — PiScope Live CRT Oscilloscope & Curved Vector Visualizer (SDK
 Streams continuous fast-curve splines (SCS) to piscope.um2 + mirrors to 1080p HDMI TV & /mirror!
 """
 import math
+import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -52,14 +54,22 @@ def _sync_bt_radio(want_url: str):
             return
         if _radio_proc is not None:
             try:
-                _radio_proc.terminate()
-                _radio_proc.wait(timeout=1.0)
+                os.killpg(_radio_proc.pid, signal.SIGKILL)
             except Exception:
                 try:
                     _radio_proc.kill()
                 except Exception:
                     pass
+            try:
+                _radio_proc.wait(timeout=0.5)
+            except Exception:
+                pass
             _radio_proc = None
+        if not want_url:
+            try:
+                subprocess.run(["pkill", "-9", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
         _radio_url = want_url
         if want_url:
             try:
@@ -67,6 +77,7 @@ def _sync_bt_radio(want_url: str):
                     ["mpg123", "-q", "-b", "1024", "--preload", "0.25", want_url],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
+                    start_new_session=True,
                 )
             except Exception:
                 _radio_proc = None
