@@ -1232,7 +1232,11 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
-    <h2>2-Way VecCam (Cloudflare Relay)</h2>
+    <h2>2-Way VecCam (Vectrex / Pi Side)</h2>
+    <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.55rem;line-height:1.45">
+      <strong>Normal call (no passphrase):</strong> Just pick the room on your Vectrex (<code>veccam_wifi.um2</code>) and enter the same room on <strong>VecCam Web</strong> — you don't need to use these boxes.<br/>
+      <strong>Encrypted call (optional):</strong> Only use this card if you set a 🔒 Passphrase on VecCam Web (your Pi needs the matching passphrase here to decrypt it).
+    </div>
     <div class="row" style="margin-bottom:.6rem">
       <input type="text" id="roomIn" value="1234" maxlength="12" placeholder="Room" style="width:86px" />
       <input type="password" id="passIn" maxlength="32" placeholder="🔒 Optional Passphrase" style="width:175px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.6rem .75rem;font-family:monospace;font-size:.82rem" />
@@ -1240,7 +1244,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" id="txTestBtn" onclick="toggleTxTest()">Pi Test TX: OFF</button>
     </div>
     <div class="row">
-      <a class="btn sec" href="https://jmp4me444.github.io/vectrex-app-store/veccam.html" target="_blank">Open Browser Webcam Client (/cam)</a>
+      <a class="btn sec" href="https://jmp4me444.github.io/vectrex-app-store/veccam.html" target="_blank">Open Webcam Caller Page (veccam.html)</a>
     </div>
     <div class="status" id="relaySt">Disconnected</div>
   </div>
