@@ -288,13 +288,15 @@ def _render_frame():
     pins = []      # (x, y, label)
 
     if view == "ORBIT GLOBE":
-        if space_state["auto_lock"]:
-            _cam_lon += (space_state["iss_lon"] - _cam_lon) * 0.08
-            _cam_lat += (space_state["iss_lat"] * 0.5 - _cam_lat) * 0.08
+        if abs(jx) > 20 or abs(jy) > 20:
+            space_state["auto_lock"] = False
+            _cam_lon = (_cam_lon + jx * 0.075 + 180.0) % 360.0 - 180.0
+            _cam_lat = max(-65.0, min(65.0, _cam_lat + jy * 0.055))
+        elif space_state["auto_lock"]:
+            _cam_lon += (space_state["iss_lon"] - _cam_lon) * 0.10
+            _cam_lat += (space_state["iss_lat"] * 0.5 - _cam_lat) * 0.10
         else:
-            _cam_lon = (_cam_lon + (jx * 0.04 if abs(jx) > 20 else 0.45) + 180.0) % 360.0 - 180.0
-            if abs(jy) > 20:
-                _cam_lat = max(-65.0, min(65.0, _cam_lat + jy * 0.03))
+            _cam_lon = (_cam_lon + 0.65 + 180.0) % 360.0 - 180.0
 
         R, R_IN, CY = 70, 68.2, 8.0
         cirs.append((0, int(CY), R, 96))
@@ -302,15 +304,14 @@ def _render_frame():
         cam_lo = math.radians(_cam_lon)
 
         # Twinkling deep-space stars outside the globe limb
-        for idx, (stx, sty) in enumerate(BG_STARS):
+        for idx, (stx, sty) in enumerate(BG_STARS[:10]):
             sb = 78 if ((int(t * 4) + idx) % 5) else 42
             segs.append((stx, sty, stx + 1, sty, sb))
 
-        # Smooth SDK v1.6.0 curved Equator, +/-30 deg Tropics, and 4 curved Meridians!
-        for lat_g, br_g in ((-30.0, 24), (0.0, 38), (30.0, 24)):
-            _add_globe_curve(splines, [(lat_g, float(lo)) for lo in range(-180, 185, 15)], ccl, scl, cam_lo, R_IN, CY, br_g)
+        # Smooth SDK v1.6.0 curved Equator & 2 main Meridians (compact 10-pt splines!)
+        _add_globe_curve(splines, [(0.0, float(lo)) for lo in range(-180, 185, 24)], ccl, scl, cam_lo, R_IN, CY, 38)
         for lon_g in (-90.0, 0.0, 90.0, 180.0):
-            _add_globe_curve(splines, [(float(la), lon_g) for la in range(-75, 76, 15)], ccl, scl, cam_lo, R_IN, CY, 24)
+            _add_globe_curve(splines, [(float(la), lon_g) for la in range(-75, 76, 25)], ccl, scl, cam_lo, R_IN, CY, 24)
 
         # High-detail 12-landmass continents with true 3D spherical depth-cued brightness!
         for cont in CONTINENTS:
@@ -327,7 +328,7 @@ def _render_frame():
         sun_dec = 23.44 * math.sin(math.radians((gm.tm_yday - 81) * 360.0 / 365.0))
         sd_r = math.radians(sun_dec)
         term_pts = []
-        for lo in range(-180, 181, 15):
+        for lo in range(-180, 181, 24):
             dl_r = math.radians(lo - sun_lon)
             t_lat = math.degrees(math.atan2(-math.cos(dl_r), max(1e-4, math.tan(sd_r))))
             term_pts.append((t_lat, float(lo)))
@@ -336,14 +337,14 @@ def _render_frame():
         # Smooth SDK v1.6.0 Live Aurora Borealis oval driven by real NOAA Kp!
         aur_lat = max(48.0, 73.0 - space_state["kp"] * 2.8)
         aur_br = 122 if space_state["kp"] >= 4.0 else 78
-        aur_pts = [(aur_lat + 2.0 * math.sin(lo * 0.09 + t * 3.0), float(lo)) for lo in range(-180, 185, 15)]
+        aur_pts = [(aur_lat + 2.0 * math.sin(lo * 0.09 + t * 3.0), float(lo)) for lo in range(-180, 185, 24)]
         _add_globe_curve(splines, aur_pts, ccl, scl, cam_lo, R_IN, CY, aur_br)
 
         # Glowing curved ISS 51.6-deg orbital track ring!
         iss_track = []
         iss_phase = math.asin(max(-1.0, min(1.0, space_state["iss_lat"] / 51.6)))
-        for k in range(-9, 10):
-            u = k * 12.0
+        for k in range(-6, 7):
+            u = k * 18.0
             la = 51.6 * math.sin(iss_phase + math.radians(u))
             lo = ((space_state["iss_lon"] + u + 180.0) % 360.0) - 180.0
             iss_track.append((la, lo))
@@ -351,8 +352,8 @@ def _render_frame():
 
         # Animated Rocket Launch Trajectory Arc rising from Cape Canaveral (28.5N, -80.6W)!
         arc_pts = []
-        for k in range(10):
-            u = k / 9.0
+        for k in range(8):
+            u = k / 7.0
             la = 28.5 + u * 18.0
             lo = -80.6 + u * 36.0
             x, y, z = _proj_unit(la, lo, ccl, scl, cam_lo)
@@ -528,12 +529,12 @@ def _render_frame():
     out = ["SP_CLR\n"]
     for cx, cy_, rad, inten in cirs[:8]:
         out.append(f"SP_CIR {cx} {cy_} {rad} {inten}\n")
-    for inten, pts in splines[:12]:
-        hx = "".join(f"{max(-116, min(116, px)) & 0xFF:02X}{max(-96, min(100, py)) & 0xFF:02X}" for px, py in pts[:30])
+    for inten, pts in splines[:8]:
+        hx = "".join(f"{max(-116, min(116, px)) & 0xFF:02X}{max(-96, min(100, py)) & 0xFF:02X}" for px, py in pts[:16])
         out.append(f"SPS {int(inten) & 0xFF:02X}{hx}\n")
     if segs:
         chunk = []
-        for x0, y0, x1, y1, inten in segs[:235]:
+        for x0, y0, x1, y1, inten in segs[:115]:
             chunk.append(f"{max(-116, min(116, x0)) & 0xFF:02X}{max(-96, min(100, y0)) & 0xFF:02X}{max(-116, min(116, x1)) & 0xFF:02X}{max(-96, min(100, y1)) & 0xFF:02X}{int(inten) & 0xFF:02X}")
             if len(chunk) == 11:
                 out.append("SPB " + "".join(chunk) + "\n")
@@ -567,7 +568,7 @@ def _worker():
                 _render_frame()
             except Exception:
                 pass
-            time.sleep(0.045)  # ~22 fps smooth 3D orbital command!
+            time.sleep(0.070)  # ~14 fps smooth & zero USB-CDC overflow!
         else:
             time.sleep(0.3)
 

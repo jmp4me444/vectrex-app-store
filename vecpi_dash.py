@@ -609,7 +609,7 @@ def serial_worker():
         try:
             with ser_lock:
                 if ser_conn is None or not ser_conn.is_open:
-                    ser_conn = serial.Serial(SERIAL_DEV, 921600, timeout=0.02, write_timeout=0.15)
+                    ser_conn = serial.Serial(SERIAL_DEV, 921600, timeout=0.02, write_timeout=0.35)
                     ser_state["connected"] = True
                     ser_state["last_err"] = ""
             chunk = ser_conn.read(ser_conn.in_waiting or 1)
