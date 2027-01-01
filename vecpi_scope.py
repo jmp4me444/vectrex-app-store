@@ -158,8 +158,9 @@ def _render_frame():
         for i in range(len(pts) - 1):
             mirror_segs.append((pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], inten))
 
-    top = f"PISCOPE {mode[:14]}"
-    bot = f"{st['name'][:13]} B1:MD B2:STN"
+    top = f"{mode[:14]}"
+    morph_tag = "AUTO" if scope_state["auto_morph"] else "HOLD"
+    bot = f"{st['name'][:13]}  {morph_tag}"
     with _frame_lock:
         _last_frame["segs"] = mirror_segs
         _last_frame["top"] = top[:25]
