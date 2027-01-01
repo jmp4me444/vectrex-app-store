@@ -187,7 +187,7 @@ def get_uptime():
 
 
 last_upload_io_ts = 0.0
-radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0}
+radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0, "planes": []}
 _ATC_HUBS = [
     ("KJFK", "New York JFK", 40.6413, -73.7781),
     ("KLGA", "New York LGA", 40.7769, -73.8740),
@@ -328,6 +328,29 @@ def serial_worker():
                                 with urllib.request.urlopen(req, timeout=12) as resp:
                                     data = resp.read(2 * 1024 * 1024)
                                 crc = zlib.crc32(data) & 0xFFFFFFFF
+                                if "adsb.fi" in u:
+                                    try:
+                                        ac = json.loads(data.decode("utf-8", errors="ignore")).get("aircraft", [])
+                                        plist = []
+                                        for a in ac:
+                                            flt = (a.get("flight") or "").strip().upper()
+                                            if not flt:
+                                                continue
+                                            alt = a.get("alt_baro")
+                                            if alt == "ground" or alt is None:
+                                                alt = 0
+                                            plist.append({
+                                                "flight": flt[:10],
+                                                "type": (a.get("t") or "")[:8],
+                                                "reg": (a.get("r") or "")[:10],
+                                                "alt": int(alt) if isinstance(alt, (int, float)) else 0,
+                                                "gs": int(a.get("gs") or 0),
+                                            })
+                                            if len(plist) >= 10:
+                                                break
+                                        radar_state["planes"] = plist
+                                    except Exception:
+                                        pass
                                 with upload_lock:
                                     upload_buf = data
                                     upload_crc = crc
@@ -987,6 +1010,12 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" onclick="openAtc('KBOS')">BOS</button>
       <button class="btn sec" onclick="openAtc('KEWR')">EWR</button>
     </div>
+    <div class="row" style="margin-bottom:.45rem">
+      <input type="text" id="fltIn" maxlength="10" placeholder="Flight / Callsign (e.g. DAL123)" style="flex:1;min-width:150px;text-transform:uppercase" onkeydown="if(event.key==='Enter')lookupFlight('fa')" />
+      <button class="btn ok" onclick="lookupFlight('fa')">🔎 FlightAware</button>
+      <button class="btn sec" onclick="lookupFlight('fr24')">FR24</button>
+    </div>
+    <div id="radarPlanes" class="row" style="margin-bottom:.4rem;gap:.35rem"></div>
     <div class="status" id="atcSt">Auto-detects your active VecRadar airport &amp; opens the free LiveATC.net tower player!</div>
   </div>
 
@@ -1206,7 +1235,14 @@ async function refresh() {
       radarIcao = d.radar.icao || 'KJFK';
       const ab = document.getElementById('atcAutoBtn');
       if (ab) ab.textContent = '🎧 Listen Live ATC (' + radarIcao + ' • ' + (d.radar.airport || '') + ')';
-      document.getElementById('atcSt').textContent = (d.radar.active ? '🟢 VecRadar Active: ' + d.radar.airport + ' (' + radarIcao + ') — click to hear live tower!' : 'Auto-detects your active VecRadar airport & opens the free LiveATC.net tower player!');
+      document.getElementById('atcSt').textContent = (d.radar.active ? '🟢 VecRadar Active: ' + d.radar.airport + ' (' + radarIcao + ') — click a plane below for full flight info!' : 'Auto-detects your active VecRadar airport & opens the free LiveATC.net tower player!');
+      const rp = document.getElementById('radarPlanes');
+      if (rp && Array.isArray(d.radar.planes)) {
+        rp.innerHTML = d.radar.planes.map(p => {
+          const info = [p.type, p.alt ? (Math.round(p.alt/100)*100 + 'ft') : ''].filter(Boolean).join(' ');
+          return `<button class="btn sec" style="padding:.32rem .55rem;font-size:.75rem" onclick="lookupFlight('fa','${p.flight}')">✈️ ${p.flight}${info ? ' • ' + info : ''}</button>`;
+        }).join('');
+      }
     }
     if (d.drive) {
       document.getElementById('drvPad').textContent = d.drive.pad_connected ? ('🎮 ' + d.drive.pad_name) : 'None (pair BT pad)';
@@ -1236,6 +1272,16 @@ function openAtc(code) {
   if (!icao) return;
   document.getElementById('atcIcao').value = icao;
   window.open('https://www.liveatc.net/search/?icao=' + encodeURIComponent(icao), 'vecpi_atc', 'width=520,height=640');
+}
+function lookupFlight(site, code) {
+  const el = document.getElementById('fltIn');
+  const flt = (code || (el ? el.value : '') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  if (!flt) return;
+  if (el) el.value = flt;
+  const url = site === 'fr24'
+    ? 'https://www.flightradar24.com/' + encodeURIComponent(flt)
+    : 'https://www.flightaware.com/live/flight/' + encodeURIComponent(flt);
+  window.open(url, '_blank');
 }
 async function toggleRelay() {
   const room = document.getElementById('roomIn').value.trim() || '1234';
@@ -1898,6 +1944,7 @@ class Handler(BaseHTTPRequestHandler):
                     "icao": radar_state["icao"],
                     "airport": radar_state["airport"],
                     "active": (time.monotonic() - radar_state["ts"]) < 25.0,
+                    "planes": radar_state["planes"],
                 },
                 "hdmi": hdmi_state,
             })
