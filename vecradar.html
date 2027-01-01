@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VecRadar Companion — Live ATC Audio &amp; Flight Lookup</title>
+<style>
+  :root{--bg:#05080f;--card:#0c1322;--border:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#34d399;--accent2:#38bdf8}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:760px;margin:0 auto}
+  a.back{color:var(--accent2);text-decoration:none;font-size:.9rem;display:inline-block;margin-bottom:10px}
+  h1{margin:0 0 6px;font-size:1.55rem;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:.92rem;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 10px;font-size:1.08rem;color:#f8fafc}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  input{background:#060b14;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:9px 12px;font-size:.95rem;font-family:ui-monospace,Menlo,Consolas,monospace}
+  button{background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:.88rem;font-weight:700;cursor:pointer}
+  button:hover{border-color:#64748b}
+  button.ok{background:var(--accent);color:#042016;border-color:var(--accent)}
+  button.ok:hover{filter:brightness(1.06)}
+  .note{margin-top:10px;font-size:.82rem;color:var(--muted)}
+  .hist{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">&larr; Back to Vectrex App Store</a>
+  <h1>✈️ VecRadar Companion — Live ATC &amp; Flight Lookup</h1>
+  <div class="sub">Works with <strong>ESP32-S3 VecWiFi</strong> and <strong>Raspberry Pi Zero 2 W (VecPi)</strong> — hear live Air Traffic Control towers and look up any aircraft callsign shown on your 1982 Vectrex CRT!</div>
+
+  <div class="card">
+    <h2>🔎 Look Up Any Flight From Your Vectrex Screen</h2>
+    <div class="row">
+      <input id="fltIn" maxlength="10" placeholder="Callsign (e.g. DAL123, UAL456)" style="flex:1;min-width:200px;text-transform:uppercase" onkeydown="if(event.key==='Enter')lookupFlight('fa')" />
+      <button class="ok" onclick="lookupFlight('fa')">FlightAware</button>
+      <button onclick="lookupFlight('fr24')">Flightradar24</button>
+    </div>
+    <div id="hist" class="hist"></div>
+    <div class="note">Shows airline, exact aircraft model &amp; photo, origin &rarr; destination cities, live route map, altitude, speed, and ETA.</div>
+  </div>
+
+  <div class="card">
+    <h2>🎧 Live Air Traffic Control Tower Audio (LiveATC.net)</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="icaoIn" value="KJFK" maxlength="4" placeholder="ICAO" style="width:92px;text-transform:uppercase" onkeydown="if(event.key==='Enter')openAtc()" />
+      <button class="ok" onclick="openAtc()">🎧 Open Live ATC Player</button>
+    </div>
+    <div class="row">
+      <button onclick="openAtc('KJFK')">JFK • New York</button>
+      <button onclick="openAtc('KLAX')">LAX • Los Angeles</button>
+      <button onclick="openAtc('KORD')">ORD • Chicago</button>
+      <button onclick="openAtc('KATL')">ATL • Atlanta</button>
+      <button onclick="openAtc('KMIA')">MIA • Miami</button>
+      <button onclick="openAtc('KSFO')">SFO • San Francisco</button>
+      <button onclick="openAtc('KBOS')">BOS • Boston</button>
+      <button onclick="openAtc('KDCA')">DCA • Washington</button>
+      <button onclick="openAtc('KEWR')">EWR • Newark</button>
+      <button onclick="openAtc('EGLL')">LHR • London</button>
+      <button onclick="openAtc('RJTT')">HND • Tokyo</button>
+      <button onclick="openAtc('LFPG')">CDG • Paris</button>
+      <button onclick="openAtc('OMDB')">DXB • Dubai</button>
+    </div>
+    <div class="note">Opens the free official LiveATC.net tower feed in a compact popup player so you can listen while watching live planes on your Vectrex. *(Tip: Raspberry Pi Zero 2 W users also get auto-synced airport detection &amp; live clickable aircraft pills right on <code>http://vecpi.local</code>!)*</div>
+  </div>
+</div>
+
+<script>
+const recent = JSON.parse(localStorage.getItem('vecradar_recent') || '[]');
+function renderHist() {
+  const el = document.getElementById('hist');
+  if (!recent.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span style="font-size:.78rem;color:#94a3b8;align-self:center">Recent:</span>' +
+    recent.map(f => `<button style="padding:5px 9px;font-size:.78rem" onclick="lookupFlight('fa','${f}')">✈️ ${f}</button>`).join('');
+}
+function lookupFlight(site, code) {
+  const el = document.getElementById('fltIn');
+  const flt = (code || el.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  if (!flt) return;
+  el.value = flt;
+  const idx = recent.indexOf(flt);
+  if (idx >= 0) recent.splice(idx, 1);
+  recent.unshift(flt);
+  if (recent.length > 8) recent.length = 8;
+  try { localStorage.setItem('vecradar_recent', JSON.stringify(recent)); } catch {}
+  renderHist();
+  const url = site === 'fr24'
+    ? 'https://www.flightradar24.com/' + encodeURIComponent(flt)
+    : 'https://www.flightaware.com/live/flight/' + encodeURIComponent(flt);
+  window.open(url, '_blank');
+}
+function openAtc(code) {
+  const el = document.getElementById('icaoIn');
+  const icao = (code || el.value || 'KJFK').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (!icao) return;
+  el.value = icao;
+  window.open('https://www.liveatc.net/search/?icao=' + encodeURIComponent(icao), 'vecradar_atc', 'width=520,height=640');
+}
+renderHist();
+</script>
+</body>
+</html>
