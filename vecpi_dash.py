@@ -1366,6 +1366,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn sec" id="spaceAudBtn" onclick="toggleBrowserRadio('space')">🎧 Listen in Browser</button>
     </div>
     <div class="status" id="spaceSt">Launch pispace.um2 on Vectrex for live Starlink trains, 3D spacecraft, Aurora &amp; NASA BT audio!</div>
+    <div class="status" style="margin-top:.25rem;opacity:.85">🎮 Joy: Spin/Tilt • B1: View • B2: Lock / Craft / Liftoff • B3: Next Craft/Sat • B4: BT Audio • 1+2+3+4: Exit</div>
   </div>
 
   <div class="card">
