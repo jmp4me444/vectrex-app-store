@@ -38,14 +38,38 @@ space_state = {
     "launch_sim": False,
 }
 
-# Compact world landmasses (lat, lon)
+# High-detail 12-landmass world coastlines (lat, lon)
 CONTINENTS = [
-    [(66,-168),(70,-140),(68,-112),(58,-94),(62,-78),(53,-56),(41,-70),(30,-81),(25,-80),(29,-90),(21,-97),(15,-83),(9,-79),(19,-104),(32,-117),(49,-125),(60,-150),(66,-168)],
-    [(11,-74),(10,-62),(0,-50),(-6,-35),(-23,-43),(-35,-58),(-54,-68),(-40,-73),(-18,-70),(-5,-81),(9,-79),(11,-74)],
-    [(36,-9),(44,-9),(48,-4),(54,8),(60,5),(70,25),(66,40),(55,21),(45,13),(38,24),(36,-9)],
-    [(35,-6),(32,10),(31,32),(12,44),(0,42),(-15,40),(-34,26),(-34,18),(-18,12),(5,0),(15,-17),(35,-6)],
-    [(42,40),(56,60),(70,90),(66,140),(55,135),(40,120),(22,114),(10,105),(22,88),(8,77),(25,65),(30,48),(42,40)],
-    [(-12,130),(-14,142),(-28,153),(-38,145),(-35,117),(-22,114),(-12,130)],
+    # North America (Alaska -> Hudson Bay -> East Coast -> Florida -> Mexico -> Baja -> West Coast)
+    [(66,-168),(71,-156),(70,-140),(69,-126),(66,-110),(60,-94),(51,-80),(62,-78),(60,-65),(52,-56),(45,-64),(41,-70),(35,-75),(25,-80),(29,-84),(29,-90),(26,-97),(21,-97),(21,-87),(15,-83),(9,-79),(14,-92),(19,-104),(24,-107),(31,-114),(23,-110),(32,-117),(38,-123),(48,-125),(56,-135),(60,-150),(66,-168)],
+    # South America
+    [(11,-74),(10,-62),(5,-52),(0,-50),(-6,-35),(-15,-39),(-23,-43),(-35,-58),(-42,-65),(-54,-68),(-52,-75),(-40,-73),(-24,-70),(-18,-70),(-5,-81),(5,-77),(9,-79),(11,-74)],
+    # Greenland
+    [(60,-44),(66,-36),(74,-20),(82,-30),(81,-56),(72,-55),(64,-52),(60,-44)],
+    # Europe + Scandinavia
+    [(36,-9),(43,-9),(48,-4),(51,2),(54,8),(57,10),(60,5),(68,14),(71,26),(66,40),(60,30),(55,21),(54,14),(48,13),(45,13),(40,18),(38,15),(44,9),(43,3),(36,-5),(36,-9)],
+    # UK & Ireland
+    [(50,-5),(54,-3),(58,-5),(57,-2),(52,2),(50,-1),(50,-5)],
+    # Africa
+    [(35,-6),(37,10),(32,15),(31,32),(22,37),(12,44),(11,51),(2,45),(-10,40),(-26,33),(-34,26),(-34,18),(-22,14),(-6,12),(4,9),(5,-4),(10,-15),(15,-17),(28,-13),(35,-6)],
+    # Madagascar
+    [(-12,49),(-18,50),(-25,47),(-24,44),(-16,44),(-12,49)],
+    # Asia (Middle East -> Siberia -> Kamchatka -> China -> SE Asia -> India)
+    [(42,40),(52,50),(62,62),(72,85),(74,115),(70,145),(66,170),(56,162),(52,140),(42,131),(35,129),(39,121),(31,122),(22,114),(16,108),(9,105),(14,100),(2,103),(16,97),(22,90),(16,81),(8,77),(22,69),(25,62),(26,56),(30,48),(36,36),(42,40)],
+    # Japan
+    [(31,130),(35,139),(41,141),(44,145),(42,140),(36,136),(33,130),(31,130)],
+    # Indonesia / Borneo
+    [(-6,106),(-8,116),(-8,125),(-5,120),(-6,106)],
+    # Australia
+    [(-12,130),(-14,136),(-11,142),(-20,149),(-28,153),(-38,149),(-38,141),(-32,132),(-35,117),(-22,114),(-16,123),(-12,130)],
+    # New Zealand
+    [(-35,173),(-41,175),(-46,167),(-42,171),(-35,173)],
+]
+
+# Subtle deep-space background stars outside the globe limb (x, y)
+BG_STARS = [
+    (-98, 78), (-88, 52), (-96, -34), (-84, -68), (-66, 82), (-58, -72),
+    (74, 80), (92, 62), (98, 18), (94, -26), (82, -62), (62, -74), (-22, 86), (26, 88),
 ]
 
 _serial_write = None
@@ -162,15 +186,15 @@ def _proj_unit(lat_d: float, lon_d: float, ccl: float, scl: float, cam_lo: float
     return cla * sdl, ccl * sla - scl * cla * cdl, scl * sla + ccl * cla * cdl
 
 
-def _add_globe_seg(segs, x0, y0, z0, x1, y1, z1, r, cy, br):
+def _add_globe_seg(segs, x0, y0, z0, x1, y1, z1, r, cy, br, depth_shade=False):
     if z0 < 0.0 and z1 < 0.0:
         return
     if z0 < 0.0:
         t = -z0 / max(1e-6, z1 - z0)
-        x0, y0 = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        x0, y0, z0 = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.0
     elif z1 < 0.0:
         t = z0 / max(1e-6, z0 - z1)
-        x1, y1 = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        x1, y1, z1 = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.0
     d0 = math.hypot(x0, y0)
     if d0 > 1.0:
         x0 /= d0; y0 /= d0
@@ -180,7 +204,28 @@ def _add_globe_seg(segs, x0, y0, z0, x1, y1, z1, r, cy, br):
     sx0, sy0 = int(round(x0 * r)), int(round(y0 * r + cy))
     sx1, sy1 = int(round(x1 * r)), int(round(y1 * r + cy))
     if sx0 != sx1 or sy0 != sy1:
+        if depth_shade:
+            zm = max(0.0, min(1.0, 0.5 * (z0 + z1)))
+            br = int(34 + (br - 34) * (0.25 + 0.75 * zm))
         segs.append((sx0, sy0, sx1, sy1, br))
+
+
+def _add_globe_curve(splines, lat_lon_pts, ccl, scl, cam_lo, r, cy, br):
+    """Project a smooth front-facing arc as SDK v1.6.0 spline(s) cleanly tucked inside r."""
+    run = []
+    for la, lo in lat_lon_pts:
+        x, y, z = _proj_unit(la, lo, ccl, scl, cam_lo)
+        if z > 0.03:
+            d = math.hypot(x, y)
+            if d > 1.0:
+                x /= d; y /= d
+            run.append((int(round(x * r)), int(round(y * r + cy))))
+        else:
+            if len(run) >= 3:
+                splines.append((br, run))
+            run = []
+    if len(run) >= 3:
+        splines.append((br, run))
 
 
 def _proj3d(x, y, z, cy, sy, cp, sp, y_off=8):
@@ -251,41 +296,58 @@ def _render_frame():
             if abs(jy) > 20:
                 _cam_lat = max(-65.0, min(65.0, _cam_lat + jy * 0.03))
 
-        R, R_IN, CY = 70, 68.5, 8.0
-        cirs.append((0, int(CY), R, 88))
+        R, R_IN, CY = 70, 68.2, 8.0
+        cirs.append((0, int(CY), R, 96))
         ccl, scl = math.cos(math.radians(_cam_lat)), math.sin(math.radians(_cam_lat))
         cam_lo = math.radians(_cam_lon)
 
-        # Equator + 4 meridians
-        px, py, pz = _proj_unit(0.0, -180.0, ccl, scl, cam_lo)
-        for lon in range(-160, 181, 20):
-            nx, ny, nz = _proj_unit(0.0, float(lon), ccl, scl, cam_lo)
-            _add_globe_seg(segs, px, py, pz, nx, ny, nz, R_IN, CY, 34)
-            px, py, pz = nx, ny, nz
-        for lon in (-90, 0, 90, 180):
-            px, py, pz = _proj_unit(-75.0, float(lon), ccl, scl, cam_lo)
-            for lat in range(-60, 76, 15):
-                nx, ny, nz = _proj_unit(float(lat), float(lon), ccl, scl, cam_lo)
-                _add_globe_seg(segs, px, py, pz, nx, ny, nz, R_IN, CY, 24)
-                px, py, pz = nx, ny, nz
+        # Twinkling deep-space stars outside the globe limb
+        for idx, (stx, sty) in enumerate(BG_STARS):
+            sb = 78 if ((int(t * 4) + idx) % 5) else 42
+            segs.append((stx, sty, stx + 1, sty, sb))
 
-        # World continents
+        # Smooth SDK v1.6.0 curved Equator, +/-30 deg Tropics, and 4 curved Meridians!
+        for lat_g, br_g in ((-30.0, 24), (0.0, 38), (30.0, 24)):
+            _add_globe_curve(splines, [(lat_g, float(lo)) for lo in range(-180, 185, 15)], ccl, scl, cam_lo, R_IN, CY, br_g)
+        for lon_g in (-90.0, 0.0, 90.0, 180.0):
+            _add_globe_curve(splines, [(float(la), lon_g) for la in range(-75, 76, 15)], ccl, scl, cam_lo, R_IN, CY, 24)
+
+        # High-detail 12-landmass continents with true 3D spherical depth-cued brightness!
         for cont in CONTINENTS:
             px, py, pz = _proj_unit(cont[0][0], cont[0][1], ccl, scl, cam_lo)
             for la, lo in cont[1:]:
                 nx, ny, nz = _proj_unit(la, lo, ccl, scl, cam_lo)
-                _add_globe_seg(segs, px, py, pz, nx, ny, nz, R_IN, CY, 74)
+                _add_globe_seg(segs, px, py, pz, nx, ny, nz, R_IN, CY, 118, depth_shade=True)
                 px, py, pz = nx, ny, nz
 
-        # Live Aurora Borealis oval driven by real NOAA Kp!
+        # Live Day/Night Solar Terminator curve (based on real current UTC time!)
+        gm = time.gmtime()
+        utc_h = gm.tm_hour + gm.tm_min / 60.0
+        sun_lon = (12.0 - utc_h) * 15.0
+        sun_dec = 23.44 * math.sin(math.radians((gm.tm_yday - 81) * 360.0 / 365.0))
+        sd_r = math.radians(sun_dec)
+        term_pts = []
+        for lo in range(-180, 181, 15):
+            dl_r = math.radians(lo - sun_lon)
+            t_lat = math.degrees(math.atan2(-math.cos(dl_r), max(1e-4, math.tan(sd_r))))
+            term_pts.append((t_lat, float(lo)))
+        _add_globe_curve(splines, term_pts, ccl, scl, cam_lo, R_IN, CY, 52)
+
+        # Smooth SDK v1.6.0 Live Aurora Borealis oval driven by real NOAA Kp!
         aur_lat = max(48.0, 73.0 - space_state["kp"] * 2.8)
-        aur_br = 115 if space_state["kp"] >= 4.0 else 72
-        px, py, pz = _proj_unit(aur_lat, -180.0, ccl, scl, cam_lo)
-        for lon in range(-160, 181, 20):
-            w = 2.0 * math.sin(lon * 0.09 + t * 3.0)
-            nx, ny, nz = _proj_unit(aur_lat + w, float(lon), ccl, scl, cam_lo)
-            _add_globe_seg(segs, px, py, pz, nx, ny, nz, R_IN, CY, aur_br)
-            px, py, pz = nx, ny, nz
+        aur_br = 122 if space_state["kp"] >= 4.0 else 78
+        aur_pts = [(aur_lat + 2.0 * math.sin(lo * 0.09 + t * 3.0), float(lo)) for lo in range(-180, 185, 15)]
+        _add_globe_curve(splines, aur_pts, ccl, scl, cam_lo, R_IN, CY, aur_br)
+
+        # Glowing curved ISS 51.6-deg orbital track ring!
+        iss_track = []
+        iss_phase = math.asin(max(-1.0, min(1.0, space_state["iss_lat"] / 51.6)))
+        for k in range(-9, 10):
+            u = k * 12.0
+            la = 51.6 * math.sin(iss_phase + math.radians(u))
+            lo = ((space_state["iss_lon"] + u + 180.0) % 360.0) - 180.0
+            iss_track.append((la, lo))
+        _add_globe_curve(splines, iss_track, ccl, scl, cam_lo, R_IN * 1.02, CY, 62)
 
         # Animated Rocket Launch Trajectory Arc rising from Cape Canaveral (28.5N, -80.6W)!
         arc_pts = []
