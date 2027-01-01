@@ -309,11 +309,11 @@ def gamepad_worker():
                     break
                 now = time.monotonic()
                 cur_tx = (steer, gas, brake, start_btn, ps_btn)
-                if _serial_write and ((cur_tx != prev_tx and now - last_tx >= 0.014) or (now - last_tx >= 0.035)):
+                if _serial_write and ((cur_tx != prev_tx and now - last_tx >= 0.025) or (now - last_tx >= 0.06)):
                     last_tx = now
                     prev_tx = cur_tx
                     _serial_write(f"DPAD {steer} {gas} {brake} {start_btn} {ps_btn}\n")
-                time.sleep(0.005)
+                time.sleep(0.006)
         except Exception:
             time.sleep(1.5)
         finally:
