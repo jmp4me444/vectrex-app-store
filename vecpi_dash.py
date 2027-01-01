@@ -510,6 +510,27 @@ def _addon_tailscale_worker():
 
 _read_bt_speaker_conf()
 _refresh_addons_status()
+
+_REMOTE_CAM_CFG_PATH = "/home/jmp4me/vecpi_cam.json" if os.path.isdir("/home/jmp4me") else "/opt/vecpi/vecpi_cam.json"
+
+
+def _load_remote_cam_cfg() -> dict:
+    try:
+        with open(_REMOTE_CAM_CFG_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+            return {"lan_url": str(d.get("lan_url", "")), "ts_url": str(d.get("ts_url", ""))}
+    except Exception:
+        return {"lan_url": "", "ts_url": ""}
+
+
+def _save_remote_cam_cfg(cfg: dict):
+    try:
+        with open(_REMOTE_CAM_CFG_PATH, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+    except Exception:
+        pass
+
+
 radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0, "planes": []}
 _ATC_HUBS = [
     ("KJFK", "New York JFK", 40.6413, -73.7781),
@@ -1258,6 +1279,20 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>📷 Live Vectrex CRT Remote Cam</h2>
+    <div class="row" style="margin-bottom:.5rem">
+      <button class="btn ok" id="rcamToggleBtn" onclick="toggleRemoteCam()">▶ Show Live Cam</button>
+      <a class="btn sec" id="rcamOpenBtn" href="#" target="_blank" style="text-decoration:none">↗ Open Cam Controls</a>
+      <input type="text" id="rcamUrlIn" placeholder="http://PC-IP:8085" style="flex:1;min-width:170px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.5rem .65rem;font-family:monospace;font-size:.8rem" />
+      <button class="btn sec" onclick="saveRemoteCamUrl()">💾 Save</button>
+    </div>
+    <div id="rcamWrap" style="display:none;margin-top:.45rem">
+      <img id="rcamImg" src="" alt="Live Vectrex CRT Cam" style="width:100%;border-radius:10px;border:1px solid #1e3a52;background:#000;display:block" />
+    </div>
+    <div class="status" id="rcamSt">Start Start_Vectrex_Remote_Cam.bat on your PC, then tap Show Live Cam!</div>
+  </div>
+
+  <div class="card">
     <h2>2-Way VecCam (Vectrex / Pi Side)</h2>
     <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.55rem;line-height:1.45">
       <strong>Normal call (no passphrase):</strong> Just pick the room on your Vectrex (<code>veccam_wifi.um2</code>) and enter the same room on <strong>VecCam Web</strong> — you don't need to use these boxes.<br/>
@@ -1631,6 +1666,7 @@ async function refresh() {
         }).join('');
       }
     }
+    if (d.remote_cam) initRemoteCam(d.remote_cam);
     if (d.addons) {
       const a = d.addons;
       const hb = document.getElementById('addonHdmiBtn');
@@ -1794,6 +1830,54 @@ async function btSpkPair(mac, name) {
 async function addonAction(action) {
   await fetch('/api/addons', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action}) });
   refresh();
+}
+let rcamOn = false, rcamInited = false;
+function getDefaultRcamUrl(cfg) {
+  const isTs = location.hostname.startsWith('100.');
+  return (isTs ? (cfg.ts_url || cfg.lan_url) : (cfg.lan_url || cfg.ts_url)) || '';
+}
+function initRemoteCam(cfg) {
+  if (rcamInited || !cfg) return;
+  rcamInited = true;
+  const u = getDefaultRcamUrl(cfg);
+  const inp = document.getElementById('rcamUrlIn');
+  const ob = document.getElementById('rcamOpenBtn');
+  if (inp && u) inp.value = u;
+  if (ob && u) ob.href = u;
+}
+function toggleRemoteCam() {
+  const inp = document.getElementById('rcamUrlIn');
+  const base = (inp ? inp.value.trim() : '').replace(/\/+$/, '');
+  const wrap = document.getElementById('rcamWrap');
+  const img = document.getElementById('rcamImg');
+  const btn = document.getElementById('rcamToggleBtn');
+  const ob = document.getElementById('rcamOpenBtn');
+  const st = document.getElementById('rcamSt');
+  if (!base) { if (st) st.textContent = 'Enter your PC cam URL (e.g. http://192.168.x.x:8085) first.'; return; }
+  if (ob) ob.href = base;
+  rcamOn = !rcamOn;
+  if (rcamOn) {
+    img.src = base + '/stream?t=' + Date.now();
+    wrap.style.display = '';
+    btn.textContent = '⏹ Hide Live Cam';
+    btn.className = 'btn danger';
+    if (st) st.textContent = '🟢 Streaming from ' + base;
+  } else {
+    img.src = '';
+    wrap.style.display = 'none';
+    btn.textContent = '▶ Show Live Cam';
+    btn.className = 'btn ok';
+    if (st) st.textContent = 'Cam hidden (tap Show Live Cam anytime).';
+  }
+}
+async function saveRemoteCamUrl() {
+  const u = (document.getElementById('rcamUrlIn').value || '').trim().replace(/\/+$/, '');
+  const key = location.hostname.startsWith('100.') ? 'ts_url' : 'lan_url';
+  const body = {}; body[key] = u;
+  await fetch('/api/remote_cam', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  const ob = document.getElementById('rcamOpenBtn');
+  if (ob && u) ob.href = u;
+  document.getElementById('rcamSt').textContent = '💾 Saved cam URL: ' + u;
 }
 async function skySet(body) {
   await fetch('/api/sky', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -2415,6 +2499,7 @@ class Handler(BaseHTTPRequestHandler):
                 "scope": vecpi_scope.scope_state if vecpi_scope else {},
                 "bt_speaker": bt_speaker_state,
                 "addons": addons_state,
+                "remote_cam": _load_remote_cam_cfg(),
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "space": vecpi_space.space_state if vecpi_space else {},
                 "radar": {
@@ -2529,6 +2614,16 @@ class Handler(BaseHTTPRequestHandler):
             elif act == "tailscale_up" and not addons_state["ts_busy"]:
                 threading.Thread(target=_addon_tailscale_worker, daemon=True).start()
             self._json({"ok": True, "addons": addons_state})
+        elif self.path == "/api/remote_cam":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            cfg = _load_remote_cam_cfg()
+            if "lan_url" in data: cfg["lan_url"] = str(data["lan_url"]).strip()[:120]
+            if "ts_url" in data: cfg["ts_url"] = str(data["ts_url"]).strip()[:120]
+            _save_remote_cam_cfg(cfg)
+            self._json({"ok": True, "remote_cam": cfg})
         elif self.path == "/api/sky":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
