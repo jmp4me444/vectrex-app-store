@@ -218,6 +218,13 @@ sudo reboot</pre>
       <li>Wait ~45 seconds — a green <strong>🔑 Click to Approve Tailscale</strong> button will appear right on the page. Click it and sign in to your free Tailscale account (install the Tailscale app on your phone/PC with the same account).</li>
       <li>Once approved, your permanent clickable <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> link appears right on the dashboard and auto-reconnects on every reboot!</li>
     </ol>
+    <p style="margin-top:.75rem"><strong>How to upload a <code>.um2</code> / <code>.bin</code> / <code>.vec</code> file from your phone while away from home:</strong></p>
+    <ol>
+      <li>Download the file on your phone (if it is a <code>.zip</code>, tap it in your phone's <strong>Files</strong> app to unzip it first).</li>
+      <li>Turn on <strong>Tailscale</strong> in the Tailscale app on your phone and open <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> in your phone's browser.</li>
+      <li>Scroll to the <strong>Wireless UVMC2 File Uploader</strong>, tap <strong>Choose File</strong>, select the <code>.um2</code> file from your phone, and tap <strong>Upload</strong> — your Pi buffers it at home.</li>
+      <li>Whenever <strong>VecWiFi</strong> (<code>vecwifi.um2</code>) is open on your Vectrex (either right away or the next time you turn it on and open VecWiFi), the file beams over automatically to <code>SD:/PORTS/UM2/</code>! <em>(Queue one file at a time and let VecWiFi receive it before uploading the next.)</em></li>
+    </ol>
     <div class="note"><strong>Browser Tip:</strong> Some desktop browsers automatically upgrade <code>http://</code> to <code>https://</code>. If the page doesn't load on your PC, type <code>http://&lt;your-tailscale-ip&gt;:80</code> explicitly (all traffic is already encrypted end-to-end inside Tailscale's WireGuard tunnel).</div>
   </div>
 </body>
