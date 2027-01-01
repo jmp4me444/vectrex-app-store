@@ -64,7 +64,7 @@ def _sync_bt_radio(want_url: str):
         if want_url:
             try:
                 _radio_proc = subprocess.Popen(
-                    ["mpg123", "-q", want_url],
+                    ["mpg123", "-q", "-b", "1024", "--preload", "0.25", want_url],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
