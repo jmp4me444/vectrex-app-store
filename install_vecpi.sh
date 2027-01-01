@@ -2,7 +2,8 @@
 set -e
 echo "=== Installing VecPi Dashboard, UVMC2 Bridge & Windows Drop Share ==="
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-serial python3-websockets python3-cryptography espeak-ng alsa-utils samba curl
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-serial python3-websockets python3-cryptography espeak-ng alsa-utils bluez-alsa-utils mpg123 samba curl
+sudo systemctl enable --now bluealsa 2>/dev/null || true
 
 sudo mkdir -p /opt/vecpi /srv/vectrex
 sudo chmod 777 /srv/vectrex

@@ -153,7 +153,7 @@ sudo reboot</pre>
 
   <div class="card">
     <h2>Step 5 — Install VecPi Dashboard &amp; Bridge (1-Line Installer)</h2>
-    <p>Run this single command on your Pi over SSH — it installs <code>python3-serial</code> and <code>python3-websockets</code>, downloads <code>vecpi_dash.py</code>, and enables <code>vecpi-dash.service</code> to auto-start on every boot:</p>
+    <p>Run this single command on your Pi over SSH — it installs <code>python3-serial</code>, <code>python3-websockets</code>, Bluetooth speaker audio (<code>bluez-alsa-utils</code>, <code>mpg123</code>), downloads <code>vecpi_dash.py</code>, and enables <code>vecpi-dash.service</code> to auto-start on every boot:</p>
     <pre>curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi.sh | bash</pre>
     <p>Once it finishes, open <strong><code>http://vecpi.local</code></strong> from any PC or phone on your Wi-Fi to:</p>
     <ul>
@@ -232,6 +232,18 @@ sudo tailscale up --hostname=vecpi</pre>
       <li>Open <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> from any device on your Tailscale account — it automatically reconnects on every reboot!</li>
     </ol>
     <div class="note"><strong>Browser Tip:</strong> Some desktop browsers automatically upgrade <code>http://</code> to <code>https://</code>. If the page doesn't load on your PC, type <code>http://&lt;your-tailscale-ip&gt;:80</code> explicitly (all traffic is already encrypted end-to-end inside Tailscale's WireGuard tunnel).</div>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 — Optional: Pair a Bluetooth Speaker (1-Click, No Terminal!)</h2>
+    <p>Stream live music and NASA audio directly from your Pi to any Bluetooth speaker while running <strong>PiScope</strong> (real-time beat &amp; waveform synced!), <strong>VecRadio</strong>, <strong>PiSky</strong>, and <strong>VecSpace</strong> — no extra commands required:</p>
+    <ol>
+      <li>Turn on your Bluetooth speaker and put it into <strong>pairing mode</strong>.</li>
+      <li>Open <strong><code>http://vecpi.local</code></strong> and scroll to the <strong>🔊 Bluetooth Speaker</strong> card.</li>
+      <li>Tap <strong>🔍 Scan for Speakers</strong>, wait ~6 seconds, then tap your speaker's name — VecPi automatically pairs, trusts, connects, and configures ALSA (<code>/etc/asound.conf</code>) for you!</li>
+      <li>Tap <strong>🔔 Test Audio</strong> to confirm sound plays out of your speaker. It will auto-reconnect on future sessions.</li>
+    </ol>
+    <div class="note"><strong>Pi Zero 2 W Radio Tip:</strong> The Pi Zero 2 W shares one 2.4 GHz radio chip for Wi-Fi, Bluetooth audio, and Bluetooth gamepads. If audio stutters while a PS4/Xbox Bluetooth controller is also connected, simply power off the controller while listening to music (or add an inexpensive GPIO I2S Audio DAC for simultaneous controller + wired audio).</div>
   </div>
 </body>
 </html>

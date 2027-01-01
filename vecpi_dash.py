@@ -229,6 +229,133 @@ def bt_radio_play(url: str):
             except Exception:
                 _bt_radio_proc = None
                 _bt_radio_url = ""
+
+bt_speaker_state = {
+    "scanning": False,
+    "busy": False,
+    "status": "Put speaker in pairing mode & tap Scan.",
+    "paired_mac": "",
+    "paired_name": "",
+    "devices": [],
+}
+
+
+def _read_bt_speaker_conf():
+    import re
+    mac = ""
+    try:
+        with open("/etc/asound.conf", "r", encoding="utf-8", errors="ignore") as f:
+            m = re.search(r'defaults\.bluealsa\.device\s+"([0-9A-Fa-f:]{17})"', f.read())
+            if m:
+                mac = m.group(1).upper()
+    except Exception:
+        pass
+    bt_speaker_state["paired_mac"] = mac
+    if mac:
+        name = mac
+        try:
+            out = subprocess.check_output(["bluetoothctl", "devices"], text=True, timeout=3, stderr=subprocess.DEVNULL)
+            for ln in out.splitlines():
+                if mac in ln.upper():
+                    parts = ln.strip().split(" ", 2)
+                    if len(parts) >= 3:
+                        name = parts[2].strip()
+                    break
+        except Exception:
+            pass
+        bt_speaker_state["paired_name"] = name
+        bt_speaker_state["status"] = f"Configured: {name} ({mac})"
+
+
+def _write_asound_conf(mac: str):
+    conf = (
+        'pcm.!default {\n'
+        '    type plug\n'
+        '    slave.pcm "bluealsa"\n'
+        '}\n'
+        'defaults.bluealsa.interface "hci0"\n'
+        f'defaults.bluealsa.device "{mac}"\n'
+        'defaults.bluealsa.profile "a2dp"\n'
+        'defaults.bluealsa.delay 40000\n'
+    )
+    with open("/etc/asound.conf", "w", encoding="utf-8") as f:
+        f.write(conf)
+    subprocess.run(["systemctl", "enable", "--now", "bluealsa"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _bt_speaker_scan_worker():
+    import re
+    bt_speaker_state["scanning"] = True
+    bt_speaker_state["status"] = "🔍 Scanning Bluetooth for 6 seconds..."
+    try:
+        subprocess.run(["rfkill", "unblock", "bluetooth"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["bluetoothctl", "power", "on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+        subprocess.run(["bluetoothctl", "--timeout", "6", "scan", "on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        out = subprocess.check_output(["bluetoothctl", "devices"], text=True, timeout=4, stderr=subprocess.DEVNULL)
+        devs = []
+        seen = set()
+        for ln in out.splitlines():
+            m = re.match(r"Device\s+([0-9A-Fa-f:]{17})\s+(.+)", ln.strip())
+            if not m:
+                continue
+            mac, name = m.group(1).upper(), m.group(2).strip()
+            if mac in seen:
+                continue
+            # Skip anonymous BLE MAC-only beacons (e.g. "AA-BB-CC-DD-EE-FF")
+            if re.fullmatch(r"[0-9A-Fa-f]{2}([-:][0-9A-Fa-f]{2}){5}", name):
+                continue
+            seen.add(mac)
+            devs.append({"mac": mac, "name": name})
+        bt_speaker_state["devices"] = devs[:16]
+        bt_speaker_state["status"] = f"Found {len(devs)} named device(s). Tap your speaker to pair!" if devs else "No named speakers found — make sure it is in pairing mode & retry."
+    except Exception as e:
+        bt_speaker_state["status"] = f"Scan error: {e}"
+    finally:
+        bt_speaker_state["scanning"] = False
+
+
+def _bt_speaker_pair_worker(mac: str, name: str):
+    bt_speaker_state["busy"] = True
+    bt_speaker_state["status"] = f"🔗 Pairing & connecting {name or mac}..."
+    try:
+        subprocess.run(["rfkill", "unblock", "bluetooth"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["bluetoothctl", "power", "on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+        subprocess.run(["bluetoothctl", "pair", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
+        subprocess.run(["bluetoothctl", "trust", mac], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)
+        r = subprocess.run(["bluetoothctl", "connect", mac], capture_output=True, text=True, timeout=12)
+        _write_asound_conf(mac)
+        bt_speaker_state["paired_mac"] = mac
+        bt_speaker_state["paired_name"] = name or mac
+        if r.returncode == 0 or "Connection successful" in (r.stdout + r.stderr):
+            bt_speaker_state["status"] = f"🟢 Connected & set as default speaker: {name or mac}!"
+        else:
+            bt_speaker_state["status"] = f"Saved {name or mac} in /etc/asound.conf (ensure speaker is on & in pairing mode if not yet connected)."
+    except Exception as e:
+        bt_speaker_state["status"] = f"Pair error: {e}"
+    finally:
+        bt_speaker_state["busy"] = False
+
+
+def _bt_speaker_test_worker():
+    import shutil
+    bt_speaker_state["busy"] = True
+    bt_speaker_state["status"] = "🔔 Sending test audio to Bluetooth speaker..."
+    try:
+        if shutil.which("espeak-ng") and shutil.which("aplay"):
+            p1 = subprocess.Popen(["espeak-ng", "--stdout", "Vectrex Bluetooth speaker connected"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            p2 = subprocess.Popen(["aplay", "-q"], stdin=p1.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            p1.stdout.close()
+            p2.wait(timeout=8)
+            bt_speaker_state["status"] = "🟢 Test audio played on speaker!"
+        else:
+            bt_speaker_state["status"] = "Install espeak-ng / alsa-utils to run audio test."
+    except Exception as e:
+        bt_speaker_state["status"] = f"Test error: {e}"
+    finally:
+        bt_speaker_state["busy"] = False
+
+
+_read_bt_speaker_conf()
 radar_state = {"icao": "KJFK", "airport": "New York JFK", "active": False, "ts": 0.0, "planes": []}
 _ATC_HUBS = [
     ("KJFK", "New York JFK", 40.6413, -73.7781),
@@ -1041,6 +1168,17 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>🔊 Bluetooth Speaker (PiScope, VecRadio, PiSky, VecSpace)</h2>
+    <div class="row" style="margin-bottom:.45rem">
+      <button class="btn ok" id="btScanBtn" onclick="btSpkAction('scan')">🔍 Scan for Speakers</button>
+      <button class="btn sec" onclick="btSpkAction('test')">🔔 Test Audio</button>
+    </div>
+    <div id="btDevs" class="row" style="margin-bottom:.4rem"></div>
+    <div class="status" id="btSpkSt">Put your Bluetooth speaker in pairing mode, tap Scan, then tap its name!</div>
+    <div class="status" style="margin-top:.25rem;opacity:.85">💡 Tip: Turn off Bluetooth gamepads when playing BT speaker audio on Pi Zero 2 W for stutter-free sound.</div>
+  </div>
+
+  <div class="card">
     <h2>🌌 PiSky (Live Night-Sky Planetarium &amp; Telescope)</h2>
     <div class="row" style="margin-bottom:.5rem">
       <button class="btn ok" onclick="skySet({target_idx:0})">🌌 Sky Dome</button>
@@ -1285,6 +1423,21 @@ async function refresh() {
       const s = d.scope;
       document.getElementById('scopeSt').textContent = (s.active ? '🟢 LIVE • ' : 'Idle • ') + s.mode + ' • ' + s.station;
     }
+    if (d.bt_speaker) {
+      const b = d.bt_speaker;
+      const st = document.getElementById('btSpkSt');
+      if (st) st.textContent = b.status || 'Ready';
+      const sb = document.getElementById('btScanBtn');
+      if (sb) { sb.disabled = !!(b.scanning || b.busy); sb.textContent = b.scanning ? '⏳ Scanning (6s)...' : '🔍 Scan for Speakers'; }
+      const dv = document.getElementById('btDevs');
+      if (dv && Array.isArray(b.devices)) {
+        dv.innerHTML = b.devices.map(dev => {
+          const isCur = b.paired_mac && dev.mac === b.paired_mac;
+          const escName = (dev.name || dev.mac).replace(/'/g, "\\'");
+          return `<button class="btn ${isCur ? 'ok' : 'sec'}" style="padding:.35rem .6rem;font-size:.78rem" onclick="btSpkPair('${dev.mac}','${escName}')">${isCur ? '🔊 ' : '➕ '}${dev.name}</button>`;
+        }).join('');
+      }
+    }
     if (d.sky) {
       const k = d.sky;
       document.getElementById('skySt').textContent = (k.active ? '🟢 LIVE • ' : 'Idle • ') + k.target + ' • Az ' + Math.round(k.az) + '° • Zoom ' + k.zoom + 'x';
@@ -1403,6 +1556,14 @@ function scopePlay(idx) {
 function scopeStop() {
   const a = document.getElementById('scopeAudio');
   a.pause(); a.src = '';
+}
+async function btSpkAction(action) {
+  await fetch('/api/bt_speaker', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action}) });
+  refresh();
+}
+async function btSpkPair(mac, name) {
+  await fetch('/api/bt_speaker', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'pair', mac, name}) });
+  refresh();
 }
 async function skySet(body) {
   await fetch('/api/sky', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -1997,6 +2158,7 @@ class Handler(BaseHTTPRequestHandler):
                 "drive": vecpi_drive.drive_state if vecpi_drive else {},
                 "earth": vecpi_earth.earth_state if vecpi_earth else {},
                 "scope": vecpi_scope.scope_state if vecpi_scope else {},
+                "bt_speaker": bt_speaker_state,
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "radar": {
                     "icao": radar_state["icao"],
@@ -2075,6 +2237,19 @@ class Handler(BaseHTTPRequestHandler):
             try: data = json.loads(raw.decode("utf-8"))
             except Exception: data = {}
             self._json(vecpi_scope.update_config(data) if vecpi_scope else {"ok": False})
+        elif self.path == "/api/bt_speaker":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            act = str(data.get("action", "")).strip()
+            if act == "scan" and not bt_speaker_state["scanning"]:
+                threading.Thread(target=_bt_speaker_scan_worker, daemon=True).start()
+            elif act == "pair" and data.get("mac") and not bt_speaker_state["busy"]:
+                threading.Thread(target=_bt_speaker_pair_worker, args=(str(data["mac"]).upper(), str(data.get("name", ""))), daemon=True).start()
+            elif act == "test" and not bt_speaker_state["busy"]:
+                threading.Thread(target=_bt_speaker_test_worker, daemon=True).start()
+            self._json({"ok": True, "bt_speaker": bt_speaker_state})
         elif self.path == "/api/sky":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
