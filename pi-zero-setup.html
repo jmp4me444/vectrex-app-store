@@ -212,5 +212,26 @@ quit</pre>
       (3) Clicking <strong>🔄 Update VecPi</strong> updates the Pi companion scripts (<code>vecpi_dash.py</code>, <code>vecpi_drive.py</code>, <code>vecpi_earth.py</code>, <code>vecpi_hdmi.py</code>); install each app's <code>.um2</code> onto your UVMC2 SD card once via <strong>VecStore</strong>, <code>\\vecpi.local\vectrex</code>, or <code>http://vecpi.local</code>.
     </div>
   </div>
+
+  <div class="card">
+    <h2>Step 9 — Optional: Remote Access From Anywhere with Tailscale</h2>
+    <p>By default, <code>http://vecpi.local</code> only works while you're at home on your own Wi-Fi. Installing free <a href="https://tailscale.com/" target="_blank" rel="noopener">Tailscale</a> (100% optional, free for personal use, zero router port-forwarding) creates a private, encrypted WireGuard tunnel straight to your Pi from anywhere in the world:</p>
+    <ul>
+      <li><strong>Access VecPi Anywhere:</strong> Open your VecPi dashboard and live CRT mirror (<code>/mirror</code>) from your phone on 5G or laptop on travel Wi-Fi.</li>
+      <li><strong>Remote File Queuing:</strong> Upload new <code>.um2</code>, <code>.bin</code>, <code>.vec</code>, or <code>.zip</code> files to your Pi remotely so they're queued and ready to auto-beam as soon as <strong>VecWiFi</strong> is opened on your Vectrex.</li>
+      <li><strong>Remote Control &amp; Maintenance:</strong> Fly <strong>PiEarth</strong>, switch <strong>PiScope</strong> modes, run <strong>🔄 Update VecPi</strong>, SSH into your Pi, or trigger <strong>Safe Shutdown Pi</strong> from anywhere.</li>
+    </ul>
+    <p><strong>How to install (takes ~1 minute over SSH):</strong></p>
+    <pre>curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --hostname=vecpi</pre>
+    <ol>
+      <li>Copy and open the <code>https://login.tailscale.com/a/...</code> link printed by the Pi and sign in to your free Tailscale account (install the Tailscale app on your phone/PC with the same account).</li>
+      <li>Find your Pi's permanent private IP with:
+        <pre>tailscale ip -4</pre>
+      </li>
+      <li>Open <strong><code>http://&lt;your-tailscale-ip&gt;:80</code></strong> from any device on your Tailscale account — it automatically reconnects on every reboot!</li>
+    </ol>
+    <div class="note"><strong>Browser Tip:</strong> Some desktop browsers automatically upgrade <code>http://</code> to <code>https://</code>. If the page doesn't load on your PC, type <code>http://&lt;your-tailscale-ip&gt;:80</code> explicitly (all traffic is already encrypted end-to-end inside Tailscale's WireGuard tunnel).</div>
+  </div>
 </body>
 </html>
