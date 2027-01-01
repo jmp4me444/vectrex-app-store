@@ -55,6 +55,11 @@ except ImportError:
     vecpi_maker = None
 
 try:
+    import vecpi_tv
+except ImportError:
+    vecpi_tv = None
+
+try:
     import websockets
 except ImportError:
     websockets = None
@@ -1398,6 +1403,25 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <h2>📺 PiTV — PC-Free YouTube &amp; Video-to-Vectrex Streamer</h2>
+    <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.5rem;line-height:1.45">
+      Launch <code>vectv_wifi.um2</code> on your Vectrex, paste <strong>any YouTube or MP4 link</strong> below, and your Pi decodes it into live SDK 1.6 vector curves + Bluetooth speaker audio — no PC needed!
+    </div>
+    <div class="row" style="margin-bottom:.45rem">
+      <input type="text" id="pitvUrl" placeholder="Paste YouTube URL (e.g. https://youtu.be/...)" style="flex:1;min-width:200px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.55rem .7rem;font-size:.82rem" />
+      <button class="btn ok" id="pitvPlayBtn" onclick="pitvPlay()">▶ Stream to Vectrex</button>
+      <button class="btn danger" id="pitvStopBtn" onclick="pitvAct({action:'stop'})">⏹ Stop</button>
+    </div>
+    <div class="row" style="margin-bottom:.45rem">
+      <span style="font-size:.76rem;color:#94a3b8;align-self:center">Quick Clips:</span>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvPreset('https://www.youtube.com/watch?v=FtutLA63Cp8')">🍎 Bad Apple!!</button>
+      <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvPreset('https://www.youtube.com/watch?v=djV11Xbc914')">✏️ Take On Me</button>
+      <button class="btn sec" id="pitvAudBtn" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvToggleAud()">🔊 BT Audio: ON</button>
+    </div>
+    <div class="status" id="pitvSt">Launch vectv_wifi.um2 on Vectrex, paste any YouTube URL &amp; tap Stream!</div>
+  </div>
+
+  <div class="card">
     <h2>🕹️✨ PiMaker — AI Vectrex Game Studio</h2>
     <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.5rem;line-height:1.45">
       Launch <code>pimaker.um2</code> on your Vectrex, then pick an instant starter game or type <strong>any game idea</strong> below — it appears live on your 1982 Vectrex CRT in ~3 seconds!
@@ -1743,6 +1767,15 @@ async function refresh() {
       const sp = d.space;
       document.getElementById('spaceSt').textContent = (sp.active ? '🟢 LIVE • ' : 'Idle • ') + sp.view + ' • ' + sp.craft + ' • Kp ' + sp.kp + ' • Next: ' + (sp.launch_name || '');
     }
+    if (d.pitv) {
+      const tv = d.pitv;
+      const st = document.getElementById('pitvSt');
+      if (st) st.textContent = (tv.playing ? (`🟢 ${tv.fps} fps • ${tv.segs} vecs • `) : '') + (tv.status || 'Ready');
+      const pb = document.getElementById('pitvPlayBtn');
+      if (pb) { pb.disabled = !!tv.busy; pb.textContent = tv.busy ? '⏳ Loading...' : '▶ Stream to Vectrex'; }
+      const ab = document.getElementById('pitvAudBtn');
+      if (ab) { ab.textContent = tv.bt_audio ? '🔊 BT Audio: ON' : '🔇 BT Audio: OFF'; ab.className = tv.bt_audio ? 'btn ok' : 'btn sec'; pitvAudOn = !!tv.bt_audio; }
+    }
     if (d.maker) {
       const mk = d.maker;
       const st = document.getElementById('mkSt');
@@ -1968,6 +2001,24 @@ async function skySet(body) {
 async function spaceSet(body) {
   await fetch('/api/space', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
+}
+let pitvAudOn = true;
+async function pitvAct(body) {
+  await fetch('/api/pitv', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refresh();
+}
+function pitvPlay() {
+  const u = (document.getElementById('pitvUrl').value || '').trim();
+  if (!u) { document.getElementById('pitvSt').textContent = 'Paste a YouTube or MP4 URL first!'; return; }
+  pitvAct({ action: 'play', url: u, bt_audio: pitvAudOn });
+}
+function pitvPreset(url) {
+  document.getElementById('pitvUrl').value = url;
+  pitvAct({ action: 'play', url, bt_audio: pitvAudOn });
+}
+function pitvToggleAud() {
+  pitvAudOn = !pitvAudOn;
+  pitvAct({ bt_audio: pitvAudOn });
 }
 async function mkAct(body) {
   await fetch('/api/maker', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -2603,6 +2654,7 @@ class Handler(BaseHTTPRequestHandler):
                 "sky": vecpi_sky.sky_state if vecpi_sky else {},
                 "space": vecpi_space.space_state if vecpi_space else {},
                 "maker": vecpi_maker.maker_state if vecpi_maker else {},
+                "pitv": vecpi_tv.tv_state if vecpi_tv else {},
                 "radar": {
                     "icao": radar_state["icao"],
                     "airport": radar_state["airport"],
@@ -2747,6 +2799,12 @@ class Handler(BaseHTTPRequestHandler):
             try: data = json.loads(raw.decode("utf-8"))
             except Exception: data = {}
             self._json(vecpi_maker.update_config(data) if vecpi_maker else {"ok": False})
+        elif self.path == "/api/pitv":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length else b"{}"
+            try: data = json.loads(raw.decode("utf-8"))
+            except Exception: data = {}
+            self._json(vecpi_tv.update_config(data) if vecpi_tv else {"ok": False})
         elif self.path == "/api/earth":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -2791,7 +2849,7 @@ class Handler(BaseHTTPRequestHandler):
             base_dir = os.path.dirname(os.path.abspath(__file__))
             base_url = "https://jmp4me444.github.io/vectrex-app-store"
             try:
-                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_space.py", "vecpi_maker.py", "vecpi_hdmi.py"):
+                for fname in ("vecpi_dash.py", "vecpi_drive.py", "vecpi_earth.py", "vecpi_scope.py", "vecpi_sky.py", "vecpi_space.py", "vecpi_maker.py", "vecpi_tv.py", "vecpi_hdmi.py"):
                     tmp = os.path.join(base_dir, fname + ".tmp")
                     dst = os.path.join(base_dir, fname)
                     req = urllib.request.Request(f"{base_url}/{fname}?t={int(time.time())}", headers={"User-Agent": "VecPi-Updater/1.0"})

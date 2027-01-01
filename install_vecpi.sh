@@ -2,7 +2,7 @@
 set -e
 echo "=== Installing VecPi Dashboard, UVMC2 Bridge & Windows Drop Share ==="
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-serial python3-websockets python3-cryptography espeak-ng alsa-utils bluez-alsa-utils mpg123 samba curl
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-serial python3-websockets python3-cryptography espeak-ng alsa-utils bluez-alsa-utils mpg123 ffmpeg python3-opencv python3-numpy yt-dlp samba curl
 sudo systemctl enable --now bluealsa 2>/dev/null || true
 
 sudo mkdir -p /opt/vecpi /srv/vectrex
@@ -15,6 +15,7 @@ sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_scope.py -o 
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_sky.py -o /opt/vecpi/vecpi_sky.py
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_space.py -o /opt/vecpi/vecpi_space.py
 sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_maker.py -o /opt/vecpi/vecpi_maker.py
+sudo curl -fsSL https://jmp4me444.github.io/vectrex-app-store/vecpi_tv.py -o /opt/vecpi/vecpi_tv.py
 sudo chmod +x /opt/vecpi/vecpi_dash.py /opt/vecpi/vecpi_drive.py
 
 # Create Windows File Explorer drop share (\\vecpi.local\vectrex)
