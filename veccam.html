@@ -38,6 +38,7 @@
     <label>Zoom <span id="zoomVal">1.3x</span> <input id="zoom" type="range" min="1.0" max="2.2" step="0.1" value="1.3" style="vertical-align:middle;width:95px" /></label>
     <label>Contrast <span id="conVal">1.25</span> <input id="contrast" type="range" min="0.8" max="2.0" step="0.05" value="1.25" style="vertical-align:middle;width:95px" /></label>
     <label><input id="interlace" type="checkbox" checked /> Interlace (2x rows)</label>
+    <label><input id="dimBg" type="checkbox" /> Dim Background (AI)</label>
     <button id="resetBtn" style="padding:5px 10px;font-size:12px">Reset Baseline</button>
     <a href="#chatBox" onclick="setTimeout(()=>document.getElementById('chatIn').focus(),200)" style="color:#38e8ff;text-decoration:none;font-weight:700;padding:4px 8px">↓ Scroll down to message</a>
   </div>
@@ -70,7 +71,7 @@ const video=document.getElementById('video'), modeEl=document.getElementById('mo
 const connBtn=document.getElementById('connBtn'), st=document.getElementById('st');
 const off=document.createElement('canvas'); off.width=64; off.height=56;
 const offCtx=off.getContext('2d',{willReadFrequently:true});
-const zoomEl=document.getElementById('zoom'), conEl=document.getElementById('contrast'), ilEl=document.getElementById('interlace');
+const zoomEl=document.getElementById('zoom'), conEl=document.getElementById('contrast'), ilEl=document.getElementById('interlace'), dimBgEl=document.getElementById('dimBg');
 zoomEl.oninput=()=>document.getElementById('zoomVal').textContent=parseFloat(zoomEl.value).toFixed(1)+'x';
 conEl.oninput=()=>document.getElementById('conVal').textContent=parseFloat(conEl.value).toFixed(2);
 document.getElementById('resetBtn').onclick=()=>{
@@ -469,8 +470,9 @@ function makeAiPerson(){
     }
     return pts;
   };
-  for(let y=4;y<h-4&&segs.length<180;y+=2){
-    for(let x=4;x<w-4&&segs.length<180;x+=2){
+  const personBudget = dimBgEl && dimBgEl.checked ? 145 : 180;
+  for(let y=4;y<h-4&&segs.length<personBudget;y+=2){
+    for(let x=4;x<w-4&&segs.length<personBudget;x+=2){
       if(!edge[y*w+x]) continue;
       const pts=traceIn(x,y);
       if(pts.length<5) continue;
@@ -480,9 +482,62 @@ function makeAiPerson(){
         const vx=toVx(px), vy=toVy(py);
         if(!vpts.length||vpts[vpts.length-1][0]!==vx||vpts[vpts.length-1][1]!==vy) vpts.push([vx,vy]);
       }
-      for(let k=0;k<vpts.length-1&&segs.length<180;k++){
+      for(let k=0;k<vpts.length-1&&segs.length<personBudget;k++){
         segs.push([vpts[k][0],vpts[k][1],vpts[k+1][0],vpts[k+1][1],84]);
       }
+    }
+  }
+
+  // 3. Optional Dim Background: spend only leftover vectors (~35) on strongest room lines at low brightness (38)
+  if(dimBgEl && dimBgEl.checked && segs.length < 180){
+    const bgEdge=new Uint8Array(w*h);
+    const bgMag=new Float32Array(w*h);
+    const bgTh=Math.max(85, th + 35);
+    for(let y=3;y<h-3;y++){
+      for(let x=3;x<w-3;x++){
+        if(mask[y*w+x]) continue; // strictly outside person
+        const gx=-gray[(y-1)*w+(x-1)]+gray[(y-1)*w+(x+1)]-2*gray[y*w+(x-1)]+2*gray[y*w+(x+1)]-gray[(y+1)*w+(x-1)]+gray[(y+1)*w+(x+1)];
+        const gy=-gray[(y-1)*w+(x-1)]-2*gray[(y-1)*w+x]-gray[(y-1)*w+(x+1)]+gray[(y+1)*w+(x-1)]+2*gray[(y+1)*w+x]+gray[(y+1)*w+(x+1)];
+        const m=Math.abs(gx)+Math.abs(gy);
+        bgMag[y*w+x]=m;
+        if(m>=bgTh) bgEdge[y*w+x]=1;
+      }
+    }
+    const traceBg=(sx,sy)=>{
+      const pts=[[sx,sy]];
+      bgEdge[sy*w+sx]=0;
+      let cx=sx, cy=sy;
+      for(let step=0;step<34;step++){
+        let bx=-1, by=-1, bm=0;
+        for(const [dx,dy] of d8){
+          const nx=cx+dx, ny=cy+dy;
+          if(bgEdge[ny*w+nx] && bgMag[ny*w+nx]>bm){ bm=bgMag[ny*w+nx]; bx=nx; by=ny; }
+        }
+        if(bx<0) break;
+        bgEdge[by*w+bx]=0; cx=bx; cy=by; pts.push([cx,cy]);
+      }
+      return pts;
+    };
+    const bgChains=[];
+    for(let y=4;y<h-4;y+=3){
+      for(let x=4;x<w-4;x+=3){
+        if(!bgEdge[y*w+x]) continue;
+        const pts=traceBg(x,y);
+        if(pts.length>=8) bgChains.push(pts);
+      }
+    }
+    bgChains.sort((a,b)=>b.length-a.length);
+    for(const pts of bgChains){
+      const simp=rdpPts(pts,2.4);
+      const vpts=[];
+      for(const [px,py] of simp){
+        const vx=toVx(px), vy=toVy(py);
+        if(!vpts.length||vpts[vpts.length-1][0]!==vx||vpts[vpts.length-1][1]!==vy) vpts.push([vx,vy]);
+      }
+      for(let k=0;k<vpts.length-1&&segs.length<180;k++){
+        segs.push([vpts[k][0],vpts[k][1],vpts[k+1][0],vpts[k+1][1],38]);
+      }
+      if(segs.length>=180) break;
     }
   }
   return segs;
