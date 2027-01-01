@@ -667,7 +667,7 @@ def run_os_upgrade():
 
 def drop_folder_worker():
     global upload_buf, upload_crc, upload_path, upload_ready, upload_status, upload_src_file
-    exts = (".um2", ".bin", ".vec", ".v4e")
+    exts = (".um2", ".bin", ".vec", ".v4e", ".zip")
     while True:
         time.sleep(1.5)
         try:
