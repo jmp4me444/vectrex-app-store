@@ -1278,7 +1278,7 @@ DASH_HTML = """<!doctype html>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="rcamCard" style="display:none">
     <h2>📷 Live Vectrex CRT Remote Cam</h2>
     <div class="row" style="margin-bottom:.5rem">
       <button class="btn ok" id="rcamStartBtn" onclick="remoteCamPower(true)">🟢 Start PC Cam</button>
@@ -1841,6 +1841,8 @@ function initRemoteCam(cfg) {
   if (rcamInited || !cfg) return;
   rcamInited = true;
   const u = getDefaultRcamUrl(cfg);
+  const card = document.getElementById('rcamCard');
+  if (card && u) card.style.display = '';
   const inp = document.getElementById('rcamUrlIn');
   const ob = document.getElementById('rcamOpenBtn');
   if (inp && u) inp.value = u;
