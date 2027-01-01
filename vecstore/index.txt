@@ -31,7 +31,7 @@ PSDRIVE 3D RACE|PLAY READY|95|PORTS/UM2/psdrive.um2|https://jmp4me444.github.io/
 
 VECPAD USB TEST|TOOL|69|PORTS/UM2/vecpad_test.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecpad_test.um2
 
-VECWIFI UPLOAD|WIFI|129|PORTS/UM2/vecwifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecwifi.um2
+VECWIFI UPLOAD|WIFI|154|PORTS/UM2/vecwifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecwifi.um2
 
 VECUSB RECEIVER|TOOL|135|PORTS/UM2/vecusb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecusb.um2
 
