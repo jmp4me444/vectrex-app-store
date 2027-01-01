@@ -1281,15 +1281,16 @@ DASH_HTML = """<!doctype html>
   <div class="card">
     <h2>📷 Live Vectrex CRT Remote Cam</h2>
     <div class="row" style="margin-bottom:.5rem">
-      <button class="btn ok" id="rcamToggleBtn" onclick="toggleRemoteCam()">▶ Show Live Cam</button>
-      <a class="btn sec" id="rcamOpenBtn" href="#" target="_blank" style="text-decoration:none">↗ Open Cam Controls</a>
-      <input type="text" id="rcamUrlIn" placeholder="http://PC-IP:8085" style="flex:1;min-width:170px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.5rem .65rem;font-family:monospace;font-size:.8rem" />
+      <button class="btn ok" id="rcamStartBtn" onclick="remoteCamPower(true)">🟢 Start PC Cam</button>
+      <button class="btn danger" id="rcamStopBtn" onclick="remoteCamPower(false)">🔴 Stop PC Cam</button>
+      <a class="btn sec" id="rcamOpenBtn" href="#" target="_blank" style="text-decoration:none">↗ Cam Controls</a>
+      <input type="text" id="rcamUrlIn" placeholder="http://PC-IP:8085" style="flex:1;min-width:160px;background:#07101a;color:#e6fbff;border:1px solid #1e3a52;border-radius:10px;padding:.5rem .65rem;font-family:monospace;font-size:.8rem" />
       <button class="btn sec" onclick="saveRemoteCamUrl()">💾 Save</button>
     </div>
     <div id="rcamWrap" style="display:none;margin-top:.45rem">
       <img id="rcamImg" src="" alt="Live Vectrex CRT Cam" style="width:100%;border-radius:10px;border:1px solid #1e3a52;background:#000;display:block" />
     </div>
-    <div class="status" id="rcamSt">Start Start_Vectrex_Remote_Cam.bat on your PC, then tap Show Live Cam!</div>
+    <div class="status" id="rcamSt">Tap Start PC Cam to wake your PC webcam &amp; view your Vectrex CRT live (Stop turns the camera off!).</div>
   </div>
 
   <div class="card">
@@ -1845,29 +1846,38 @@ function initRemoteCam(cfg) {
   if (inp && u) inp.value = u;
   if (ob && u) ob.href = u;
 }
-function toggleRemoteCam() {
+async function remoteCamPower(turnOn) {
   const inp = document.getElementById('rcamUrlIn');
   const base = (inp ? inp.value.trim() : '').replace(/\/+$/, '');
   const wrap = document.getElementById('rcamWrap');
   const img = document.getElementById('rcamImg');
-  const btn = document.getElementById('rcamToggleBtn');
   const ob = document.getElementById('rcamOpenBtn');
   const st = document.getElementById('rcamSt');
   if (!base) { if (st) st.textContent = 'Enter your PC cam URL (e.g. http://192.168.x.x:8085) first.'; return; }
   if (ob) ob.href = base;
-  rcamOn = !rcamOn;
-  if (rcamOn) {
-    img.src = base + '/stream?t=' + Date.now();
-    wrap.style.display = '';
-    btn.textContent = '⏹ Hide Live Cam';
-    btn.className = 'btn danger';
-    if (st) st.textContent = '🟢 Streaming from ' + base;
+  if (turnOn) {
+    if (st) st.textContent = '⏳ Starting PC webcam...';
+    try {
+      await fetch(base + '/api/power?on=1', { method: 'POST' });
+    } catch (e) {
+      if (st) st.textContent = '⚠️ Could not reach PC cam service at ' + base + ' (is your PC on?)';
+      return;
+    }
+    setTimeout(() => {
+      img.src = base + '/stream?t=' + Date.now();
+      wrap.style.display = '';
+      if (st) st.textContent = '🟢 PC webcam live from ' + base;
+    }, 400);
   } else {
     img.src = '';
     wrap.style.display = 'none';
-    btn.textContent = '▶ Show Live Cam';
-    btn.className = 'btn ok';
-    if (st) st.textContent = 'Cam hidden (tap Show Live Cam anytime).';
+    if (st) st.textContent = '🔴 Stopping PC webcam...';
+    try {
+      await fetch(base + '/api/power?on=0', { method: 'POST' });
+      if (st) st.textContent = '🔴 PC webcam stopped (camera LED off).';
+    } catch (e) {
+      if (st) st.textContent = 'Cam hidden (PC cam service unreachable).';
+    }
   }
 }
 async function saveRemoteCamUrl() {
