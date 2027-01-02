@@ -1413,6 +1413,12 @@ DASH_HTML = """<!doctype html>
       <button class="btn danger" id="pitvStopBtn" onclick="pitvAct({action:'stop'})">⏹ Stop</button>
     </div>
     <div class="row" style="margin-bottom:.45rem">
+      <span style="font-size:.76rem;color:#94a3b8;align-self:center">Detail Mode:</span>
+      <button class="btn ok" id="pitvPreReal" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'realism'})">🎬 Realism (RGB+CLAHE)</button>
+      <button class="btn sec" id="pitvPreCart" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'cartoon'})">✏️ Cartoon/Anime</button>
+      <button class="btn sec" id="pitvPreHigh" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'high'})">🔥 High Detail</button>
+    </div>
+    <div class="row" style="margin-bottom:.45rem">
       <span style="font-size:.76rem;color:#94a3b8;align-self:center">Quick Clips:</span>
       <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvPreset('https://www.youtube.com/watch?v=FtutLA63Cp8')">🍎 Bad Apple!!</button>
       <button class="btn sec" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvPreset('https://www.youtube.com/watch?v=djV11Xbc914')">✏️ Take On Me</button>
@@ -1775,6 +1781,11 @@ async function refresh() {
       if (pb) { pb.disabled = !!tv.busy; pb.textContent = tv.busy ? '⏳ Loading...' : '▶ Stream to Vectrex'; }
       const ab = document.getElementById('pitvAudBtn');
       if (ab) { ab.textContent = tv.bt_audio ? '🔊 BT Audio: ON' : '🔇 BT Audio: OFF'; ab.className = tv.bt_audio ? 'btn ok' : 'btn sec'; pitvAudOn = !!tv.bt_audio; }
+      const pr = tv.preset || 'realism';
+      const br = document.getElementById('pitvPreReal'), bc = document.getElementById('pitvPreCart'), bh = document.getElementById('pitvPreHigh');
+      if (br) br.className = pr === 'realism' ? 'btn ok' : 'btn sec';
+      if (bc) bc.className = pr === 'cartoon' ? 'btn ok' : 'btn sec';
+      if (bh) bh.className = pr === 'high' ? 'btn ok' : 'btn sec';
     }
     if (d.maker) {
       const mk = d.maker;
