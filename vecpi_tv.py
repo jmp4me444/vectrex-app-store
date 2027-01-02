@@ -190,7 +190,7 @@ def _stream_worker(my_ver: int, url: str):
             "-vf", f"scale={W}:{H},fps=14,format=gray",
             "-f", "rawvideo", "-",
         ]
-        vproc = subprocess.Popen(vcmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+        vproc = subprocess.Popen(vcmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         aproc = None
         aplay = None
         if tv_state.get("bt_audio", True) and shutil.which("aplay"):
@@ -218,6 +218,7 @@ def _stream_worker(my_ver: int, url: str):
         tv_state["status"] = f"🟢 LIVE on VecTV: {title}"
 
         f_cnt = 0
+        total_frames = 0
         t_fps = time.monotonic()
         while my_ver == _ver:
             raw = _read_exact(vproc.stdout, FRAME_BYTES)
@@ -229,6 +230,7 @@ def _stream_worker(my_ver: int, url: str):
             _udp.sendto(pkt, ("127.0.0.1", 4242))
             tv_state["segs"] = len(segs)
             f_cnt += 1
+            total_frames += 1
             now = time.monotonic()
             if now - t_fps >= 1.0:
                 tv_state["fps"] = round(f_cnt / (now - t_fps), 1)
@@ -236,7 +238,14 @@ def _stream_worker(my_ver: int, url: str):
                 t_fps = now
 
         if my_ver == _ver:
-            stop_stream(f"✅ Finished playing: {title}")
+            if total_frames == 0:
+                try:
+                    verr = vproc.stderr.read().decode("utf-8", errors="ignore").strip().splitlines()[-1][:110]
+                except Exception:
+                    verr = "ffmpeg exited with 0 frames"
+                stop_stream(f"❌ Video error: {verr}")
+            else:
+                stop_stream(f"✅ Finished playing: {title}")
     except Exception as e:
         if my_ver == _ver:
             stop_stream(f"❌ Stream error: {str(e)[:90]}")
