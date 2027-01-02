@@ -1,3 +1,5 @@
+VECPLAY WIFI|WIFI APP|151|PORTS/UM2/vecplay_wifi.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecplay_wifi.um2
+VECPLAY USB|USB APP|105|PORTS/UM2/vecplay_usb.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/vecplay_usb.um2
 PIMAKER AI STUDIO|PI APP|161|PORTS/UM2/pimaker.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pimaker.um2
 PISCOPE PI ZERO|PI APP|108|PORTS/UM2/piscope.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/piscope.um2
 PISKY PI ZERO|PI APP|161|PORTS/UM2/pisky.um2|https://jmp4me444.github.io/vectrex-app-store/vecstore/pisky.um2

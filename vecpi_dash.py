@@ -100,10 +100,12 @@ hdmi_state = {"sidebar": True}
 tv_udp_lock = threading.Lock()
 tv_udp_pkt = b""
 tv_udp_ts = 0.0
+tv_udp_sender_ip = ""
+_vp_out_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
 def tv_udp_worker():
-    """Listen on UDP 4242 so vectv_wifi.um2 can stream PC video directly through VecPi!"""
-    global tv_udp_pkt, tv_udp_ts
+    """Listen on UDP 4242 so vectv_wifi.um2 / vecplay_wifi.um2 can stream PC video directly through VecPi!"""
+    global tv_udp_pkt, tv_udp_ts, tv_udp_sender_ip
     while True:
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -115,6 +117,8 @@ def tv_udp_worker():
                     with tv_udp_lock:
                         tv_udp_pkt = data
                         tv_udp_ts = time.monotonic()
+                        if _addr and _addr[0] and _addr[0] != "127.0.0.1":
+                            tv_udp_sender_ip = _addr[0]
         except Exception:
             time.sleep(2.0)
 vm_lock = threading.Lock()
@@ -689,6 +693,13 @@ def serial_worker():
                             bt_radio_play(_bt_radio_url, timeout_s=3.0)
                     elif line == "TV_STREAM_STOP":
                         pass
+                    elif line.startswith("VP_IN "):
+                        ip_dst = tv_udp_sender_ip
+                        if ip_dst:
+                            try:
+                                _vp_out_sock.sendto((line + "\n").encode("ascii"), (ip_dst, 4243))
+                            except Exception:
+                                pass
                     elif line.startswith("FETCH_URL "):
                         url = line[10:].strip()
                         if "adsb.fi" in url:
