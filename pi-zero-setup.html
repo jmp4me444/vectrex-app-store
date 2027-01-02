@@ -65,6 +65,23 @@
     background:rgba(251,191,36,.10); border-left:3px solid var(--warn);
     font-size:.88rem; color:#fef3c7;
   }
+  .btn-row{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.7rem}
+  .dl-btn{
+    display:inline-flex;align-items:center;gap:.4rem;padding:.55rem .95rem;
+    border-radius:10px;border:1px solid #166534;background:#10b981;color:#04150e;
+    font-weight:800;font-size:.85rem;text-decoration:none;cursor:pointer;
+  }
+  .dl-btn.sec{background:#122538;color:var(--text);border-color:var(--border)}
+  .dl-btn:hover{filter:brightness(1.08)}
+  .pre-wrap{position:relative;margin:.6rem 0}
+  .pre-wrap pre{margin:0;padding-right:5.2rem}
+  .copy-btn{
+    position:absolute;top:.45rem;right:.45rem;padding:.28rem .65rem;
+    border-radius:7px;border:1px solid var(--border);background:#122538;
+    color:var(--accent);font-size:.74rem;font-weight:700;cursor:pointer;
+  }
+  .copy-btn:hover{border-color:var(--accent)}
+  .copy-btn.ok{background:#10b981;color:#04150e;border-color:#10b981}
   a{color:var(--accent)}
 </style>
 </head>
@@ -79,6 +96,11 @@
     <h1><img src="images/icon_rpi.png" alt="Raspberry Pi" style="width:28px;height:28px;vertical-align:-5px;object-fit:contain;margin-right:4px;">Raspberry Pi Zero 2 W Setup for UVMC2</h1>
     <p>Turn a Raspberry Pi Zero 2 W into a full 64-bit Linux Wi-Fi &amp; Bluetooth bridge for your 1982 Vectrex + UVMC2 — supporting fast wireless <code>.um2</code> uploads, live 2-way grayscale VecCam, PiDrive, PiEarth, and direct Bluetooth controller &amp; keyboard support.</p>
     <p style="margin-top:.55rem;"><strong>New to the board?</strong> Learn more about specs &amp; where to buy on the official page: <a href="https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/" target="_blank" rel="noopener noreferrer">raspberrypi.com/products/raspberry-pi-zero-2-w/</a></p>
+    <div class="btn-row">
+      <a class="dl-btn" href="downloads/Setup_VecPi_1Click.bat" download>⬇️ Download 1-Click Windows Setup (.bat)</a>
+      <button class="dl-btn sec" onclick="copyText('curl -sSL https://jmp4me444.github.io/vectrex-app-store/setup_usb_gadget.sh | bash', this)">📋 Copy Step 3 (1-Line USB Gadget)</button>
+      <button class="dl-btn sec" onclick="copyText('curl -sSL https://jmp4me444.github.io/vectrex-app-store/install_vecpi.sh | bash', this)">📋 Copy Step 5 (1-Line VecPi Install)</button>
+    </div>
   </div>
 
   <div class="card">
@@ -125,7 +147,9 @@
   <div class="card">
     <h2>Step 3 — Enable USB Serial Gadget Mode (<code>/dev/ttyGS0</code>)</h2>
     <p>Both the UVMC2 (<code>vecwifi_host</code>) and a stock Pi act as USB Hosts. Switching the Pi's inner <code>USB</code> port into <strong>USB Serial Gadget mode</strong> makes it appear to your UVMC2 just like an ESP32-S3 serial bridge — so all your existing <code>.um2</code> Wi-Fi apps work automatically!</p>
-    <p style="margin-top:.5rem">SSH into your Pi (<code>ssh &lt;user&gt;@vecpi.local</code>) and run:</p>
+    <p style="margin-top:.5rem"><strong>Fast 1-Line Script (Recommended):</strong> SSH into your Pi (<code>ssh &lt;user&gt;@vecpi.local</code>) and run:</p>
+    <pre>curl -sSL https://jmp4me444.github.io/vectrex-app-store/setup_usb_gadget.sh | bash</pre>
+    <p style="margin-top:.5rem"><strong>Or run the manual commands directly:</strong></p>
     <pre># 1. Enable DWC2 peripheral mode under [all] in /boot/firmware/config.txt
 echo "dtoverlay=dwc2,dr_mode=peripheral" | sudo tee -a /boot/firmware/config.txt
 
@@ -227,5 +251,26 @@ sudo reboot</pre>
     </ol>
     <div class="note"><strong>Browser Tip:</strong> Some desktop browsers automatically upgrade <code>http://</code> to <code>https://</code>. If the page doesn't load on your PC, type <code>http://&lt;your-tailscale-ip&gt;:80</code> explicitly (all traffic is already encrypted end-to-end inside Tailscale's WireGuard tunnel).</div>
   </div>
+<script>
+function copyText(txt, btn) {
+  navigator.clipboard.writeText(txt).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('ok'); }, 1500);
+  }).catch(() => {});
+}
+document.querySelectorAll('pre').forEach(pre => {
+  const wrap = document.createElement('div');
+  wrap.className = 'pre-wrap';
+  pre.parentNode.insertBefore(wrap, pre);
+  wrap.appendChild(pre);
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.textContent = '📋 Copy';
+  btn.onclick = () => copyText(pre.innerText.trim(), btn);
+  wrap.appendChild(btn);
+});
+</script>
 </body>
 </html>
