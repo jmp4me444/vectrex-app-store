@@ -79,26 +79,27 @@ def stop_stream(msg: str = "⏹ Stream stopped."):
 
 
 def _frame_to_scanline_segs(gray, threshold: int = 65):
-    """Shaded monochrome Scanline TV mode: 4-level brightness raster with serpentine sweep!"""
-    rows, cols = 42, 64
-    small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
+    """Low-flicker shaded monochrome Scanline TV: 28 full-height scanlines, never cuts off bottom!"""
+    rows, cols = 28, 52
+    small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA)
+    # 1D horizontal smoothing eliminates single-pixel confetti that wastes vector budget
+    small = cv2.GaussianBlur(small, (3, 1), 0.8).astype(np.float32)
+
     # Gentle auto-contrast stretch so faces & shadows pop on the monochrome CRT
     p_lo = float(np.percentile(small, 6))
     p_hi = float(np.percentile(small, 96))
     span = max(28.0, p_hi - p_lo)
     norm = np.clip((small - p_lo) * (255.0 / span), 0.0, 255.0)
-    # Slight gamma lift for readable midtones, shifted gently by threshold
     bias = (65.0 - float(threshold)) * 0.45
     norm = np.clip(norm + bias, 0.0, 255.0)
 
-    # 4-level shaded luminance: 0=black(skip), 1=dim(44), 2=mid(80), 3=bright(122)
+    # 3-level shaded luminance: 0=black(skip), 1=dim(48), 2=mid(84), 3=bright(122)
     lvl = np.zeros_like(norm, dtype=np.uint8)
-    lvl[norm >= 68] = 1
-    lvl[norm >= 132] = 2
-    lvl[norm >= 192] = 3
-    br_map = (0, 44, 80, 122)
+    lvl[norm >= 76] = 1
+    lvl[norm >= 138] = 2
+    lvl[norm >= 196] = 3
+    br_map = (0, 48, 84, 122)
 
-    # Keep inside comfortable CRT window (slight inset makes scanline TV look super sharp!)
     x_min, x_max = -104, 104
     y_min, y_max = -84, 84
     raw_rows = []
@@ -120,36 +121,44 @@ def _frame_to_scanline_segs(gray, threshold: int = 65):
                 c += 1
             x0 = int(round(x_min + (s / float(cols)) * (x_max - x_min)))
             x1 = int(round(x_min + (c / float(cols)) * (x_max - x_min)))
-            if x1 > x0:
+            if x1 - x0 >= 4:
                 runs.append((x0, vy, x1, vy, br_map[lv]))
         if runs:
             raw_rows.append((r, runs))
             total += len(runs)
 
-    # If frame is super busy (>255 runs), drop 1-cell dim specks first so flicker stays low
-    max_runs = 255
+    # Keep total <= 155 runs for steady, low-flicker CRT! Prune uniformly across ALL rows (never cut bottom!)
+    max_runs = 155
     if total > max_runs:
+        # Step 1: drop tiny dim specks across whole screen
         pruned = []
+        total = 0
         for r, runs in raw_rows:
-            keep = [seg for seg in runs if not (seg[4] <= 44 and (seg[2] - seg[0]) <= 4)]
+            keep = [seg for seg in runs if not (seg[4] <= 48 and (seg[2] - seg[0]) <= 10)]
             if keep:
                 pruned.append((r, keep))
+                total += len(keep)
         raw_rows = pruned
+    if total > max_runs and raw_rows:
+        # Step 2: cap per-row runs evenly (keeping longest/brightest per row) so full height stays intact!
+        per_row = max(2, max_runs // len(raw_rows))
+        capped = []
+        for r, runs in raw_rows:
+            if len(runs) > per_row:
+                runs = sorted(runs, key=lambda s: (s[4], s[2] - s[0]), reverse=True)[:per_row]
+                runs.sort(key=lambda s: s[0])
+            capped.append((r, runs))
+        raw_rows = capped
 
-    # Serpentine (boustrophedon) sweep: alternate L->R and R->L per scanline for minimal CRT jumps!
+    # Serpentine sweep: alternate L->R and R->L per scanline for minimal CRT jumps!
     segs = []
     for idx, (_r, runs) in enumerate(raw_rows):
         if idx & 1:
             for x0, y0, x1, y1, br in reversed(runs):
                 segs.append((x1, y1, x0, y0, br))
-                if len(segs) >= max_runs:
-                    return segs
         else:
-            for seg in runs:
-                segs.append(seg)
-                if len(segs) >= max_runs:
-                    return segs
-    return segs
+            segs.extend(runs)
+    return segs[:max_runs]
 
 
 def _frame_to_segs(gray, preset: str = "classic", threshold: int = 65):
