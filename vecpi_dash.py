@@ -1970,9 +1970,9 @@ function initRemoteCam(cfg) {
   const pcBtn = document.getElementById('pitvPcAiBtn');
   if (pcBtn && u) {
     pcBtn.style.display = '';
-    pitvPcAiOn = true;
-    pcBtn.textContent = '⚡ PC AI (MediaPipe): ON';
-    pcBtn.className = 'btn ok';
+    pitvPcAiOn = false;
+    pcBtn.textContent = '⚡ PC AI: OFF (Pi + BT Audio)';
+    pcBtn.className = 'btn sec';
   }
   const inp = document.getElementById('rcamUrlIn');
   const ob = document.getElementById('rcamOpenBtn');
