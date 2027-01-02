@@ -1417,6 +1417,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn ok" id="pitvPreReal" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'classic'})">✨ Clean Classic</button>
       <button class="btn sec" id="pitvPreCart" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'cartoon'})">✏️ Cartoon/Anime</button>
       <button class="btn sec" id="pitvPreHigh" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'high'})">🔥 High Detail</button>
+      <button class="btn sec" id="pitvPcAiBtn" style="display:none;padding:.32rem .6rem;font-size:.76rem" onclick="pitvTogglePcAi()">⚡ PC AI: OFF</button>
     </div>
     <div class="row" style="margin-bottom:.45rem">
       <span style="font-size:.76rem;color:#94a3b8;align-self:center">Quick Clips:</span>
@@ -1957,6 +1958,13 @@ function initRemoteCam(cfg) {
   const u = getDefaultRcamUrl(cfg);
   const card = document.getElementById('rcamCard');
   if (card && u) card.style.display = '';
+  const pcBtn = document.getElementById('pitvPcAiBtn');
+  if (pcBtn && u) {
+    pcBtn.style.display = '';
+    pitvPcAiOn = true;
+    pcBtn.textContent = '⚡ PC AI (MediaPipe): ON';
+    pcBtn.className = 'btn ok';
+  }
   const inp = document.getElementById('rcamUrlIn');
   const ob = document.getElementById('rcamOpenBtn');
   if (inp && u) inp.value = u;
@@ -2013,8 +2021,41 @@ async function spaceSet(body) {
   await fetch('/api/space', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
 }
-let pitvAudOn = true;
+let pitvAudOn = true, pitvPcAiOn = false;
+function getPcBaseUrl() {
+  const inp = document.getElementById('rcamUrlIn');
+  return (inp ? inp.value.trim() : '').replace(/\/+$/, '');
+}
+function pitvTogglePcAi() {
+  pitvPcAiOn = !pitvPcAiOn;
+  const b = document.getElementById('pitvPcAiBtn');
+  if (b) {
+    b.textContent = pitvPcAiOn ? '⚡ PC AI (MediaPipe): ON' : '⚡ PC AI: OFF';
+    b.className = pitvPcAiOn ? 'btn ok' : 'btn sec';
+  }
+}
 async function pitvAct(body) {
+  const pcBase = getPcBaseUrl();
+  if (body && body.action === 'stop' && pcBase) {
+    fetch(pcBase + '/api/ai_tv', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'stop'}) }).catch(()=>{});
+  }
+  if (body && body.action === 'play' && pitvPcAiOn && pcBase) {
+    // Stop Pi video decoder, route video through PC MediaPipe AI -> Pi UDP 4242!
+    fetch('/api/pitv', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'stop'}) }).catch(()=>{});
+    const st = document.getElementById('pitvSt');
+    if (st) st.textContent = '⚡ Sending YouTube URL to PC MediaPipe AI...';
+    try {
+      const r = await fetch(pcBase + '/api/ai_tv', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'play', url:body.url, target_ip:document.getElementById('ip').textContent.trim() || '192.168.1.102', target_port:4242})
+      });
+      const j = await r.json();
+      if (st && j.ai_tv) st.textContent = j.ai_tv.status || '⚡ PC AI streaming to Vectrex!';
+      return;
+    } catch (e) {
+      if (st) st.textContent = '⚠️ PC AI unreachable — falling back to Pi decoder...';
+    }
+  }
   await fetch('/api/pitv', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   refresh();
 }
