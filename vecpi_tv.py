@@ -124,14 +124,16 @@ def _resolve_url(url: str):
     """Resolve YouTube/web video URL via yt-dlp (returns (stream_url, title))."""
     if any(url.lower().endswith(ext) for ext in (".mp4", ".webm", ".mkv", ".m3u8", ".mov")):
         return url, os.path.basename(url)[:28]
-    if not shutil.which("yt-dlp"):
+    ytdlp = "/usr/local/bin/yt-dlp" if os.path.isfile("/usr/local/bin/yt-dlp") else shutil.which("yt-dlp")
+    if not ytdlp:
         raise RuntimeError("yt-dlp not installed on Pi")
     cmd = [
-        "yt-dlp", "--no-playlist", "--no-warnings",
+        ytdlp, "--no-playlist", "--no-warnings",
+        "--extractor-args", "youtube:player_client=android_vr,android,web",
         "-f", "best[height<=360][ext=mp4]/best[height<=480]/worst",
         "--print", "title", "--print", "url", url,
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
     lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
     if r.returncode != 0 or len(lines) < 2:
         err = (r.stderr or r.stdout or "yt-dlp failed").strip().splitlines()[-1][:90]
