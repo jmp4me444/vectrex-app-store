@@ -30,7 +30,7 @@ tv_state = {
     "title": "",
     "status": "Launch vectv_wifi.um2 on Vectrex, paste any YouTube URL & tap Stream!",
     "bt_audio": True,
-    "preset": "classic",   # "classic" (best clean outlines), "cartoon", "high"
+    "preset": "classic",   # "classic" (best clean outlines), "cartoon", "high", "scanline"
     "threshold": 65,
     "smooth_curves": True,
     "fps": 0.0,
@@ -78,8 +78,84 @@ def stop_stream(msg: str = "⏹ Stream stopped."):
     tv_state["status"] = msg
 
 
+def _frame_to_scanline_segs(gray, threshold: int = 65):
+    """Shaded monochrome Scanline TV mode: 4-level brightness raster with serpentine sweep!"""
+    rows, cols = 42, 64
+    small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
+    # Gentle auto-contrast stretch so faces & shadows pop on the monochrome CRT
+    p_lo = float(np.percentile(small, 6))
+    p_hi = float(np.percentile(small, 96))
+    span = max(28.0, p_hi - p_lo)
+    norm = np.clip((small - p_lo) * (255.0 / span), 0.0, 255.0)
+    # Slight gamma lift for readable midtones, shifted gently by threshold
+    bias = (65.0 - float(threshold)) * 0.45
+    norm = np.clip(norm + bias, 0.0, 255.0)
+
+    # 4-level shaded luminance: 0=black(skip), 1=dim(44), 2=mid(80), 3=bright(122)
+    lvl = np.zeros_like(norm, dtype=np.uint8)
+    lvl[norm >= 68] = 1
+    lvl[norm >= 132] = 2
+    lvl[norm >= 192] = 3
+    br_map = (0, 44, 80, 122)
+
+    # Keep inside comfortable CRT window (slight inset makes scanline TV look super sharp!)
+    x_min, x_max = -104, 104
+    y_min, y_max = -84, 84
+    raw_rows = []
+    total = 0
+    for r in range(rows):
+        row = lvl[r]
+        if not row.any():
+            continue
+        vy = int(round(y_max - (r / float(rows - 1)) * (y_max - y_min)))
+        runs = []
+        c = 0
+        while c < cols:
+            lv = int(row[c])
+            if lv == 0:
+                c += 1
+                continue
+            s = c
+            while c < cols and int(row[c]) == lv:
+                c += 1
+            x0 = int(round(x_min + (s / float(cols)) * (x_max - x_min)))
+            x1 = int(round(x_min + (c / float(cols)) * (x_max - x_min)))
+            if x1 > x0:
+                runs.append((x0, vy, x1, vy, br_map[lv]))
+        if runs:
+            raw_rows.append((r, runs))
+            total += len(runs)
+
+    # If frame is super busy (>255 runs), drop 1-cell dim specks first so flicker stays low
+    max_runs = 255
+    if total > max_runs:
+        pruned = []
+        for r, runs in raw_rows:
+            keep = [seg for seg in runs if not (seg[4] <= 44 and (seg[2] - seg[0]) <= 4)]
+            if keep:
+                pruned.append((r, keep))
+        raw_rows = pruned
+
+    # Serpentine (boustrophedon) sweep: alternate L->R and R->L per scanline for minimal CRT jumps!
+    segs = []
+    for idx, (_r, runs) in enumerate(raw_rows):
+        if idx & 1:
+            for x0, y0, x1, y1, br in reversed(runs):
+                segs.append((x1, y1, x0, y0, br))
+                if len(segs) >= max_runs:
+                    return segs
+        else:
+            for seg in runs:
+                segs.append(seg)
+                if len(segs) >= max_runs:
+                    return segs
+    return segs
+
+
 def _frame_to_segs(gray, preset: str = "classic", threshold: int = 65):
-    """Crisp, low-jitter grayscale Canny + contour RDP vectorization tuned for 1982 Vectrex CRT!"""
+    """Crisp, low-jitter grayscale Canny + contour RDP vectorization (or Scanline TV) for 1982 Vectrex CRT!"""
+    if preset == "scanline":
+        return _frame_to_scanline_segs(gray, threshold=threshold)
     if preset == "cartoon":
         max_segs, eps, lo_m, hi_m, blur_k = 140, 2.4, 0.65, 1.65, (5, 5)
     elif preset == "high":
@@ -254,8 +330,9 @@ def _stream_worker(my_ver: int, url: str):
             if not raw:
                 break
             gray = np.frombuffer(raw, dtype=np.uint8).reshape((H, W))
-            segs = _frame_to_segs(gray, str(tv_state.get("preset", "classic")), int(tv_state.get("threshold", 65)))
-            pkt = _pack_frame(segs, bool(tv_state.get("smooth_curves", True)))
+            pr = str(tv_state.get("preset", "classic"))
+            segs = _frame_to_segs(gray, pr, int(tv_state.get("threshold", 65)))
+            pkt = _pack_frame(segs, False if pr == "scanline" else bool(tv_state.get("smooth_curves", True)))
             _udp.sendto(pkt, ("127.0.0.1", 4242))
             tv_state["segs"] = len(segs)
             f_cnt += 1
@@ -285,7 +362,7 @@ def update_config(data: dict) -> dict:
     act = str(data.get("action", "")).strip()
     if "bt_audio" in data:
         tv_state["bt_audio"] = bool(data["bt_audio"])
-    if "preset" in data and str(data["preset"]) in ("classic", "cartoon", "high"):
+    if "preset" in data and str(data["preset"]) in ("classic", "cartoon", "high", "scanline"):
         tv_state["preset"] = str(data["preset"])
     if "smooth_curves" in data:
         tv_state["smooth_curves"] = bool(data["smooth_curves"])

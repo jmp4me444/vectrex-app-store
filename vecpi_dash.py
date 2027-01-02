@@ -1428,6 +1428,7 @@ DASH_HTML = """<!doctype html>
       <button class="btn ok" id="pitvPreReal" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'classic'})">✨ Clean Classic</button>
       <button class="btn sec" id="pitvPreCart" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'cartoon'})">✏️ Cartoon/Anime</button>
       <button class="btn sec" id="pitvPreHigh" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'high'})">🔥 High Detail</button>
+      <button class="btn sec" id="pitvPreScan" style="padding:.32rem .55rem;font-size:.76rem" onclick="pitvAct({preset:'scanline'})">📺 Scanline TV</button>
       <button class="btn sec" id="pitvPcAiBtn" style="display:none;padding:.32rem .6rem;font-size:.76rem" onclick="pitvTogglePcAi()">⚡ PC AI: OFF</button>
     </div>
     <div class="row" style="margin-bottom:.45rem">
@@ -1803,10 +1804,11 @@ async function refresh() {
       const ab = document.getElementById('pitvAudBtn');
       if (ab) { ab.textContent = tv.bt_audio ? '🔊 BT Audio: ON' : '🔇 BT Audio: OFF'; ab.className = tv.bt_audio ? 'btn ok' : 'btn sec'; pitvAudOn = !!tv.bt_audio; }
       const pr = tv.preset || 'classic';
-      const br = document.getElementById('pitvPreReal'), bc = document.getElementById('pitvPreCart'), bh = document.getElementById('pitvPreHigh');
+      const br = document.getElementById('pitvPreReal'), bc = document.getElementById('pitvPreCart'), bh = document.getElementById('pitvPreHigh'), bs = document.getElementById('pitvPreScan');
       if (br) br.className = pr === 'classic' ? 'btn ok' : 'btn sec';
       if (bc) bc.className = pr === 'cartoon' ? 'btn ok' : 'btn sec';
       if (bh) bh.className = pr === 'high' ? 'btn ok' : 'btn sec';
+      if (bs) bs.className = pr === 'scanline' ? 'btn ok' : 'btn sec';
     }
     if (d.maker) {
       const mk = d.maker;
