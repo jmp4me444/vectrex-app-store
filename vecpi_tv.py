@@ -121,24 +121,29 @@ def _pack_frame(segs, smooth: bool = True) -> bytes:
 
 
 def _resolve_url(url: str):
-    """Resolve YouTube/web video URL via yt-dlp (returns (stream_url, title))."""
+    """Resolve YouTube/web video URL via yt-dlp -> returns (video_url, audio_url, title)."""
     if any(url.lower().endswith(ext) for ext in (".mp4", ".webm", ".mkv", ".m3u8", ".mov")):
-        return url, os.path.basename(url)[:28]
+        return url, url, os.path.basename(url)[:28]
     ytdlp = "/usr/local/bin/yt-dlp" if os.path.isfile("/usr/local/bin/yt-dlp") else shutil.which("yt-dlp")
     if not ytdlp:
         raise RuntimeError("yt-dlp not installed on Pi")
     cmd = [
         ytdlp, "--no-playlist", "--no-warnings",
-        "--extractor-args", "youtube:player_client=android_vr,android,web",
-        "-f", "best[height<=360][ext=mp4]/best[height<=480]/worst",
-        "--print", "title", "--print", "url", url,
+        "-f", "bv*[height<=360]+ba/b[height<=360]/b",
+        "--print", "title", "--print", "urls", url,
     ]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
     lines = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
     if r.returncode != 0 or len(lines) < 2:
         err = (r.stderr or r.stdout or "yt-dlp failed").strip().splitlines()[-1][:90]
         raise RuntimeError(err)
-    return lines[-1], lines[0][:34]
+    title = lines[0][:34]
+    urls = [ln for ln in lines[1:] if ln.startswith("http")]
+    if not urls:
+        raise RuntimeError("No playable stream URL returned")
+    v_url = urls[0]
+    a_url = urls[1] if len(urls) >= 2 else urls[0]
+    return v_url, a_url, title
 
 
 def _stream_worker(my_ver: int, url: str):
@@ -153,7 +158,7 @@ def _stream_worker(my_ver: int, url: str):
         if not shutil.which("ffmpeg"):
             raise RuntimeError("ffmpeg missing on Pi")
 
-        stream_url, title = _resolve_url(url)
+        v_url, a_url, title = _resolve_url(url)
         if my_ver != _ver:
             return
         tv_state["title"] = title
@@ -161,7 +166,8 @@ def _stream_worker(my_ver: int, url: str):
 
         vcmd = [
             "ffmpeg", "-nostdin", "-loglevel", "error", "-re",
-            "-i", stream_url,
+            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+            "-i", v_url,
             "-vf", f"scale={W}:{H},fps=14,format=gray",
             "-f", "rawvideo", "-",
         ]
@@ -171,7 +177,8 @@ def _stream_worker(my_ver: int, url: str):
         if tv_state.get("bt_audio", True) and shutil.which("aplay"):
             acmd = [
                 "ffmpeg", "-nostdin", "-loglevel", "error", "-re",
-                "-i", stream_url, "-vn",
+                "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+                "-i", a_url, "-vn",
                 "-f", "s16le", "-ar", "22050", "-ac", "1", "-",
             ]
             aproc = subprocess.Popen(acmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
