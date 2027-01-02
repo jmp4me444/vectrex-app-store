@@ -21,7 +21,7 @@ except Exception:
     np = None
 
 W, H = 160, 120
-FRAME_BYTES = W * H * 3  # Full RGB24 for 3-channel color-edge + CLAHE realism!
+FRAME_BYTES = W * H  # Clean grayscale — crispest, least noisy outlines on 360p YouTube!
 
 tv_state = {
     "playing": False,
@@ -30,14 +30,12 @@ tv_state = {
     "title": "",
     "status": "Launch vectv_wifi.um2 on Vectrex, paste any YouTube URL & tap Stream!",
     "bt_audio": True,
-    "preset": "realism",   # "realism", "cartoon", "high"
+    "preset": "classic",   # "classic" (best clean outlines), "cartoon", "high"
     "threshold": 65,
     "smooth_curves": True,
     "fps": 0.0,
     "segs": 0,
 }
-
-_clahe = cv2.createCLAHE(clipLimit=2.6, tileGridSize=(6, 6)) if cv2 is not None else None
 
 _lock = threading.Lock()
 _ver = 0
@@ -80,48 +78,27 @@ def stop_stream(msg: str = "⏹ Stream stopped."):
     tv_state["status"] = msg
 
 
-def _frame_to_segs(rgb, preset: str = "realism", threshold: int = 65):
-    """3-channel RGB color-edge + CLAHE contrast + multi-tone phosphor depth shading!"""
+def _frame_to_segs(gray, preset: str = "classic", threshold: int = 65):
+    """Crisp, low-jitter grayscale Canny + contour RDP vectorization tuned for 1982 Vectrex CRT!"""
     if preset == "cartoon":
-        max_segs, eps, t_mul = 145, 2.4, 1.15
+        max_segs, eps, lo_m, hi_m, blur_k = 140, 2.4, 0.65, 1.65, (5, 5)
     elif preset == "high":
-        max_segs, eps, t_mul = 225, 1.65, 0.78
-    else:  # realism (default)
-        max_segs, eps, t_mul = 185, 1.95, 0.95
+        max_segs, eps, lo_m, hi_m, blur_k = 205, 1.85, 0.45, 1.25, (3, 3)
+    else:  # classic (default — cleanest & sharpest!)
+        max_segs, eps, lo_m, hi_m, blur_k = 165, 2.2, 0.55, 1.45, (3, 3)
 
-    lo = max(16, int(threshold * 0.50 * t_mul))
-    hi = max(lo + 20, int(threshold * 1.38 * t_mul))
-
-    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    if preset == "cartoon":
-        blur = cv2.GaussianBlur(gray, (5, 5), 1.1)
-        edges = cv2.Canny(blur, lo, hi)
-    else:
-        # CLAHE adaptive contrast on luma + 3-channel RGB color Canny so color boundaries never vanish!
-        eq = _clahe.apply(gray) if _clahe is not None else gray
-        eq = cv2.GaussianBlur(eq, (3, 3), 0.7)
-        e_y = cv2.Canny(eq, lo, hi)
-        b_rgb = cv2.GaussianBlur(rgb, (3, 3), 0.7)
-        c_lo, c_hi = int(lo * 1.25), int(hi * 1.25)
-        e_r = cv2.Canny(b_rgb[:, :, 0], c_lo, c_hi)
-        e_g = cv2.Canny(b_rgb[:, :, 1], c_lo, c_hi)
-        e_b = cv2.Canny(b_rgb[:, :, 2], c_lo, c_hi)
-        edges = cv2.bitwise_or(cv2.bitwise_or(e_y, e_r), cv2.bitwise_or(e_g, e_b))
-
+    blur = cv2.GaussianBlur(gray, blur_k, 0.85)
+    lo = max(18, int(threshold * lo_m))
+    hi = max(lo + 20, int(threshold * hi_m))
+    edges = cv2.Canny(blur, lo, hi)
     cnts, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
-    scored = []
-    for cnt in cnts:
-        if len(cnt) < 4:
-            continue
-        arc = cv2.arcLength(cnt, False)
-        if arc < (10.0 if preset == "high" else 12.0):
-            continue
-        scored.append((arc, cnt))
-    scored.sort(key=lambda x: x[0], reverse=True)
+    cnts = sorted(cnts, key=lambda c: cv2.arcLength(c, False), reverse=True)
 
     segs = []
-    for rank, (arc, cnt) in enumerate(scored[:75]):
-        is_closed = cv2.contourArea(cnt) > 22.0
+    for cnt in cnts[:55]:
+        if len(cnt) < 4:
+            continue
+        is_closed = cv2.contourArea(cnt) > 25.0
         pts_in = cnt if is_closed else cnt[: max(2, len(cnt) // 2 + 1)]
         approx = cv2.approxPolyDP(pts_in, eps, is_closed)
         vpts = []
@@ -135,15 +112,7 @@ def _frame_to_segs(rgb, preset: str = "realism", threshold: int = 65):
             vpts.append(vpts[0])
         if len(vpts) < 2:
             continue
-        # 4-level multi-tone phosphor shading: strong subject outlines bright, fine detail soft!
-        if rank < 6 or arc > 95.0:
-            inten = 124
-        elif rank < 18 or arc > 52.0:
-            inten = 96
-        elif rank < 36 or arc > 26.0:
-            inten = 68
-        else:
-            inten = 46
+        inten = 114 if len(cnt) > 35 else 82
         for i in range(len(vpts) - 1):
             segs.append((vpts[i][0], vpts[i][1], vpts[i + 1][0], vpts[i + 1][1], inten))
             if len(segs) >= max_segs:
@@ -218,7 +187,7 @@ def _stream_worker(my_ver: int, url: str):
             "ffmpeg", "-nostdin", "-loglevel", "error", "-re",
             "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
             "-i", v_url,
-            "-vf", f"scale={W}:{H},fps=14,format=rgb24",
+            "-vf", f"scale={W}:{H},fps=14,format=gray",
             "-f", "rawvideo", "-",
         ]
         vproc = subprocess.Popen(vcmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -254,8 +223,8 @@ def _stream_worker(my_ver: int, url: str):
             raw = _read_exact(vproc.stdout, FRAME_BYTES)
             if not raw:
                 break
-            rgb = np.frombuffer(raw, dtype=np.uint8).reshape((H, W, 3))
-            segs = _frame_to_segs(rgb, str(tv_state.get("preset", "realism")), int(tv_state.get("threshold", 65)))
+            gray = np.frombuffer(raw, dtype=np.uint8).reshape((H, W))
+            segs = _frame_to_segs(gray, str(tv_state.get("preset", "classic")), int(tv_state.get("threshold", 65)))
             pkt = _pack_frame(segs, bool(tv_state.get("smooth_curves", True)))
             _udp.sendto(pkt, ("127.0.0.1", 4242))
             tv_state["segs"] = len(segs)
@@ -278,7 +247,7 @@ def update_config(data: dict) -> dict:
     act = str(data.get("action", "")).strip()
     if "bt_audio" in data:
         tv_state["bt_audio"] = bool(data["bt_audio"])
-    if "preset" in data and str(data["preset"]) in ("realism", "cartoon", "high"):
+    if "preset" in data and str(data["preset"]) in ("classic", "cartoon", "high"):
         tv_state["preset"] = str(data["preset"])
     if "smooth_curves" in data:
         tv_state["smooth_curves"] = bool(data["smooth_curves"])
