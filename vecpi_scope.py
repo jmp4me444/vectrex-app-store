@@ -37,6 +37,7 @@ scope_state = {
 
 _serial_write = None
 _last_hb = 0.0
+_pegged_since = 0.0
 _vec_in = {"jx": 0, "jy": 0}
 _t0 = time.monotonic()
 _frame_lock = threading.Lock()
@@ -388,9 +389,11 @@ def _render_frame():
 
 
 def _audio_watchdog():
-    """Independent thread so Bluetooth radio ALWAYS stops within 1.5s of exiting PiScope, even if USB-CDC stalls."""
+    """Independent thread so Bluetooth radio ALWAYS stops within 1.5s of exiting PiScope OR turning off Vectrex."""
     while True:
-        if time.monotonic() - _last_hb < 1.5:
+        now = time.monotonic()
+        vectrex_off = (_pegged_since > 0.0 and (now - _pegged_since) > 2.5)
+        if (now - _last_hb < 1.5) and not vectrex_off:
             scope_state["active"] = True
             _sync_bt_radio(scope_state["stream_url"])
         else:
@@ -412,13 +415,21 @@ def _worker():
 
 
 def handle_vectrex_line(line: str) -> bool:
-    global _last_hb
+    global _last_hb, _pegged_since
     if line.startswith("SC_IN "):
-        _last_hb = time.monotonic()
+        now = time.monotonic()
+        _last_hb = now
         parts = line.split()
         if len(parts) >= 6:
-            _vec_in["jx"] = int(parts[1])
-            _vec_in["jy"] = int(parts[2])
+            jx, jy = int(parts[1]), int(parts[2])
+            _vec_in["jx"] = jx
+            _vec_in["jy"] = jy
+            # Unpowered Vectrex (while UVMC2 is 5V back-powered by Pi) pegs floating joystick at (127, 127)
+            if jx == 127 and jy == 127:
+                if _pegged_since == 0.0:
+                    _pegged_since = now
+            else:
+                _pegged_since = 0.0
             if int(parts[3]):  # B1 -> next visualizer mode
                 scope_state["mode_idx"] = (scope_state["mode_idx"] + 1) % len(MODES)
                 scope_state["mode"] = MODES[scope_state["mode_idx"]]
