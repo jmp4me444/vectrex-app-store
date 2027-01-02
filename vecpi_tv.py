@@ -94,7 +94,8 @@ def _frame_to_segs(gray, preset: str = "classic", threshold: int = 65):
     cnts, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
     cnts = sorted(cnts, key=lambda c: cv2.arcLength(c, False), reverse=True)
 
-    segs = []
+    chains = []
+    total_segs = 0
     for cnt in cnts[:55]:
         if len(cnt) < 4:
             continue
@@ -112,11 +113,39 @@ def _frame_to_segs(gray, preset: str = "classic", threshold: int = 65):
             vpts.append(vpts[0])
         if len(vpts) < 2:
             continue
+        need = len(vpts) - 1
+        if total_segs + need > max_segs:
+            vpts = vpts[: max_segs - total_segs + 1]
+            if len(vpts) < 2:
+                break
         inten = 114 if len(cnt) > 35 else 82
-        for i in range(len(vpts) - 1):
-            segs.append((vpts[i][0], vpts[i][1], vpts[i + 1][0], vpts[i + 1][1], inten))
-            if len(segs) >= max_segs:
-                return segs
+        chains.append((vpts, inten))
+        total_segs += len(vpts) - 1
+        if total_segs >= max_segs:
+            break
+
+    # Lightweight nearest-neighbor beam ordering across contours (cuts CRT beam jumps & flicker!)
+    segs = []
+    cx, cy = 0, 0
+    while chains:
+        best_i = 0
+        best_d2 = 10**9
+        best_rev = False
+        for idx, (pts, _br) in enumerate(chains):
+            dx0, dy0 = pts[0][0] - cx, pts[0][1] - cy
+            d0 = dx0 * dx0 + dy0 * dy0
+            if d0 < best_d2:
+                best_d2, best_i, best_rev = d0, idx, False
+            dx1, dy1 = pts[-1][0] - cx, pts[-1][1] - cy
+            d1 = dx1 * dx1 + dy1 * dy1
+            if d1 < best_d2:
+                best_d2, best_i, best_rev = d1, idx, True
+        pts, inten = chains.pop(best_i)
+        if best_rev:
+            pts = pts[::-1]
+        for i in range(len(pts) - 1):
+            segs.append((pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], inten))
+        cx, cy = pts[-1]
     return segs
 
 
