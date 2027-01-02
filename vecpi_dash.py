@@ -1403,7 +1403,7 @@ DASH_HTML = """<!doctype html>
   </div>
 
   <div class="card">
-    <h2>📺 PiTV — PC-Free YouTube &amp; Video-to-Vectrex Streamer</h2>
+    <h2>📺 VecTV WiFi — PC-Free YouTube &amp; Video Streamer</h2>
     <div style="font-size:.78rem;color:#94a3b8;margin-bottom:.5rem;line-height:1.45">
       Launch <code>vectv_wifi.um2</code> on your Vectrex, paste <strong>any YouTube or MP4 link</strong> below, and your Pi decodes it into live SDK 1.6 vector curves + Bluetooth speaker audio — no PC needed!
     </div>
