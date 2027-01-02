@@ -1777,9 +1777,18 @@ async function refresh() {
     if (d.pitv) {
       const tv = d.pitv;
       const st = document.getElementById('pitvSt');
-      if (st) st.textContent = (tv.playing ? (`🟢 ${tv.fps} fps • ${tv.segs} vecs • `) : '') + (tv.status || 'Ready');
       const pb = document.getElementById('pitvPlayBtn');
-      if (pb) { pb.disabled = !!tv.busy; pb.textContent = tv.busy ? '⏳ Loading...' : '▶ Stream to Vectrex'; }
+      if (pitvPcAiOn && getPcBaseUrl()) {
+        fetch(getPcBaseUrl() + '/api/ai_tv', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' })
+          .then(r => r.json()).then(j => {
+            const at = j.ai_tv || {};
+            if (st) st.textContent = (at.playing ? (`⚡ ${at.fps} fps • ${at.segs} vecs • `) : '') + (at.status || 'PC AI Ready');
+            if (pb) { pb.disabled = !!at.busy; pb.textContent = at.busy ? '⏳ PC AI Loading...' : '▶ Stream to Vectrex'; }
+          }).catch(() => {});
+      } else {
+        if (st) st.textContent = (tv.playing ? (`🟢 ${tv.fps} fps • ${tv.segs} vecs • `) : '') + (tv.status || 'Ready');
+        if (pb) { pb.disabled = !!tv.busy; pb.textContent = tv.busy ? '⏳ Loading...' : '▶ Stream to Vectrex'; }
+      }
       const ab = document.getElementById('pitvAudBtn');
       if (ab) { ab.textContent = tv.bt_audio ? '🔊 BT Audio: ON' : '🔇 BT Audio: OFF'; ab.className = tv.bt_audio ? 'btn ok' : 'btn sec'; pitvAudOn = !!tv.bt_audio; }
       const pr = tv.preset || 'classic';
