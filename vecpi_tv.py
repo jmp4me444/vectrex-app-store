@@ -185,6 +185,17 @@ def _resolve_url(url: str):
     return v_url, a_url, title
 
 
+def _read_exact(stream, n: int) -> bytes:
+    """Read exactly n bytes from a Linux pipe (avoids premature EOF on partial pipe reads!)."""
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = stream.read(n - len(buf))
+        if not chunk:
+            return b""
+        buf.extend(chunk)
+    return bytes(buf)
+
+
 def _stream_worker(my_ver: int, url: str):
     global _vproc, _aproc, _aplay
     tv_state["busy"] = True
@@ -240,8 +251,8 @@ def _stream_worker(my_ver: int, url: str):
         f_cnt = 0
         t_fps = time.monotonic()
         while my_ver == _ver:
-            raw = vproc.stdout.read(FRAME_BYTES)
-            if not raw or len(raw) < FRAME_BYTES:
+            raw = _read_exact(vproc.stdout, FRAME_BYTES)
+            if not raw:
                 break
             rgb = np.frombuffer(raw, dtype=np.uint8).reshape((H, W, 3))
             segs = _frame_to_segs(rgb, str(tv_state.get("preset", "realism")), int(tv_state.get("threshold", 65)))
