@@ -2052,7 +2052,7 @@ function pitvTogglePcAi() {
   pitvPcAiOn = !pitvPcAiOn;
   const b = document.getElementById('pitvPcAiBtn');
   if (b) {
-    b.textContent = pitvPcAiOn ? '⚡ PC AI (MediaPipe): ON' : '⚡ PC AI: OFF';
+    b.textContent = pitvPcAiOn ? '⚡ PC AI (PiDiNet GPU): ON' : '⚡ PC AI: OFF';
     b.className = pitvPcAiOn ? 'btn ok' : 'btn sec';
   }
 }
